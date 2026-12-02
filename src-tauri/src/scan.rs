@@ -1,0 +1,212 @@
+//! Recursive workspace scan.
+//!
+//! Only `.md` / `.markdown` regular files are collected. Hidden entries
+//! (leading `.`) and symbolic links are skipped, unreadable directories are
+//! reported as warnings and do not abort the scan, and results are streamed
+//! to an observer in batches so the UI can render incrementally.
+
+use crate::security::path_guard::{is_markdown_extension, path_to_slash};
+use serde::Serialize;
+use std::collections::BTreeSet;
+use std::path::{Component, Path};
+use std::sync::atomic::{AtomicBool, Ordering};
+use walkdir::{DirEntry, WalkDir};
+
+/// Entries per incremental IPC batch.
+pub const BATCH_SIZE: usize = 200;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TreeEntryKind {
+    Directory,
+    File,
+}
+
+/// Wire DTO for a tree node (`hasMarkdown` is computed by the frontend).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TreeEntry {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub kind: TreeEntryKind,
+    pub name: String,
+    pub relative_path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanWarning {
+    pub path: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct ScanBatch {
+    pub entries: Vec<TreeEntry>,
+    pub directories_scanned: u64,
+    pub files_found: u64,
+}
+
+/// Receives incremental scan output.
+pub trait ScanObserver {
+    fn on_batch(&mut self, batch: ScanBatch);
+    fn on_warning(&mut self, warning: ScanWarning);
+}
+
+#[derive(Debug, Default, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanOutcome {
+    pub directories_scanned: u64,
+    pub files_found: u64,
+    pub warnings: Vec<ScanWarning>,
+    pub cancelled: bool,
+}
+
+/// True for entries the scanner may descend into / report.
+fn should_visit(entry: &DirEntry) -> bool {
+    if entry.depth() == 0 {
+        // Never filter out the workspace root itself.
+        return true;
+    }
+    if entry.file_type().is_symlink() {
+        return false;
+    }
+    !entry.file_name().to_string_lossy().starts_with('.')
+}
+
+fn warning_reason(error: &walkdir::Error) -> String {
+    match error.io_error().map(std::io::Error::kind) {
+        Some(std::io::ErrorKind::PermissionDenied) => "permission_denied".to_string(),
+        Some(std::io::ErrorKind::NotFound) => "not_found".to_string(),
+        Some(_) => "io_error".to_string(),
+        None => "walk_error".to_string(),
+    }
+}
+
+/// Emit directory entries for every ancestor of `relative` that has not been
+/// emitted yet. The file itself is pushed by the caller.
+fn push_ancestor_directories(
+    relative: &Path,
+    emitted: &mut BTreeSet<String>,
+    batch: &mut Vec<TreeEntry>,
+) {
+    let names: Vec<String> = relative
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
+    if names.len() < 2 {
+        return;
+    }
+    let mut ancestors: Vec<String> = Vec::with_capacity(names.len() - 1);
+    let mut accumulated = String::new();
+    for name in &names[..names.len() - 1] {
+        if !accumulated.is_empty() {
+            accumulated.push('/');
+        }
+        accumulated.push_str(name);
+        ancestors.push(accumulated.clone());
+    }
+    for (index, id) in ancestors.iter().enumerate() {
+        if emitted.insert(id.clone()) {
+            let parent_id = if index == 0 {
+                None
+            } else {
+                Some(ancestors[index - 1].clone())
+            };
+            batch.push(TreeEntry {
+                id: id.clone(),
+                parent_id,
+                kind: TreeEntryKind::Directory,
+                name: names[index].clone(),
+                relative_path: id.clone(),
+            });
+        }
+    }
+}
+
+fn parent_id_of(relative: &str) -> Option<String> {
+    relative
+        .rsplit_once('/')
+        .map(|(parent, _)| parent.to_string())
+}
+
+fn flush_batch(observer: &mut dyn ScanObserver, batch: &mut Vec<TreeEntry>, outcome: &ScanOutcome) {
+    if batch.is_empty() {
+        return;
+    }
+    observer.on_batch(ScanBatch {
+        entries: std::mem::take(batch),
+        directories_scanned: outcome.directories_scanned,
+        files_found: outcome.files_found,
+    });
+}
+
+/// Walk `root` (which must be an existing directory) and stream Markdown
+/// entries to `observer`. Checks `cancel` between entries.
+pub fn run_scan(root: &Path, cancel: &AtomicBool, observer: &mut dyn ScanObserver) -> ScanOutcome {
+    let mut outcome = ScanOutcome::default();
+    let mut batch: Vec<TreeEntry> = Vec::new();
+    let mut emitted_directories: BTreeSet<String> = BTreeSet::new();
+
+    let walker = WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(should_visit);
+
+    for entry in walker {
+        if cancel.load(Ordering::Relaxed) {
+            outcome.cancelled = true;
+            break;
+        }
+
+        match entry {
+            Ok(entry) => {
+                if entry.depth() == 0 {
+                    outcome.directories_scanned += 1;
+                    continue;
+                }
+                let file_type = entry.file_type();
+                if file_type.is_dir() {
+                    outcome.directories_scanned += 1;
+                    continue;
+                }
+                if !file_type.is_file() || !is_markdown_extension(entry.path()) {
+                    continue;
+                }
+
+                outcome.files_found += 1;
+                let Ok(relative) = entry.path().strip_prefix(root) else {
+                    continue;
+                };
+                push_ancestor_directories(relative, &mut emitted_directories, &mut batch);
+
+                let id = path_to_slash(relative);
+                batch.push(TreeEntry {
+                    parent_id: parent_id_of(&id),
+                    kind: TreeEntryKind::File,
+                    name: entry.file_name().to_string_lossy().to_string(),
+                    relative_path: id.clone(),
+                    id,
+                });
+
+                if batch.len() >= BATCH_SIZE {
+                    flush_batch(observer, &mut batch, &outcome);
+                }
+            }
+            Err(error) => {
+                let warning = ScanWarning {
+                    path: error.path().map(path_to_slash).unwrap_or_default(),
+                    reason: warning_reason(&error),
+                };
+                outcome.warnings.push(warning.clone());
+                observer.on_warning(warning);
+            }
+        }
+    }
+
+    flush_batch(observer, &mut batch, &outcome);
+    outcome
+}

@@ -1,0 +1,126 @@
+mod common;
+
+use common::Fixture;
+use mdreader_lib::markdown::render_document;
+
+const SOURCE: &str = r#"# 标题
+
+<script>alert('xss')</script>
+
+<img src="https://example.com/a.png" onerror="alert(1)">
+
+[外链](https://example.com)
+
+[坏链](javascript:alert(1))
+
+![本地](assets/a.png)
+
+![远程](https://example.com/b.png)
+
+![数据](data:image/png;base64,AAAA)
+
+![缺失](assets/missing.png)
+
+![越界](../outside.png)
+
+- [x] 已完成
+- [ ] 未完成
+
+| 列 A | 列 B |
+| ---- | ---- |
+| 1 | 2 |
+
+```rust
+fn main() {}
+```
+"#;
+
+fn render(source: &str) -> String {
+    let fixture = Fixture::new();
+    fixture.write("guide/assets/a.png", b"\x89PNG fake");
+    fixture.write_str("guide/doc.md", source);
+    render_document(source, &fixture.canonical("guide/doc.md"), &fixture.root())
+        .unwrap_or_else(|error| panic!("render failed: {error}"))
+}
+
+#[test]
+fn removes_scripts_events_and_javascript_links() {
+    let html = render(SOURCE);
+    assert!(!html.contains("<script"), "script tag leaked: {html}");
+    assert!(!html.contains("xss"), "script body leaked: {html}");
+    assert!(!html.contains("onerror"), "event attribute leaked: {html}");
+    assert!(
+        !html.contains("javascript:"),
+        "javascript URL leaked: {html}"
+    );
+    assert!(html.contains("<h1>标题</h1>"));
+    assert!(html.contains("坏链"));
+}
+
+#[test]
+fn blocks_remote_data_out_of_workspace_and_missing_images() {
+    let html = render(SOURCE);
+    assert!(!html.contains("example.com/a.png"));
+    assert!(!html.contains("example.com/b.png"));
+    assert!(!html.contains("data:image"));
+    assert!(!html.contains("outside.png"));
+    assert!(
+        !html.contains("src="),
+        "no image should carry a src: {html}"
+    );
+    // Alt text is kept when an image is dropped.
+    assert!(html.contains("远程"));
+    assert!(html.contains("数据"));
+    assert!(html.contains("缺失"));
+}
+
+#[test]
+fn local_images_become_workspace_relative_placeholders() {
+    let html = render(SOURCE);
+    assert!(
+        html.contains(r#"data-local-image="guide/assets/a.png""#),
+        "missing local image placeholder: {html}"
+    );
+    assert!(html.contains(r#"alt="本地""#));
+}
+
+#[test]
+fn keeps_http_links_and_task_checkboxes() {
+    let html = render(SOURCE);
+    assert!(html.contains(r#"href="https://example.com""#));
+    assert!(html.contains(r#"type="checkbox""#));
+    assert!(html.contains("disabled"));
+    assert!(html.contains("checked"));
+    assert!(html.contains("已完成"));
+}
+
+#[test]
+fn keeps_tables_and_code_blocks() {
+    let html = render(SOURCE);
+    assert!(html.contains("<table>"));
+    assert!(html.contains("<th>列 A</th>"));
+    assert!(html.contains("<pre><code"));
+}
+
+#[test]
+fn renders_relative_image_inside_subdirectory() {
+    let fixture = Fixture::new();
+    fixture.write("guide/assets/deep.png", b"\x89PNG");
+    let source = "![深图](assets/deep.png)";
+    fixture.write_str("guide/doc.md", source);
+    let html =
+        render_document(source, &fixture.canonical("guide/doc.md"), &fixture.root()).unwrap();
+    assert!(html.contains(r#"data-local-image="guide/assets/deep.png""#));
+}
+
+#[test]
+fn drops_absolute_and_parent_traversal_images() {
+    let fixture = Fixture::new();
+    let source = "![绝对](C:/Windows/a.png)\n\n![穿越](../../etc/passwd.png)\n";
+    fixture.write_str("guide/doc.md", source);
+    let html =
+        render_document(source, &fixture.canonical("guide/doc.md"), &fixture.root()).unwrap();
+    assert!(!html.contains("<img"));
+    assert!(html.contains("绝对"));
+    assert!(html.contains("穿越"));
+}

@@ -1,0 +1,122 @@
+// Types mirroring `contracts/ipc-commands.md` §3.
+
+export type TreeEntryKind = "directory" | "file";
+
+/** Wire DTO returned by the scanner; `hasMarkdown` is computed client-side. */
+export interface TreeEntry {
+  id: string;
+  parentId: string | null;
+  kind: TreeEntryKind;
+  name: string;
+  relativePath: string;
+}
+
+export type WorkspaceStatus = "idle" | "scanning" | "ready" | "error";
+
+export interface WorkspaceInfo {
+  rootPath: string;
+  displayPath: string;
+  openedAt: number;
+  status: WorkspaceStatus;
+}
+
+export type Eol = "lf" | "crlf";
+
+export interface DocumentContent {
+  path: string;
+  relativePath: string;
+  content: string;
+  hash: string;
+  eol: Eol;
+  hadBom: boolean;
+  sizeBytes: number;
+  modifiedAt: number;
+}
+
+export interface ImageData {
+  mime: string;
+  sizeBytes: number;
+  dataBase64: string;
+}
+
+export type AppErrorCode =
+  | "NO_WORKSPACE"
+  | "INVALID_PATH"
+  | "OUTSIDE_WORKSPACE"
+  | "NOT_A_DIRECTORY"
+  | "NOT_A_FILE"
+  | "NOT_FOUND"
+  | "FILE_TOO_LARGE"
+  | "UNSUPPORTED_MEDIA_TYPE"
+  | "DECODE_ERROR"
+  | "NO_EDIT_SESSION"
+  | "EDIT_SESSION_ACTIVE"
+  | "EDIT_SESSION_MISMATCH"
+  | "CONFLICT"
+  | "SCAN_CANCELLED"
+  | "SCAN_IN_PROGRESS"
+  | "IO_ERROR";
+
+export interface AppError {
+  code: AppErrorCode | string;
+  message: string;
+  details?: unknown;
+}
+
+export interface ScanIdResponse {
+  scanId: string;
+}
+
+export interface ScanStartedEvent {
+  scanId: string;
+  rootPath: string;
+  startedAt: number;
+}
+
+export interface ScanBatchEvent {
+  scanId: string;
+  entries: TreeEntry[];
+  directoriesScanned: number;
+  filesFound: number;
+}
+
+export interface ScanWarningEvent {
+  scanId: string;
+  path: string;
+  reason: string;
+}
+
+export interface ScanFinishedEvent {
+  scanId: string;
+  directoriesScanned: number;
+  filesFound: number;
+  warningCount: number;
+  elapsedMs: number;
+}
+
+export interface ScanCancelledEvent {
+  scanId: string;
+  filesFound: number;
+  elapsedMs: number;
+}
+
+export interface ScanFailedEvent {
+  scanId: string;
+  error: AppError;
+}
+
+export interface RenderResponse {
+  html: string;
+}
+
+export interface BeginEditResponse {
+  sessionId: string;
+  eol: Eol;
+  hadBom: boolean;
+}
+
+export interface SaveDocumentResponse {
+  hash: string;
+  sizeBytes: number;
+  savedAt: number;
+}

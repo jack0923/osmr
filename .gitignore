@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# Logs / env
+*.log
+.env
+.env.*
+!.env.example
+
+# Local Claude Code state
+.claude/settings.local.json
+
+# Tooling caches
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+
+# Local verification artifacts (generated reports are documented separately)
+temp/

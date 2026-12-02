@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MDReader — 本地优先的 Windows Markdown 阅读器与编辑器</title>
+  <meta name="description" content="MDReader 是一个只看你本机文件夹的 Windows Markdown 阅读器与编辑器。递归目录树、默认只读、显式保存、文档内查找；零上传、零遥测、完全离线。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f4ee" id="theme-color">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MDReader — 把 Markdown 文件夹，变成一张安静的书桌">
+  <meta property="og:description" content="本地优先的 Windows Markdown 阅读与编辑。打开文件夹，沿目录树阅读；默认只读，显式保存。无账号，无上传，无遥测。">
+  <meta property="og:locale" content="zh_CN">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='4' fill='%230f766e'/%3E%3Ctext x='32' y='43' font-family='Consolas,monospace' font-size='26' font-weight='700' fill='%23f6f4ee' text-anchor='middle'%3EM%E2%86%93%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem("mdreader-theme");
+        if (stored === "light" || stored === "dark") {
+          document.documentElement.dataset.theme = stored;
+        }
+      } catch (error) {
+        /* Storage can be unavailable on file:// origins. */
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header" id="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="MDReader 首页">
+        <span class="brand-mark" aria-hidden="true">M↓</span>
+        <span class="brand-text">
+          <span class="brand-name">MDReader</span>
+          <span class="brand-tag">本地阅读桌</span>
+        </span>
+      </a>
+
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="#reading" data-nav="reading"><span class="nav-index" aria-hidden="true">01</span>阅读</a>
+        <a href="#security" data-nav="security"><span class="nav-index" aria-hidden="true">02</span>安全</a>
+        <a href="#saving" data-nav="saving"><span class="nav-index" aria-hidden="true">03</span>写入</a>
+        <a href="#design" data-nav="design"><span class="nav-index" aria-hidden="true">04</span>设计</a>
+        <a href="#limits" data-nav="limits"><span class="nav-index" aria-hidden="true">05</span>边界</a>
+        <a class="nav-cta" href="#get">获取 MDReader</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到深色模式" title="切换主题">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>
+          </svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+        </button>
+        <a class="btn btn-primary btn-sm header-cta" href="#get">获取</a>
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="打开导航菜单">
+          <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg class="close-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Windows 桌面 · 本地优先 · v0.1.0</p>
+          <h1 id="hero-title">把 Markdown<br>文件夹，变成<br><span class="hl">一张安静的书桌</span>。</h1>
+          <p class="hero-lede">MDReader 只看你本机的文件夹。打开它，沿目录树阅读；想修改时，才进入编辑。没有账号，没有上传，也没有“同步中”。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="downloads/MDReader_0.1.0_x64-setup.exe" download>
+              下载 MDReader
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="#reading">先看看它怎么读</a>
+          </div>
+          <dl class="hero-meta">
+            <div><dt>运行时网络请求</dt><dd class="mono">0</dd></div>
+            <div><dt>默认模式</dt><dd>只读</dd></div>
+            <div><dt>构建于</dt><dd class="mono">Tauri 2 · React 19 · Rust</dd></div>
+          </dl>
+        </div>
+
+        <div class="hero-visual">
+          <div class="demo-kicker"><span class="pulse" aria-hidden="true"></span>LIVE DEMO · 界面复刻，可点击</div>
+
+          <figure class="app-demo" id="demo" aria-label="MDReader 界面交互演示">
+            <div class="demo-window">
+              <div class="demo-titlebar">
+                <div class="demo-brand">
+                  <span class="demo-mark" aria-hidden="true">M↓</span>
+                  <div class="demo-brand-text">
+                    <strong>MDReader</strong>
+                    <span>D:\笔记\产品笔记</span>
+                  </div>
+                </div>
+                <div class="demo-window-controls" aria-hidden="true">
+                  <svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg>
+                  <svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7"/></svg>
+                  <svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg>
+                </div>
+              </div>
+
+              <div class="demo-body">
+                <aside class="demo-sidebar" aria-label="演示目录树">
+                  <div class="demo-sidebar-head"><span>文档</span><span class="demo-total">6</span></div>
+                  <div class="demo-tree">
+                    <div class="demo-folder">
+                      <button class="demo-folder-btn" type="button" aria-expanded="true" aria-controls="demo-files-notes">
+                        <svg class="demo-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+                        <svg class="demo-folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1 1.5h7v7H2z"/></svg>
+                        <span class="demo-node-label">产品笔记</span>
+                        <span class="demo-folder-count">3</span>
+                      </button>
+                      <ul class="demo-files" id="demo-files-notes">
+                        <li><button class="demo-file is-active" type="button" data-doc="order" aria-current="page"><svg class="demo-file-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5L12 6v7.5H4z"/><path d="M9 2.5V6h3"/></svg><span class="demo-node-label">阅读的秩序.md</span></button></li>
+                        <li><button class="demo-file" type="button" data-doc="save"><svg class="demo-file-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5L12 6v7.5H4z"/><path d="M9 2.5V6h3"/></svg><span class="demo-node-label">一次保存的旅程.md</span></button></li>
+                        <li><button class="demo-file" type="button" data-doc="readonly"><svg class="demo-file-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5L12 6v7.5H4z"/><path d="M9 2.5V6h3"/></svg><span class="demo-node-label">为什么默认只读.md</span></button></li>
+                      </ul>
+                    </div>
+
+                    <div class="demo-folder">
+                      <button class="demo-folder-btn" type="button" aria-expanded="false" aria-controls="demo-files-design">
+                        <svg class="demo-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+                        <svg class="demo-folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1 1.5h7v7H2z"/></svg>
+                        <span class="demo-node-label">设计系统</span>
+                        <span class="demo-folder-count">2</span>
+                      </button>
+                      <ul class="demo-files" id="demo-files-design" hidden>
+                        <li><button class="demo-file" type="button" data-doc="paper"><svg class="demo-file-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5L12 6v7.5H4z"/><path d="M9 2.5V6h3"/></svg><span class="demo-node-label">纸与玉.md</span></button></li>
+                        <li><button class="demo-file" type="button" data-doc="dark"><svg class="demo-file-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5L12 6v7.5H4z"/><path d="M9 2.5V6h3"/></svg><span class="demo-node-label">深色模式.md</span></button></li>
+                      </ul>
+                    </div>
+
+                    <div class="demo-folder">
+                      <button class="demo-folder-btn" type="button" aria-expanded="false" aria-controls="demo-files-release">
+                        <svg class="demo-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+                        <svg class="demo-folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1 1.5h7v7H2z"/></svg>
+                        <span class="demo-node-label">发布记录</span>
+                        <span class="demo-folder-count">1</span>
+                      </button>
+                      <ul class="demo-files" id="demo-files-release" hidden>
+                        <li><button class="demo-file" type="button" data-doc="release"><svg class="demo-file-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5L12 6v7.5H4z"/><path d="M9 2.5V6h3"/></svg><span class="demo-node-label">v0.1.0.md</span></button></li>
+                      </ul>
+                    </div>
+                  </div>
+                </aside>
+
+                <div class="demo-main">
+                  <div class="demo-chips" role="group" aria-label="选择演示文档">
+                    <button class="demo-chip is-active" type="button" data-doc="order" aria-current="page">阅读的秩序</button>
+                    <button class="demo-chip" type="button" data-doc="save">一次保存的旅程</button>
+                    <button class="demo-chip" type="button" data-doc="readonly">为什么默认只读</button>
+                    <button class="demo-chip" type="button" data-doc="paper">纸与玉</button>
+                    <button class="demo-chip" type="button" data-doc="dark">深色模式</button>
+                    <button class="demo-chip" type="button" data-doc="release">v0.1.0</button>
+                  </div>
+
+                  <div class="demo-docbar">
+                    <div class="demo-docmeta">
+                      <span class="demo-doc-title" id="demo-doc-title">阅读的秩序</span>
+                      <span class="demo-doc-path" id="demo-doc-path">产品笔记 / 阅读的秩序.md</span>
+                    </div>
+                    <div class="demo-doc-actions">
+                      <span class="demo-mode"><span aria-hidden="true">●</span> 只读</span>
+                      <button class="demo-action" id="demo-find-toggle" type="button" aria-expanded="false" aria-controls="demo-findbar">
+                        查找 <kbd>Ctrl+F</kbd>
+                      </button>
+                      <span class="demo-action demo-action-edit" aria-hidden="true">编辑</span>
+                    </div>
+                  </div>
+
+                  <div class="demo-findbar" id="demo-findbar" hidden>
+                    <label class="demo-find-label" for="demo-find-input">查找</label>
+                    <input class="demo-find-input" id="demo-find-input" type="search" placeholder="当前文档内查找…" aria-label="在演示文档中查找" autocomplete="off" spellcheck="false">
+                    <span class="demo-find-status" id="demo-find-status" role="status">输入以查找</span>
+                    <div class="demo-find-controls">
+                      <button id="demo-find-prev" type="button" aria-label="上一个匹配" disabled>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+                      </button>
+                      <button id="demo-find-next" type="button" aria-label="下一个匹配" disabled>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                      </button>
+                      <button id="demo-find-close" type="button" aria-label="关闭查找">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="demo-sheet" id="demo-sheet">
+                    <div class="demo-sheet-inner" id="demo-sheet-content">
+                      <p class="demo-lead">打开文件夹之后，最先出现的不是内容，而是秩序：一棵只包含 Markdown 的树。</p>
+                      <p>MDReader 递归扫描每一层目录，识别 <code>.md</code> 与 <code>.markdown</code>。隐藏文件、不含文档的空目录、指向工作区之外的符号链接都会被跳过。你看到的树，和磁盘上的层级保持一致。</p>
+                      <blockquote>阅读应当是默认状态。写入，则必须是一次明确的决定。</blockquote>
+                      <ul>
+                        <li>目录可折叠，文件选中才打开</li>
+                        <li>查找只作用于当前文档</li>
+                        <li>切换文档前，未保存的修改会先被询问</li>
+                      </ul>
+                      <p>长文档不会让界面失去响应：目录树使用虚拟滚动，扫描增量呈现；超过 200ms 的操作会给出进度，并且可以取消。</p>
+                    </div>
+                  </div>
+
+                  <div class="demo-status" aria-hidden="true">
+                    <span><span class="status-dot"></span>UTF-8</span>
+                    <span>820 px 书页</span>
+                    <span>Ctrl+S 保存</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>界面为 HTML 复刻的交互演示，数据为示例内容。点击文件、折叠目录，或试试「查找」。</figcaption>
+          </figure>
+          <noscript><p class="noscript-note">交互演示需要 JavaScript；下方内容仍可正常阅读。</p></noscript>
+        </div>
+      </div>
+    </section>
+
+    <section class="facts" aria-label="产品承诺">
+      <div class="wrap facts-inner">
+        <div class="fact">
+          <span class="fact-value">100%</span>
+          <span class="fact-label">本机处理</span>
+          <span class="fact-note">扫描、渲染、写入</span>
+        </div>
+        <div class="fact">
+          <span class="fact-value">0</span>
+          <span class="fact-label">遥测与上传</span>
+          <span class="fact-note">运行时无网络客户端</span>
+        </div>
+        <div class="fact">
+          <span class="fact-value">9</span>
+          <span class="fact-label">白名单命令</span>
+          <span class="fact-note">无 shell，无任意读写</span>
+        </div>
+        <div class="fact">
+          <span class="fact-value">只读</span>
+          <span class="fact-label">默认模式</span>
+          <span class="fact-note">后端强制，非仅禁用按钮</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="reading" aria-labelledby="reading-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="section-label"><span>§ 01</span>阅读</p>
+          <div>
+            <h2 id="reading-title">阅读，是唯一的<br><span class="hl">默认模式</span>。</h2>
+            <p class="section-lede">打开文件夹后，MDReader 递归扫描 <code>.md</code> 与 <code>.markdown</code>，把目录原样铺成可折叠的树。你选中什么，才打开什么。</p>
+          </div>
+        </div>
+
+        <div class="ledger">
+          <article class="ledger-row reveal">
+            <span class="ledger-index">01</span>
+            <div class="ledger-copy">
+              <h3>文件夹，就是工作区</h3>
+              <p>递归扫描所有层级；隐藏目录与符号链接自动跳过。目录树使用虚拟滚动——1,000 个文档，3 秒内开始浏览。</p>
+              <p class="ledger-note">扫描异步进行，界面始终保持可交互，也能随时取消。</p>
+            </div>
+            <div class="ledger-figure" aria-hidden="true">
+              <div class="mini-card">
+                <div class="mini-head"><span>文档</span><span>12</span></div>
+                <div class="mini-row"><span class="mini-chev open"></span><span class="mini-folder">产品笔记</span></div>
+                <div class="mini-row mini-file is-active"><span>阅读的秩序.md</span></div>
+                <div class="mini-row mini-file"><span>一次保存的旅程.md</span></div>
+                <div class="mini-row"><span class="mini-chev"></span><span class="mini-folder">设计系统</span></div>
+                <div class="mini-row"><span class="mini-chev"></span><span class="mini-folder">发布记录</span></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="ledger-row reveal">
+            <span class="ledger-index">02</span>
+            <div class="ledger-copy">
+              <h3>一张真正的书页</h3>
+              <p>Palatino 与宋体正文，1.8 行高，820px 阅读宽度，顶端一道玉石色页眉线。长文读起来像纸，而不是像后台面板。</p>
+              <p class="ledger-note">界面 chrome 使用 Segoe UI；阅读面与操作面各司其职。</p>
+            </div>
+            <div class="ledger-figure" aria-hidden="true">
+              <div class="mini-sheet">
+                <span class="mini-sheet-label">阅读面 / READING FACE</span>
+                <p class="mini-sheet-title">文字应当<br>先于界面。</p>
+                <p class="mini-sheet-text">Palatino · 宋体 / 17 px / 1.8 行高 / 820 px 阅读宽度。长文因此更像一张摊开的纸。</p>
+                <p class="mini-sheet-text"><mark>荧光笔只留给真正重要的东西。</mark></p>
+              </div>
+            </div>
+          </article>
+
+          <article class="ledger-row reveal">
+            <span class="ledger-index">03</span>
+            <div class="ledger-copy">
+              <h3>查找，只留在当前文档</h3>
+              <p>Ctrl+F 调出查找条，大小写不敏感。完整匹配数、上一个/下一个、只读与编辑模式都可用。</p>
+              <p class="ledger-note">超过 5,000 个匹配时如实提示高亮上限；计数与遍历不受影响。</p>
+            </div>
+            <div class="ledger-figure" aria-hidden="true">
+              <div class="mini-find">
+                <div class="mini-findbar">
+                  <span>查找</span>
+                  <span class="mini-input">秩序</span>
+                  <span class="mini-count">3 / 7</span>
+                </div>
+                <p class="mini-find-text">最先出现的不是内容，而是<mark>秩序</mark>：一棵只包含 Markdown 的树。目录的<mark class="active">秩序</mark>来自磁盘本身。</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="security" aria-labelledby="security-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="section-label"><span>§ 02</span>安全</p>
+          <div>
+            <h2 id="security-title">离线不是功能，<br>是<span class="hl">约束</span>。</h2>
+            <p class="section-lede">MDReader 没有“退出登录”，因为它从来不需要登录。网络权限不是被关掉，而是从未被放进能力清单。</p>
+          </div>
+        </div>
+
+        <div class="security-grid">
+          <div class="audit-card reveal">
+            <div class="audit-head">
+              <span>权限清单 / CAPABILITIES</span>
+              <span class="stamp">9 commands</span>
+            </div>
+            <dl class="audit-list">
+              <div class="audit-row">
+                <dt>可访问</dt>
+                <dd>你选择的文件夹；路径统一规范化并逐段校验，拒绝 <code>..</code> 与指向工作区之外的符号链接。</dd>
+              </div>
+              <div class="audit-row">
+                <dt>可写入</dt>
+                <dd>仅当前编辑会话中的当前文档；同目录临时文件写完后原子替换。</dd>
+              </div>
+              <div class="audit-row">
+                <dt>可执行</dt>
+                <dd>9 个白名单 command；没有 shell，没有任意文件读写。</dd>
+              </div>
+              <div class="audit-row">
+                <dt>可联网</dt>
+                <dd>无。没有 HTTP 插件、更新器或遥测；前端生产依赖中没有网络客户端。</dd>
+              </div>
+              <div class="audit-row">
+                <dt>渲染</dt>
+                <dd><code>pulldown-cmark</code> 解析，<code>ammonia</code> 白名单清洗；远程图片与 <code>data:</code> 图片在渲染阶段移除。</dd>
+              </div>
+              <div class="audit-row">
+                <dt>外链</dt>
+                <dd>交给系统默认浏览器打开；应用窗口不会导航离开。</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="security-side reveal">
+            <div class="code-card">
+              <div class="code-head">
+                <span>生产 CSP</span>
+                <button class="copy-btn" type="button" aria-label="复制 CSP 配置">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M3 11V4h8"/></svg>
+                  <span>复制</span>
+                </button>
+              </div>
+              <pre><code>default-src 'self';
+script-src 'self';
+style-src 'self' 'unsafe-inline';
+img-src 'self' blob:;
+font-src 'self' data:;
+connect-src ipc: http://ipc.localhost;
+object-src 'none';
+base-uri 'self';
+form-action 'none';
+frame-src 'none';</code></pre>
+            </div>
+            <p class="side-note">审计记录：<code>docs/security/offline-audit.md</code></p>
+
+            <div class="command-block">
+              <p class="command-label">全部后端命令</p>
+              <ul class="command-list">
+                <li><code>open_workspace</code></li>
+                <li><code>scan_workspace</code></li>
+                <li><code>cancel_scan</code></li>
+                <li><code>read_document</code></li>
+                <li><code>begin_edit</code></li>
+                <li><code>save_document</code></li>
+                <li><code>end_edit</code></li>
+                <li><code>render_markdown</code></li>
+                <li><code>read_image</code></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="saving" aria-labelledby="saving-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="section-label"><span>§ 03</span>写入</p>
+          <div>
+            <h2 id="saving-title">写，要有一次<br><span class="hl">明确的开始</span>。</h2>
+            <p class="section-lede">默认只读不是界面上的灰标签，而是后端强制的状态：没有编辑会话，任何保存请求都会被拒绝（<code>NO_EDIT_SESSION</code>）。</p>
+          </div>
+        </div>
+
+        <div class="mode-flow reveal" role="group" aria-label="文档模式流转：只读，进入编辑，编辑中，保存，回到只读">
+          <span class="mode-chip mode-read">只读</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-text">点击「编辑」<code>begin_edit</code></span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="mode-chip mode-edit">编辑中</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-text">Ctrl+S <code>save_document</code></span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="mode-chip mode-read">只读</span>
+        </div>
+
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-index">01</span>
+            <h3>明确的开始</h3>
+            <p><code>begin_edit</code> 只为当前文档建立会话；路径与编码由后端决定，前端拿不到写权限。</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-index">02</span>
+            <h3>显式落笔</h3>
+            <p>保存只由用户触发。没有自动保存，也没有“稍后再说”；Ctrl+S 才写入磁盘。</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-index">03</span>
+            <h3>冲突检测</h3>
+            <p>保存前比对 SHA-256。文件在打开后被外部改过，就停下来，绝不静默覆盖。</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-index">04</span>
+            <h3>原子替换</h3>
+            <p>同目录临时文件写完后替换原文件。中断、磁盘满或权限不足，原文件保持原样。</p>
+          </li>
+        </ol>
+
+        <div class="save-callouts">
+          <div class="callout callout--danger reveal">
+            <span class="callout-label">保存失败</span>
+            <p>磁盘满、文件只读、权限不足——明确报错，原文件不截断、不丢失。</p>
+          </div>
+          <div class="callout reveal">
+            <span class="callout-label">外部修改</span>
+            <p>SHA-256 冲突提示出现后，你可以重新加载磁盘版本，或取消这次保存。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="design" aria-labelledby="design-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="section-label"><span>§ 04</span>设计</p>
+          <div>
+            <h2 id="design-title">纸、玉色，和一支<br><span class="hl">琥珀荧光笔</span>。</h2>
+            <p class="section-lede">界面借用纸质阅读桌的语言：暖纸底、书页衬线、玉石色页眉线。荧光笔只留给真正重要的东西——例如查找命中。</p>
+          </div>
+        </div>
+
+        <div class="design-grid">
+          <div class="specimen reveal">
+            <div class="specimen-head"><span>阅读面 / READING FACE</span><span>LIGHT</span></div>
+            <p class="specimen-display">文字<br>应当先于<br>界面。</p>
+            <p class="specimen-text">MDReader 的阅读面使用 Palatino Linotype 与宋体，17px，1.8 行高，820px 阅读宽度；顶端一道玉石色页眉线，像一张摊开的纸。</p>
+            <p class="specimen-text"><mark class="hl-mark">荧光笔只留给真正重要的东西。</mark></p>
+            <div class="specimen-meta">
+              <span>Palatino / 宋体</span>
+              <span>17 px</span>
+              <span>1.8 行高</span>
+              <span>820 px</span>
+            </div>
+          </div>
+
+          <div class="tokens reveal">
+            <div class="specimen-head"><span>语义色 / TOKENS</span><span>LIGHT + DARK</span></div>
+            <ul class="swatches">
+              <li>
+                <span class="swatch swatch--paper" aria-hidden="true"></span>
+                <span class="swatch-name">纸 / PAPER</span>
+                <span class="swatch-hex">#F6F4EE</span>
+                <span class="swatch-use">背景与阅读桌面</span>
+              </li>
+              <li>
+                <span class="swatch swatch--ink" aria-hidden="true"></span>
+                <span class="swatch-name">墨 / INK</span>
+                <span class="swatch-hex">#1B1D1F</span>
+                <span class="swatch-use">正文与标题</span>
+              </li>
+              <li>
+                <span class="swatch swatch--jade" aria-hidden="true"></span>
+                <span class="swatch-name">玉 / JADE</span>
+                <span class="swatch-hex">#0F766E</span>
+                <span class="swatch-use">主操作与页眉线</span>
+              </li>
+              <li>
+                <span class="swatch swatch--amber" aria-hidden="true"></span>
+                <span class="swatch-name">琥珀 / AMBER</span>
+                <span class="swatch-hex">#96560F</span>
+                <span class="swatch-use">查找、强调与模式标识</span>
+              </li>
+            </ul>
+            <p class="tokens-note">琥珀文本取 #96560F 以通过 AA 对比；荧光笔底色是 #EFC56B。深色主题使用去饱和的对应值，而非简单反色；切到右上角的月亮试试。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="limits" aria-labelledby="limits-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="section-label"><span>§ 05</span>边界</p>
+          <div>
+            <h2 id="limits-title">v0.1 的<br><span class="hl">诚实清单</span>。</h2>
+            <p class="section-lede">一个工具的可信度，也来自它承认自己不做的事。以下是当前版本的真实边界。</p>
+          </div>
+        </div>
+
+        <div class="limits-layout">
+          <dl class="limits-list">
+            <div class="limit reveal">
+              <dt>单窗口、单文档</dt>
+              <dd>没有标签页或并排视图；v0.1 专注把一个文档读好。</dd>
+            </div>
+            <div class="limit reveal">
+              <dt>仅 UTF-8（可含 BOM）</dt>
+              <dd>保留原 BOM 与 LF/CRLF 风格；其他编码明确报错，不冒险写回。</dd>
+            </div>
+            <div class="limit reveal">
+              <dt>文档 64 MiB / 图片 32 MiB</dt>
+              <dd>超过上限时给出明确错误，不加载半截内容。</dd>
+            </div>
+            <div class="limit reveal">
+              <dt>只处理 .md / .markdown</dt>
+              <dd>不浏览 HTML，不导出 PDF 或 HTML；也不在树中列出其他文件。</dd>
+            </div>
+            <div class="limit reveal">
+              <dt>不创建、删除、移动、重命名</dt>
+              <dd>只修改你已经打开的文档；文件管理交给资源管理器。</dd>
+            </div>
+            <div class="limit reveal">
+              <dt>查找不跨文件</dt>
+              <dd>只作用于当前文档；静态高亮上限 5,000，完整计数与上一个/下一个不受限。</dd>
+            </div>
+            <div class="limit reveal">
+              <dt>本地图片白名单</dt>
+              <dd>远程图片与 <code>data:</code> 图片在渲染阶段被移除；只加载白名单扩展名的本地图片。</dd>
+            </div>
+          </dl>
+
+          <aside class="limits-aside reveal">
+            <blockquote class="honest-quote">
+              如果你需要全库搜索、双链或导出，MDReader 不是那个工具——至少 v0.1 不是。
+              <span>我们先把「读好一个文件夹」做扎实。</span>
+            </blockquote>
+          </aside>
+        </div>
+
+        <div class="faq reveal">
+          <h3 class="faq-title">还有几个问题</h3>
+          <details class="faq-item">
+            <summary>文档会被上传或分析吗？<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>不会。运行时没有 HTTP 客户端或分析 SDK；CSP 禁止远程脚本与资源，扫描、渲染与保存都在本机完成。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>为什么默认只读？<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>先把“不会误写”做成系统属性。没有编辑会话时，后端直接拒绝保存；想写必须显式进入编辑，且只对当前文档生效。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>支持 macOS 或 Linux 吗？<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>架构基于 Tauri，跨平台是可能的；v0.1 只交付并验证 Windows 10+（WebView2），其他平台尚未验证。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>为什么查找只高亮 5,000 个匹配？<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>避免超大文档一次插入过多节点拖慢界面。完整匹配总数与上一个/下一个遍历不受上限影响，当前匹配始终高亮。</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="get" aria-labelledby="get-title">
+      <div class="wrap">
+        <div class="get-panel reveal">
+          <div class="get-copy">
+            <p class="section-label"><span>§ 06</span>获取</p>
+            <h2 id="get-title">把它放到你的<br><span class="hl">Windows 桌面</span>上。</h2>
+            <p class="section-lede">下载 v0.1.0 Windows 安装包，或从源码构建。运行时完全离线；安装包未做代码签名，SmartScreen 可能提示。</p>
+
+            <a class="btn btn-primary download-btn" href="downloads/MDReader_0.1.0_x64-setup.exe" download>
+              下载安装包
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10"/></svg>
+            </a>
+            <p class="download-meta">
+              <span>v0.1.0</span>
+              <span>Windows x64</span>
+              <span>NSIS</span>
+              <span>2.5 MB</span>
+              <span class="unsigned">未签名</span>
+            </p>
+
+            <div class="hash-row">
+              <span class="note-label">安装包 SHA-256</span>
+              <code class="hash-value">7c55156ffe92bc59a8a7c9e962297223c66ad9329b00dea2ff805d32ad77cc26</code>
+              <button class="copy-btn" type="button" data-copy="7c55156ffe92bc59a8a7c9e962297223c66ad9329b00dea2ff805d32ad77cc26" aria-label="复制安装包 SHA-256">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M3 11V4h8"/></svg>
+                <span>复制</span>
+              </button>
+            </div>
+            <p class="download-note">安装包由本仓库的 <code>npm run tauri build</code> 生成。未签名意味着 Windows 可能显示 SmartScreen 提示；可用上方 SHA-256 校验文件。</p>
+          </div>
+
+          <div class="get-terminal">
+            <div class="build-head"><span>从源码构建 / BUILD FROM SOURCE</span><span>WINDOWS</span></div>
+            <ul class="req-list" aria-label="构建环境要求">
+              <li>Windows 10+</li>
+              <li>WebView2 Runtime</li>
+              <li>Rust 1.99+</li>
+              <li>Node.js 22+</li>
+              <li>npm</li>
+            </ul>
+
+            <div class="code-card code-card-lg">
+              <div class="code-head">
+                <span>POWERSHELL / 仓库根目录</span>
+                <button class="copy-btn" type="button" aria-label="复制构建命令">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M3 11V4h8"/></svg>
+                  <span>复制构建命令</span>
+                </button>
+              </div>
+              <pre><code>npm install
+npm run tauri build</code></pre>
+            </div>
+
+            <div class="mini-code-grid">
+              <div class="code-card">
+                <div class="code-head">
+                  <span>开发模式</span>
+                  <button class="copy-btn" type="button" aria-label="复制开发命令">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M3 11V4h8"/></svg>
+                    <span>复制</span>
+                  </button>
+                </div>
+                <pre><code>npm run tauri dev</code></pre>
+              </div>
+              <div class="code-card">
+                <div class="code-head">
+                  <span>本地门禁</span>
+                  <button class="copy-btn" type="button" aria-label="复制门禁命令">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M3 11V4h8"/></svg>
+                    <span>复制</span>
+                  </button>
+                </div>
+                <pre><code>npm run verify</code></pre>
+              </div>
+            </div>
+
+            <p class="terminal-note">门禁依次运行 typecheck、Vitest、Vite build、cargo fmt、clippy（-D warnings）与 cargo test；全部离线可运行。</p>
+
+            <div class="get-note">
+              <span class="note-label">构建产物</span>
+              <code>src-tauri/target/release/bundle/nsis/MDReader_0.1.0_x64-setup.exe</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-top">
+      <div class="footer-brand">
+        <span class="brand-mark" aria-hidden="true">M↓</span>
+        <div class="footer-brand-copy">
+          <span class="footer-brand-name">MDReader</span>
+          <span class="footer-brand-line">本地优先的 Windows Markdown 阅读与编辑</span>
+        </div>
+      </div>
+      <nav class="footer-nav" aria-label="页脚导航">
+        <a href="#reading">阅读</a>
+        <a href="#security">安全</a>
+        <a href="#limits">边界</a>
+        <a href="#get">获取</a>
+        <a href="#top">回到顶部 ↑</a>
+      </nav>
+    </div>
+    <div class="wrap footer-bottom">
+      <p>© 2026 MDReader · v0.1.0</p>
+      <p class="footer-mono">Tauri 2 · React 19 · Rust <span class="footer-dot" aria-hidden="true"></span> 本页不加载任何远程资源</p>
+    </div>
+  </footer>
+
+  <template id="doc-save">
+    <p class="demo-lead">保存不是一次 Ctrl+S 的魔法，而是一条有边界、有回退的路径。</p>
+    <ol>
+      <li><strong>进入编辑</strong>：<code>begin_edit</code> 为当前文档建立会话，路径与编码由后端决定。</li>
+      <li><strong>修改文本</strong>：CodeMirror 6 只负责源文本，预览由同一套渲染管线生成。</li>
+      <li><strong>显式保存</strong>：<code>save_document</code> 只接受会话 ID 与文本；没有会话，一律拒绝。</li>
+      <li><strong>冲突检测</strong>：保存前比对 SHA-256。文件被外部改过，就停下来。</li>
+      <li><strong>原子替换</strong>：同目录临时文件写完后替换原文件。中断、磁盘满或权限不足，都不会截断原文件。</li>
+    </ol>
+    <blockquote>系统从不自动保存。是否落笔，由你决定。</blockquote>
+    <p>这条路径的每一步都由后端执行。未保存时切换文档、退出编辑或关闭窗口，都会先出现确认；静默丢弃不被允许。</p>
+  </template>
+
+  <template id="doc-readonly">
+    <p class="demo-lead">只读不是界面上的一枚灰色标签，而是后端强制的默认值。</p>
+    <p>文档打开时没有编辑会话。任何绕过界面的保存请求都会得到 <code>NO_EDIT_SESSION</code>。编辑能力不会隐式扩散到其他文件，也不会在下一次启动时延续。</p>
+    <blockquote>把“不会误写”做成系统属性，而不是用户的注意力。</blockquote>
+    <ul>
+      <li>写入范围限定在工作区内、当前文档上</li>
+      <li>路径规范化并逐段校验，拒绝 <code>..</code> 与符号链接</li>
+      <li>远程图片、<code>data:</code> 图片在渲染阶段被移除</li>
+      <li>CSP 禁止远程脚本与资源</li>
+    </ul>
+    <p>只读是默认值，也是安全模型的第一层。</p>
+  </template>
+
+  <template id="doc-paper">
+    <p class="demo-lead">界面借的是纸质阅读桌的语言：暖纸底、书页衬线、玉石色页眉线。</p>
+    <p>正文用 Palatino 与宋体，行高 1.8，阅读宽度 820px；界面 chrome 用 Segoe UI。荧光笔只留给真正重要的东西——例如查找命中。</p>
+    <blockquote>好的阅读界面不抢句子。它退后，让文字向前。</blockquote>
+    <p>深色模式不是简单反色：纸变成深灰，墨变成暖白，玉石与琥珀各自提亮，对比度单独校验。</p>
+  </template>
+
+  <template id="doc-dark">
+    <p class="demo-lead">浅色与深色共用一套语义变量，不是两张各写各的皮。</p>
+    <p><code>--paper</code>、<code>--ink</code>、<code>--jade</code>、<code>--amber</code> 在两种主题下分别取值。组件只引用语义，不写死颜色。</p>
+    <blockquote>深色模式使用去饱和的亮色，而不是把浅色主题反过来。</blockquote>
+    <p>本站右上角的切换按钮可以体验同一套语言——它也会记住你的选择。</p>
+  </template>
+
+  <template id="doc-release">
+    <p class="demo-lead">v0.1.0 是一个把边界写清楚的预览版。</p>
+    <ul>
+      <li>本地优先：扫描、渲染、保存全部在本机完成</li>
+      <li>默认只读，显式编辑，显式保存</li>
+      <li>单窗口、单文档；仅 UTF-8；不导出</li>
+      <li>提供 v0.1.0 安装包，也可从源码构建</li>
+    </ul>
+    <blockquote>先把不做的事说清楚，再把做的事做扎实。</blockquote>
+    <p>详细限制见下方「诚实清单」。</p>
+  </template>
+
+  <div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

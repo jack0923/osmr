@@ -1,0 +1,7 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+specs/
+package-lock.json
+scripts/app-icon.png
