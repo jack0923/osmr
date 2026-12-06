@@ -1,4 +1,4 @@
-# Local Windows quality gate (Constitution Principle V).
+# Local Windows quality gate.
 # Runs formatting checks, static analysis, all tests, and the frontend build.
 # Any failing step exits with a non-zero status.
 
