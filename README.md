@@ -12,10 +12,14 @@
 
 ```bash
 npm install
-npm run tauri dev        # 开发模式
-npm run build:app        # 仅生成 release exe（日常重建）
+npm run tauri dev        # 开发模式：热更新（日常调试）
+npm run build:app        # 仅生成 release exe（发布产物验证）
 npm run build:installer  # 生成 release exe + Windows 安装包（NSIS）
 ```
+
+`npm run tauri dev` 提供热更新调试环境：前端（`src/`）改动经 Vite HMR 即时生效，Rust
+（`src-tauri/`）改动由 tauri 自动增量重建并重启（通常数秒），dev 实例可与已运行的
+release exe 并存。日常调试用 dev 模式替代重建 exe；`build:app` 仅用于验证发布产物。
 
 > 首次打包时 Tauri 会下载 NSIS 工具链。若 GitHub 不可达，可设置系统代理，或使用
 > `TAURI_BUNDLER_TOOLS_GITHUB_MIRROR=https://ghfast.top` 后重试。
@@ -25,7 +29,7 @@ npm run build:installer  # 生成 release exe + Windows 安装包（NSIS）
 
 | 入口                      | 产物                                    | 说明                |
 | ------------------------- | --------------------------------------- | ------------------- |
-| `npm run build:app`       | `src-tauri/target/release/mdreader.exe` | 日常重建，跳过 NSIS |
+| `npm run build:app`       | `src-tauri/target/release/mdreader.exe` | 发布产物验证，跳过 NSIS |
 | `npm run build:installer` | 上述 exe + NSIS 安装包                  | 发布用              |
 | 双击 `build.cmd`          | 与 `build:app` 相同                     | 不打开终端时使用    |
 
@@ -103,7 +107,8 @@ cargo test --release --manifest-path src-tauri/Cargo.toml --test perf_render --t
 - 单窗口、单活动文档；不提供标签页或并排视图。
 - 仅支持 UTF-8（可含 BOM）；保留原 BOM 与 LF/CRLF 风格。
 - 文档读取上限 64 MiB，图片读取上限 32 MiB。
-- 仅支持 `.md` / `.markdown`；不浏览独立 HTML 文件，不提供导出。
+- 仅支持 `.md` / `.markdown` / `.yml` / `.yaml`；不浏览独立 HTML 文件，不提供导出。
+  YAML 配置以只读、结构感知的文本视图展示（不提供编辑）。
 - 不提供文件创建、删除、移动或重命名。
 - 查找大小写不敏感且仅在单个文本节点内匹配；静态高亮上限 5,000，
   匹配总数与上一个/下一个导航不受上限影响。
