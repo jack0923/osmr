@@ -6,6 +6,7 @@ schema: spec-driven
 # Keep general project documentation and discoverable codebase facts out.
 context: |
   OpenSpec artifacts 与项目文档一律使用中文撰写。
+  产品及UI设计遵循给人予干净简洁、克制内敛、功能及界面绝不铺张罗列，善用先做加法思考，减法实现的主要思路。
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
