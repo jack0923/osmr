@@ -7,13 +7,16 @@ import {
   type ReactNode,
 } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { acknowledgeCloseRequest } from "./api/commands";
 import { DocumentView } from "./components/DocumentView";
 import { EmptyState } from "./components/EmptyState";
 import { FindBar } from "./components/FindBar";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 import { WorkspaceTree } from "./components/WorkspaceTree";
 import { useDocument } from "./features/document/useDocument";
 import { useFind } from "./features/find/useFind";
+import { useAppearance } from "./features/settings/useAppearance";
 import { useWorkspace } from "./features/workspace/useWorkspace";
 import { errorMessage } from "./lib/errors";
 import { ancestorsOf, buildTree, visibleRows, type TreeNode } from "./lib/tree";
@@ -40,7 +43,27 @@ export function App() {
   const workspace = useWorkspace();
   const documentState = useDocument();
   const find = useFind();
+  const appearance = useAppearance();
 
+  // Destructure the stable hook methods so callbacks can depend on plain
+  // functions instead of their owner objects (react-hooks/exhaustive-deps
+  // requires the whole object for `obj.method()` calls).
+  const {
+    openFile: openDocument,
+    close: closeDocument,
+    save: saveDocument,
+    exitEdit,
+    enterEdit,
+    clearError: clearDocumentError,
+    isDirty,
+  } = documentState;
+  const {
+    openFolderDialog,
+    openWorkspace,
+    clearError: clearWorkspaceError,
+  } = workspace;
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [pendingBusy, setPendingBusy] = useState(false);
@@ -65,15 +88,15 @@ export function App() {
         return next;
       });
       find.reset();
-      await documentState.openFile(toAbsolutePath(root, relativePath));
+      await openDocument(toAbsolutePath(root, relativePath));
     },
-    [workspace.workspace, documentState.openFile, find],
+    [workspace.workspace, openDocument, find],
   );
 
   const handleSelectFile = useCallback(
     (node: TreeNode) => {
       if (node.kind !== "file") return;
-      if (documentState.isDirty) {
+      if (isDirty) {
         setPending(() => async () => {
           await doOpenFile(node.relativePath);
         });
@@ -81,7 +104,7 @@ export function App() {
         void doOpenFile(node.relativePath);
       }
     },
-    [documentState.isDirty, doOpenFile],
+    [isDirty, doOpenFile],
   );
 
   const handleToggle = useCallback((id: string) => {
@@ -96,7 +119,7 @@ export function App() {
   const handleOpenFolder = useCallback(async () => {
     let selected: string | null = null;
     try {
-      selected = await workspace.openFolderDialog();
+      selected = await openFolderDialog();
     } catch (reason) {
       setUiError(errorMessage(reason));
       return;
@@ -104,10 +127,10 @@ export function App() {
     if (!selected) return;
 
     const run = async () => {
-      await documentState.close();
+      await closeDocument();
       find.reset();
       setExpanded(new Set());
-      await workspace.openWorkspace(selected as string);
+      await openWorkspace(selected as string);
     };
 
     if (documentRef.current.isDirty) {
@@ -116,28 +139,28 @@ export function App() {
     } else {
       await run();
     }
-  }, [workspace.openFolderDialog, workspace.openWorkspace, documentState.close, find]);
+  }, [openFolderDialog, openWorkspace, closeDocument, find]);
 
   const handlePendingSave = useCallback(async () => {
     setPendingBusy(true);
-    const saved = await documentState.save();
+    const saved = await saveDocument();
     setPendingBusy(false);
     if (!saved) return;
     const action = pending;
     setPending(null);
     setClosePending(false);
     if (action) await action();
-  }, [documentState.save, pending]);
+  }, [saveDocument, pending]);
 
   const handlePendingDiscard = useCallback(async () => {
     setPendingBusy(true);
-    await documentState.exitEdit(true);
+    await exitEdit(true);
     setPendingBusy(false);
     const action = pending;
     setPending(null);
     setClosePending(false);
     if (action) await action();
-  }, [documentState.exitEdit, pending]);
+  }, [exitEdit, pending]);
 
   const handleCancelPending = useCallback(() => {
     setPending(null);
@@ -145,20 +168,20 @@ export function App() {
   }, []);
 
   const handleExitEdit = useCallback(() => {
-    if (documentState.isDirty) {
+    if (isDirty) {
       setClosePending(false);
       setPending(() => async () => {
-        await documentState.exitEdit(false);
+        await exitEdit(false);
       });
     } else {
-      void documentState.exitEdit(false);
+      void exitEdit(false);
     }
-  }, [documentState.isDirty, documentState.exitEdit]);
+  }, [isDirty, exitEdit]);
 
   const handleEnterEdit = useCallback(async () => {
-    const entered = await documentState.enterEdit();
+    const entered = await enterEdit();
     if (entered) find.close();
-  }, [documentState.enterEdit, find]);
+  }, [enterEdit, find]);
 
   const handleOpenExternal = useCallback((url: string) => {
     void openUrl(url).catch((reason) => setUiError(errorMessage(reason)));
@@ -166,9 +189,9 @@ export function App() {
 
   const dismissErrors = useCallback(() => {
     setUiError(null);
-    documentState.clearError();
-    workspace.clearError();
-  }, [documentState.clearError, workspace.clearError]);
+    clearDocumentError();
+    clearWorkspaceError();
+  }, [clearDocumentError, clearWorkspaceError]);
 
   // Warn before the native window closes with unsaved changes (FR-021).
   useEffect(() => {
@@ -180,15 +203,20 @@ export function App() {
     import("@tauri-apps/api/window")
       .then(async ({ getCurrentWindow }) => {
         if (disposed) return;
-        unlisten = await getCurrentWindow().onCloseRequested((event) => {
+        const currentWindow = getCurrentWindow();
+        unlisten = await currentWindow.onCloseRequested((event) => {
+          // Prove the webview is alive: the Rust watchdog force-closes when
+          // this acknowledgement never arrives (dead or hung WebView2).
+          void acknowledgeCloseRequest().catch(() => {});
           if (!documentRef.current.isDirty) return;
           event.preventDefault();
+          // The prompt renders inside the window, so surface it when the
+          // close request came from the taskbar while minimized.
+          void currentWindow.unminimize().catch(() => {});
+          void currentWindow.setFocus().catch(() => {});
           setClosePending(true);
           setPending(() => async () => {
-            const { getCurrentWindow: current } = await import(
-              "@tauri-apps/api/window"
-            );
-            await current().destroy();
+            await currentWindow.destroy();
           });
         });
       })
@@ -352,6 +380,14 @@ export function App() {
           </div>
         </div>
         <div className="header-actions">
+          <button
+            type="button"
+            className="button ghost"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="设置"
+          >
+            设置
+          </button>
           {hasDocument ? (
             <button
               type="button"
@@ -390,6 +426,20 @@ export function App() {
             className="icon-button"
             onClick={dismissErrors}
             aria-label="关闭错误提示"
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+
+      {appearance.notice ? (
+        <div className="notice-banner" role="status">
+          <span>{appearance.notice}</span>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={appearance.clearNotice}
+            aria-label="关闭字体提示"
           >
             ×
           </button>
@@ -459,9 +509,7 @@ export function App() {
               matchCount={find.matchCount}
               highlightedCount={find.highlightedCount}
               activeIndex={find.activeIndex}
-              scopeLabel={
-                documentState.mode === "editing" ? "源文本" : "可见文本"
-              }
+              scopeLabel={documentState.mode === "editing" ? "源文本" : "可见文本"}
               onQueryChange={find.setQuery}
               onNext={find.next}
               onPrevious={find.previous}
@@ -472,6 +520,10 @@ export function App() {
         </main>
       </div>
 
+      {settingsOpen ? (
+        <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      ) : null}
+
       {pending ? (
         <UnsavedChangesDialog
           busy={pendingBusy}
@@ -480,9 +532,7 @@ export function App() {
               ? "关闭应用前，当前文档有未保存的修改。要保存吗？"
               : "当前操作会离开当前文档，未保存的修改将丢失。要保存吗？"
           }
-          error={
-            documentState.conflict?.message ?? documentState.error ?? null
-          }
+          error={documentState.conflict?.message ?? documentState.error ?? null}
           onSave={() => void handlePendingSave()}
           onDiscard={() => void handlePendingDiscard()}
           onCancel={handleCancelPending}

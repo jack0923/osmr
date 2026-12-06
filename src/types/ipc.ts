@@ -39,6 +39,15 @@ export interface ImageData {
   dataBase64: string;
 }
 
+/** One installed font family; never contains file paths or font contents. */
+export interface SystemFontFamily {
+  family: string;
+  displayName: string;
+  supportsCjk: boolean;
+  supportsLatin: boolean;
+  monospaced: boolean;
+}
+
 export type AppErrorCode =
   | "NO_WORKSPACE"
   | "INVALID_PATH"
@@ -55,6 +64,7 @@ export type AppErrorCode =
   | "CONFLICT"
   | "SCAN_CANCELLED"
   | "SCAN_IN_PROGRESS"
+  | "FONT_ENUMERATION_FAILED"
   | "IO_ERROR";
 
 export interface AppError {

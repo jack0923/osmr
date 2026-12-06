@@ -52,6 +52,7 @@ export function useWorkspace(): UseWorkspaceResult {
   const [error, setError] = useState<string | null>(null);
   const scanIdRef = useRef<string | null>(null);
   const ignoredScanIdsRef = useRef<Set<string>>(new Set());
+  const settledScanIdsRef = useRef<Set<string>>(new Set());
 
   const retireCurrentScan = useCallback(() => {
     const current = scanIdRef.current;
@@ -95,6 +96,7 @@ export function useWorkspace(): UseWorkspaceResult {
       },
       onFinished: (event) => {
         if (!matches(event.scanId)) return;
+        settledScanIdsRef.current.add(event.scanId);
         setProgress({
           directoriesScanned: event.directoriesScanned,
           filesFound: event.filesFound,
@@ -107,6 +109,7 @@ export function useWorkspace(): UseWorkspaceResult {
       },
       onCancelled: (event) => {
         if (!matches(event.scanId)) return;
+        settledScanIdsRef.current.add(event.scanId);
         setProgress((previous) => ({
           ...previous,
           filesFound: event.filesFound,
@@ -116,6 +119,7 @@ export function useWorkspace(): UseWorkspaceResult {
       },
       onFailed: (event) => {
         if (!matches(event.scanId)) return;
+        settledScanIdsRef.current.add(event.scanId);
         setIsScanning(false);
         setScanFinished(true);
         setError(errorMessage(event.error));
@@ -155,6 +159,11 @@ export function useWorkspace(): UseWorkspaceResult {
     try {
       const { scanId } = await commands.scanWorkspace();
       scanIdRef.current = scanId;
+      // A fast scan can emit its terminal event before this response arrives
+      // (events may outrun the invoke response). In that case the scan has
+      // already settled; re-enabling the scanning state here would leave the
+      // UI stuck on "扫描中" forever.
+      if (settledScanIdsRef.current.has(scanId)) return true;
       setIsScanning(true);
       setScanFinished(false);
       return true;

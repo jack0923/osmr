@@ -148,6 +148,10 @@ fn renders_one_megabyte_within_one_second() {
     warm_up(&fixture);
 
     let (html, measured) = measure_render(&source, &document, &fixture.root(), 2);
+    println!(
+        "1MB render best={:?} wall={:?} cpu={:?}",
+        measured.best, measured.wall, measured.cpu
+    );
 
     assert!(html.contains("<h2>小节</h2>"));
     assert!(
@@ -171,6 +175,10 @@ fn renders_ten_megabytes_within_three_seconds() {
     warm_up(&fixture);
 
     let (html, measured) = measure_render(&source, &document, &fixture.root(), 3);
+    println!(
+        "10MB render best={:?} wall={:?} cpu={:?}",
+        measured.best, measured.wall, measured.cpu
+    );
 
     assert!(!html.is_empty());
     assert!(

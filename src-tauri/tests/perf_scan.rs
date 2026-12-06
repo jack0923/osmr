@@ -38,6 +38,7 @@ fn scans_one_thousand_markdown_files_within_three_seconds() {
     let started = Instant::now();
     let outcome = run_scan(&root, &AtomicBool::new(false), &mut collector);
     let elapsed = started.elapsed();
+    println!("scan 1000 files: {elapsed:?}");
 
     assert_eq!(outcome.files_found, 1000);
     assert!(collector.count >= 1000);

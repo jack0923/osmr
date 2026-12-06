@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   CONFLICT: "文件已被外部修改，保存被阻止。请重新加载磁盘版本或取消保存。",
   SCAN_CANCELLED: "扫描已取消。",
   SCAN_IN_PROGRESS: "已有扫描正在进行。",
+  FONT_ENUMERATION_FAILED: "无法读取系统字体列表，已仅显示内置字体。",
   IO_ERROR: "文件系统操作失败，请稍后重试。",
 };
 

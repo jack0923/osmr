@@ -1,9 +1,10 @@
 //! Recursive workspace scan.
 //!
-//! Only `.md` / `.markdown` regular files are collected. Hidden entries
-//! (leading `.`) and symbolic links are skipped, unreadable directories are
-//! reported as warnings and do not abort the scan, and results are streamed
-//! to an observer in batches so the UI can render incrementally.
+//! Only `.md` / `.markdown` regular files are collected. Every directory is
+//! visited, including hidden ones (leading `.`, e.g. `.claude`); symbolic
+//! links are skipped, unreadable directories are reported as warnings and do
+//! not abort the scan, and results are streamed to an observer in batches so
+//! the UI can render incrementally.
 
 use crate::security::path_guard::{is_markdown_extension, path_to_slash};
 use serde::Serialize;
@@ -63,15 +64,12 @@ pub struct ScanOutcome {
 }
 
 /// True for entries the scanner may descend into / report.
+///
+/// Hidden directories (e.g. `.claude`) are part of the workspace and must be
+/// scanned; only symlinks are excluded.
 fn should_visit(entry: &DirEntry) -> bool {
-    if entry.depth() == 0 {
-        // Never filter out the workspace root itself.
-        return true;
-    }
-    if entry.file_type().is_symlink() {
-        return false;
-    }
-    !entry.file_name().to_string_lossy().starts_with('.')
+    // Never filter out the workspace root itself.
+    entry.depth() == 0 || !entry.file_type().is_symlink()
 }
 
 fn warning_reason(error: &walkdir::Error) -> String {

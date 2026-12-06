@@ -3,6 +3,39 @@
    Document surface: Palatino / SimSun book face on a top-ruled paper sheet.
    Signature: the reading sheet's jade masthead rule + amber highlighter. */
 
+/* Bundled defaults: available on every machine, without installation or network. */
+@font-face {
+  font-family: "MDReader HarmonyOS Sans SC";
+  src: url("../assets/fonts/HarmonyOS_Sans_SC_Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "MDReader HarmonyOS Sans SC";
+  src: url("../assets/fonts/HarmonyOS_Sans_SC_Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "MDReader JetBrains Mono";
+  src: url("../assets/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "MDReader JetBrains Mono";
+  src: url("../assets/fonts/JetBrainsMono-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   --ink: #1b1d1f;
   --ink-soft: #4b5054;
@@ -22,11 +55,19 @@
   --danger: #a33a30;
   --danger-soft: #f8e4e0;
   --shadow: 0 1px 2px rgba(27, 29, 31, 0.05), 0 10px 28px rgba(27, 29, 31, 0.07);
-  --font-ui: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui,
-    sans-serif;
-  --font-reading: "Palatino Linotype", "Book Antiqua", "Songti SC", "SimSun",
-    Georgia, serif;
-  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  /* Fixed, always-readable stack for the settings panel and recovery controls. */
+  --font-ui-safe: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+    system-ui, sans-serif;
+  /* User-selectable families; JS overrides these two from saved appearance. */
+  --font-latin: "MDReader JetBrains Mono";
+  --font-cjk: "MDReader HarmonyOS Sans SC";
+  --font-stack: var(--font-latin), var(--font-cjk), var(--font-ui-safe);
+  /* Code stays monospaced even when the Latin choice is proportional. */
+  --font-code: "MDReader JetBrains Mono";
+  --font-code-stack: var(--font-code), var(--font-cjk), monospace;
+  --font-ui: var(--font-stack);
+  --font-reading: var(--font-stack);
+  --font-mono: var(--font-stack);
   --radius: 7px;
 }
 
@@ -645,7 +686,7 @@ button {
 }
 
 .markdown-body code {
-  font-family: var(--font-mono);
+  font-family: var(--font-code-stack);
   font-size: 0.84em;
   padding: 0.14em 0.35em;
   border-radius: 3px;
@@ -654,7 +695,7 @@ button {
 }
 
 .markdown-body pre {
-  font-family: var(--font-mono);
+  font-family: var(--font-code-stack);
   font-size: 0.8em;
   line-height: 1.65;
   margin: 1.2em 0;
@@ -1087,4 +1128,288 @@ button {
 
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* ---------- Appearance settings ---------- */
+
+.notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 18px;
+  background: var(--amber-soft);
+  border-bottom: 1px solid var(--amber);
+  color: var(--amber);
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+
+.settings-dialog {
+  width: min(660px, 100%);
+  max-height: min(82vh, 780px);
+  overflow: auto;
+  font-family: var(--font-ui-safe);
+}
+
+.settings-dialog h2,
+.settings-dialog p,
+.settings-dialog button,
+.settings-dialog input {
+  font-family: var(--font-ui-safe);
+}
+
+.settings-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.settings-header h2 {
+  margin: 2px 0 0;
+}
+
+.settings-eyebrow {
+  margin: 0;
+  color: var(--jade-strong);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.settings-section {
+  margin-top: 12px;
+}
+
+.settings-hint {
+  margin: 0 0 6px;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.settings-notice,
+.settings-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+}
+
+.settings-notice {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.settings-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.settings-status {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.font-picker {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  margin: 16px 0;
+}
+
+.font-picker-label {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.font-picker-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.font-picker-trigger:hover {
+  border-color: var(--jade);
+}
+
+.font-picker-chevron {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+
+.font-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--jade-soft);
+  color: var(--jade-strong);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.font-badge.warning {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.font-picker-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.font-picker-search {
+  margin: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.font-picker-list {
+  max-height: 230px;
+  margin: 0;
+  padding: 0 4px 4px;
+  overflow: auto;
+  list-style: none;
+}
+
+.font-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.font-picker-option.active,
+.font-picker-option:hover {
+  background: var(--jade-soft);
+}
+
+.font-picker-option[aria-selected="true"] {
+  box-shadow: inset 2px 0 0 var(--jade);
+}
+
+.font-picker-empty {
+  padding: 12px 9px;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.font-preview {
+  margin: 18px 0 10px;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.font-preview-heading {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.font-preview-line {
+  margin: 0 0 7px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.font-preview-code {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.settings-licenses {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.settings-license-notice {
+  margin: 0 0 4px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.settings-license-note {
+  margin: 0 0 8px;
+}
+
+.settings-licenses summary {
+  cursor: pointer;
+  color: var(--jade-strong);
+}
+
+.settings-licenses h3 {
+  margin: 12px 0 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.settings-licenses pre {
+  max-height: 240px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink-soft);
+  font-family: var(--font-ui-safe);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
 }

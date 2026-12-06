@@ -57,7 +57,7 @@ fn finds_only_markdown_files_case_insensitively() {
     let (entries, warnings, outcome) = collect(&fixture);
 
     assert!(warnings.is_empty());
-    assert_eq!(outcome.files_found, 4);
+    assert_eq!(outcome.files_found, 6);
     assert!(!outcome.cancelled);
 
     let ids: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
@@ -66,12 +66,33 @@ fn finds_only_markdown_files_case_insensitively() {
     assert!(ids.contains("guide/intro.md"));
     assert!(ids.contains("guide/advanced.markdown"));
     assert!(ids.contains("UPPER.MD"));
+    assert!(ids.contains(".hidden"));
+    assert!(ids.contains(".hidden/secret.md"));
+    assert!(ids.contains(".draft.md"));
     assert!(!ids.contains("guide/notes.txt"));
     assert!(!ids.contains("page.html"));
-    assert!(!ids.contains(".hidden"));
-    assert!(!ids.contains(".hidden/secret.md"));
-    assert!(!ids.contains(".draft.md"));
     assert!(!ids.contains("notes/empty-dir"));
+}
+
+#[test]
+fn scans_hidden_directories_such_as_claude() {
+    let fixture = Fixture::new();
+    fixture.write_str(".claude/skills/demo/SKILL.md", "# skill");
+    fixture.write_str(".claude/settings.json", "{}");
+
+    let (entries, warnings, outcome) = collect(&fixture);
+
+    assert!(warnings.is_empty());
+    assert_eq!(outcome.files_found, 1);
+    let ids: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
+    for expected in [
+        ".claude",
+        ".claude/skills",
+        ".claude/skills/demo",
+        ".claude/skills/demo/SKILL.md",
+    ] {
+        assert!(ids.contains(expected), "missing {expected}");
+    }
 }
 
 #[test]

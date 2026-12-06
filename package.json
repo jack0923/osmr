@@ -16,6 +16,9 @@
     "test": "vitest run",
     "lint": "eslint .",
     "format:check": "prettier --check .",
+    "build:app": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Target app",
+    "build:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Target installer",
+    "bench:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bench-build.ps1",
     "tauri": "tauri",
     "verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1"
   },
@@ -37,6 +40,7 @@
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.0",
+    "@types/node": "^22.20.7",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",

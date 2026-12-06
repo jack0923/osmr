@@ -26,6 +26,7 @@ pub enum ErrorCode {
     Conflict,
     ScanCancelled,
     ScanInProgress,
+    FontEnumerationFailed,
     IoError,
 }
 
@@ -47,6 +48,7 @@ impl ErrorCode {
             ErrorCode::Conflict => "CONFLICT",
             ErrorCode::ScanCancelled => "SCAN_CANCELLED",
             ErrorCode::ScanInProgress => "SCAN_IN_PROGRESS",
+            ErrorCode::FontEnumerationFailed => "FONT_ENUMERATION_FAILED",
             ErrorCode::IoError => "IO_ERROR",
         }
     }

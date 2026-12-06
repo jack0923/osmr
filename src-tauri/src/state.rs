@@ -1,6 +1,7 @@
 //! Aggregated application state: the single authorized workspace, the active
 //! scan control handle, and the at-most-one edit session.
 
+use crate::fonts::SystemFontFamily;
 use crate::security::edit_session::EditSession;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -41,6 +42,8 @@ pub struct AppState {
     pub workspace: RwLock<Option<WorkspaceRoot>>,
     pub scan: Mutex<Option<ActiveScan>>,
     pub edit_session: Mutex<Option<EditSession>>,
+    /// Session cache for the installed font list; no paths are stored.
+    pub font_cache: Arc<Mutex<Option<Vec<SystemFontFamily>>>>,
 }
 
 impl AppState {
