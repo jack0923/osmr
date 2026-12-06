@@ -509,7 +509,13 @@ export function App() {
               matchCount={find.matchCount}
               highlightedCount={find.highlightedCount}
               activeIndex={find.activeIndex}
-              scopeLabel={documentState.mode === "editing" ? "源文本" : "可见文本"}
+              scopeLabel={
+                documentState.mode === "editing"
+                  ? "源文本"
+                  : documentState.document?.kind === "yaml"
+                    ? "YAML 文本"
+                    : "可见文本"
+              }
               onQueryChange={find.setQuery}
               onNext={find.next}
               onPrevious={find.previous}

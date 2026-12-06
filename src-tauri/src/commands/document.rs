@@ -11,7 +11,8 @@ use crate::encoding::{
 use crate::error::{AppError, ErrorCode};
 use crate::security::edit_session::{EditSession, SaveOutcome, atomic_write, read_disk_bytes};
 use crate::security::path_guard::{
-    display_path, ensure_markdown_extension, is_within, relative_slash, resolve_file_in_workspace,
+    content_kind, display_path, ensure_content_extension, ensure_markdown_extension, is_within,
+    relative_slash, resolve_file_in_workspace,
 };
 use crate::state::{AppState, now_millis};
 use serde::Serialize;
@@ -31,6 +32,8 @@ pub struct DocumentContent {
     pub had_bom: bool,
     pub size_bytes: u64,
     pub modified_at: u64,
+    /// Content kind derived from the extension: `"markdown"` or `"yaml"`.
+    pub kind: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -55,12 +58,24 @@ fn require_root(state: &AppState) -> Result<PathBuf, AppError> {
         .ok_or_else(|| AppError::new(ErrorCode::NoWorkspace, "尚未打开工作区"))
 }
 
-fn read_markdown(
-    root: &Path,
-    path_str: &str,
-) -> Result<(PathBuf, Vec<u8>, DecodedDocument, u64, u64), AppError> {
+/// Raw read result shared by the read-only and edit-session paths.
+struct ReadFile {
+    canonical: PathBuf,
+    decoded: DecodedDocument,
+    size_bytes: u64,
+    modified_at: u64,
+    kind: &'static str,
+}
+
+fn read_markdown(root: &Path, path_str: &str) -> Result<ReadFile, AppError> {
     let canonical = resolve_file_in_workspace(root, path_str)?;
-    ensure_markdown_extension(&canonical)?;
+    ensure_content_extension(&canonical)?;
+    let kind = content_kind(&canonical).ok_or_else(|| {
+        AppError::new(
+            ErrorCode::UnsupportedMediaType,
+            "仅支持 .md、.markdown、.yml 或 .yaml 文件",
+        )
+    })?;
 
     let metadata = fs::metadata(&canonical).map_err(|error| AppError::io(&error))?;
     ensure_size_limit(metadata.len(), MAX_DOCUMENT_BYTES)?;
@@ -76,23 +91,30 @@ fn read_markdown(
         .map(|duration| duration.as_millis() as u64)
         .unwrap_or(0);
 
-    Ok((canonical, bytes, decoded, metadata.len(), modified_at))
+    Ok(ReadFile {
+        canonical,
+        decoded,
+        size_bytes: metadata.len(),
+        modified_at,
+        kind,
+    })
 }
 
 pub fn read_document_impl(state: &AppState, path: String) -> Result<DocumentContent, AppError> {
     let root = require_root(state)?;
-    let (canonical, _bytes, decoded, size_bytes, modified_at) = read_markdown(&root, &path)?;
-    let relative_path = relative_slash(&root, &canonical).unwrap_or_else(|| path.clone());
+    let read = read_markdown(&root, &path)?;
+    let relative_path = relative_slash(&root, &read.canonical).unwrap_or_else(|| path.clone());
 
     Ok(DocumentContent {
-        path: display_path(&canonical),
+        path: display_path(&read.canonical),
         relative_path,
-        content: decoded.content,
-        hash: decoded.hash,
-        eol: decoded.eol,
-        had_bom: decoded.had_bom,
-        size_bytes,
-        modified_at,
+        content: read.decoded.content,
+        hash: read.decoded.hash,
+        eol: read.decoded.eol,
+        had_bom: read.decoded.had_bom,
+        size_bytes: read.size_bytes,
+        modified_at: read.modified_at,
+        kind: read.kind.to_string(),
     })
 }
 
@@ -102,16 +124,19 @@ pub fn begin_edit_impl(
     expected_hash: String,
 ) -> Result<BeginEditResponse, AppError> {
     let root = require_root(state)?;
-    let (canonical, _bytes, decoded, _size_bytes, _modified_at) = read_markdown(&root, &path)?;
+    let read = read_markdown(&root, &path)?;
+    // Editing stays Markdown-only: YAML documents are view-only, so an edit
+    // session can never be created for them regardless of UI state.
+    ensure_markdown_extension(&read.canonical)?;
 
-    if decoded.hash != expected_hash {
+    if read.decoded.hash != expected_hash {
         return Err(AppError::new(
             ErrorCode::Conflict,
             "文件在打开后被修改，请重新加载后再进入编辑模式",
         )
         .with_details(serde_json::json!({
             "expectedHash": expected_hash,
-            "actualHash": decoded.hash,
+            "actualHash": read.decoded.hash,
         })));
     }
 
@@ -128,10 +153,10 @@ pub fn begin_edit_impl(
 
     let session = EditSession {
         session_id: uuid::Uuid::new_v4().to_string(),
-        document_path: canonical,
-        base_hash: decoded.hash,
-        eol: decoded.eol,
-        had_bom: decoded.had_bom,
+        document_path: read.canonical,
+        base_hash: read.decoded.hash,
+        eol: read.decoded.eol,
+        had_bom: read.decoded.had_bom,
         created_at: now_millis(),
     };
     let response = BeginEditResponse {

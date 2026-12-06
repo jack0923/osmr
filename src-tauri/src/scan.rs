@@ -1,12 +1,12 @@
 //! Recursive workspace scan.
 //!
-//! Only `.md` / `.markdown` regular files are collected. Every directory is
-//! visited, including hidden ones (leading `.`, e.g. `.claude`); symbolic
-//! links are skipped, unreadable directories are reported as warnings and do
-//! not abort the scan, and results are streamed to an observer in batches so
-//! the UI can render incrementally.
+//! Only `.md` / `.markdown` / `.yml` / `.yaml` regular files are collected.
+//! Every directory is visited, including hidden ones (leading `.`, e.g.
+//! `.claude`); symbolic links are skipped, unreadable directories are
+//! reported as warnings and do not abort the scan, and results are streamed
+//! to an observer in batches so the UI can render incrementally.
 
-use crate::security::path_guard::{is_markdown_extension, path_to_slash};
+use crate::security::path_guard::{is_content_extension, path_to_slash};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::{Component, Path};
@@ -171,7 +171,7 @@ pub fn run_scan(root: &Path, cancel: &AtomicBool, observer: &mut dyn ScanObserve
                     outcome.directories_scanned += 1;
                     continue;
                 }
-                if !file_type.is_file() || !is_markdown_extension(entry.path()) {
+                if !file_type.is_file() || !is_content_extension(entry.path()) {
                     continue;
                 }
 

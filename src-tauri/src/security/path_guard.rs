@@ -164,6 +164,43 @@ pub fn is_markdown_extension(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// Content-file extensions accepted by scanning and reading: Markdown plus
+/// YAML (case-insensitive). Rendering and editing keep the Markdown-only
+/// check and must not use this broader set.
+pub fn is_content_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| {
+            let lower = ext.to_ascii_lowercase();
+            lower == "md" || lower == "markdown" || lower == "yml" || lower == "yaml"
+        })
+        .unwrap_or(false)
+}
+
+/// Content kind for a path whose extension passed [`is_content_extension`]:
+/// `"markdown"` for `.md` / `.markdown`, `"yaml"` for `.yml` / `.yaml`.
+pub fn content_kind(path: &Path) -> Option<&'static str> {
+    let extension = path.extension()?.to_str()?;
+    match extension.to_ascii_lowercase().as_str() {
+        "md" | "markdown" => Some("markdown"),
+        "yml" | "yaml" => Some("yaml"),
+        _ => None,
+    }
+}
+
+/// Reject documents whose extension is not an accepted content file
+/// (`.md` / `.markdown` / `.yml` / `.yaml`).
+pub fn ensure_content_extension(path: &Path) -> Result<(), AppError> {
+    if is_content_extension(path) {
+        Ok(())
+    } else {
+        Err(AppError::new(
+            ErrorCode::UnsupportedMediaType,
+            "仅支持 .md、.markdown、.yml 或 .yaml 文件",
+        ))
+    }
+}
+
 /// Reject documents whose extension is not `.md` / `.markdown`.
 pub fn ensure_markdown_extension(path: &Path) -> Result<(), AppError> {
     if is_markdown_extension(path) {
@@ -173,5 +210,52 @@ pub fn ensure_markdown_extension(path: &Path) -> Result<(), AppError> {
             ErrorCode::UnsupportedMediaType,
             "仅支持 .md 或 .markdown 文件",
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn content_extension_accepts_markdown_and_yaml_case_insensitively() {
+        for path in [
+            "a.md",
+            "b.markdown",
+            "c.MD",
+            "d.MARKDOWN",
+            "e.yml",
+            "f.yaml",
+            "g.YML",
+            "h.YAML",
+        ] {
+            assert!(is_content_extension(Path::new(path)), "{path} accepted");
+        }
+        for path in ["a.txt", "b.html", "c.json", "noext"] {
+            assert!(!is_content_extension(Path::new(path)), "{path} rejected");
+        }
+    }
+
+    #[test]
+    fn markdown_extension_never_accepts_yaml() {
+        assert!(is_markdown_extension(Path::new("a.md")));
+        assert!(!is_markdown_extension(Path::new("a.yaml")));
+        assert!(!is_markdown_extension(Path::new("a.yml")));
+    }
+
+    #[test]
+    fn content_kind_maps_extensions() {
+        assert_eq!(content_kind(Path::new("a.md")), Some("markdown"));
+        assert_eq!(content_kind(Path::new("a.markdown")), Some("markdown"));
+        assert_eq!(content_kind(Path::new("a.YML")), Some("yaml"));
+        assert_eq!(content_kind(Path::new("a.yaml")), Some("yaml"));
+        assert_eq!(content_kind(Path::new("a.txt")), None);
+    }
+
+    #[test]
+    fn ensure_content_extension_reports_unsupported() {
+        let error = ensure_content_extension(Path::new("a.txt")).unwrap_err();
+        assert_eq!(error.code, ErrorCode::UnsupportedMediaType);
+        assert!(ensure_content_extension(Path::new("a.yaml")).is_ok());
     }
 }

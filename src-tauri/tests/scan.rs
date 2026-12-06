@@ -47,17 +47,19 @@ fn fixture_tree() -> Fixture {
     fixture.write_str(".hidden/secret.md", "# hidden");
     fixture.write_str(".draft.md", "# draft");
     fixture.write_str("page.html", "<h1>page</h1>");
+    fixture.write_str("openspec/config.yaml", "schema: spec-driven");
+    fixture.write_str("notes/settings.YML", "key: value");
     fixture.mkdir("notes/empty-dir");
     fixture
 }
 
 #[test]
-fn finds_only_markdown_files_case_insensitively() {
+fn finds_only_content_files_case_insensitively() {
     let fixture = fixture_tree();
     let (entries, warnings, outcome) = collect(&fixture);
 
     assert!(warnings.is_empty());
-    assert_eq!(outcome.files_found, 6);
+    assert_eq!(outcome.files_found, 8);
     assert!(!outcome.cancelled);
 
     let ids: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
@@ -69,6 +71,10 @@ fn finds_only_markdown_files_case_insensitively() {
     assert!(ids.contains(".hidden"));
     assert!(ids.contains(".hidden/secret.md"));
     assert!(ids.contains(".draft.md"));
+    assert!(ids.contains("openspec"));
+    assert!(ids.contains("openspec/config.yaml"));
+    assert!(ids.contains("notes"));
+    assert!(ids.contains("notes/settings.YML"));
     assert!(!ids.contains("guide/notes.txt"));
     assert!(!ids.contains("page.html"));
     assert!(!ids.contains("notes/empty-dir"));

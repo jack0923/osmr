@@ -56,8 +56,8 @@
   --danger-soft: #f8e4e0;
   --shadow: 0 1px 2px rgba(27, 29, 31, 0.05), 0 10px 28px rgba(27, 29, 31, 0.07);
   /* Fixed, always-readable stack for the settings panel and recovery controls. */
-  --font-ui-safe: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
-    system-ui, sans-serif;
+  --font-ui-safe:
+    "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   /* User-selectable families; JS overrides these two from saved appearance. */
   --font-latin: "MDReader JetBrains Mono";
   --font-cjk: "MDReader HarmonyOS Sans SC";
@@ -603,6 +603,92 @@ button {
   overflow: auto;
 }
 
+/* YAML read-only view: same paper card as the Markdown body, but rendered
+   as plain text with a leading line-number gutter backed by a CSS counter.
+   The counter lives in a pseudo-element, so find and copy never see it. */
+.document-view > .yaml-view-body {
+  flex: 1;
+  min-height: 0;
+  width: min(820px, calc(100% - 56px));
+  margin: 22px auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--jade);
+  border-radius: 2px;
+  box-shadow: var(--shadow);
+  overflow: auto;
+}
+
+.yaml-view-body .yaml-error {
+  margin: 18px 24px 0;
+  padding: 10px 14px;
+  font-family: var(--font-code-stack);
+  font-size: 13px;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+}
+
+.yaml-source {
+  margin: 0;
+  padding: 22px 14px 26px 0;
+  font-family: var(--font-code-stack);
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+  /* No wrapping: long lines scroll horizontally inside the card, so line
+     numbers and text always stay 1:1 (GitHub / editor style). */
+  white-space: pre;
+  counter-reset: yaml-line;
+}
+
+/* Two-column grid per source line: the number gutter and the text cell.
+   Rows are as wide as their content (at least the card width), so wide lines
+   widen the scrollable area instead of wrapping. */
+.yaml-line {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  width: max-content;
+  min-width: 100%;
+  counter-increment: yaml-line;
+}
+
+/* The gutter stays pinned to the left edge while the text scrolls
+   horizontally beneath it (sticky within the card's scroll container). */
+.yaml-line::before {
+  content: counter(yaml-line);
+  grid-column: 1;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  padding: 0 0.7em 0 0.9em;
+  text-align: right;
+  color: var(--ink-muted);
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+
+.yaml-text {
+  grid-column: 2;
+  padding-left: 1em;
+  white-space: pre;
+}
+
+.yaml-key {
+  color: var(--jade-strong);
+}
+
+.yaml-value {
+  color: var(--ink-soft);
+}
+
+.yaml-comment {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
 .markdown-body > :first-child {
   margin-top: 0;
 }
@@ -1082,8 +1168,12 @@ button {
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .document-view > .markdown-body {
+  .document-view > .markdown-body,
+  .document-view > .yaml-view-body {
     width: calc(100% - 36px);
+  }
+
+  .document-view > .markdown-body {
     padding: 34px 34px 48px;
   }
 }

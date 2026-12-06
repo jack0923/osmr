@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { readImage } from "../api/commands";
 import type { ConflictInfo, DocumentMode } from "../features/document/useDocument";
 import {
@@ -17,6 +11,7 @@ import type { DocumentContent } from "../types/ipc";
 import { ConflictDialog } from "./ConflictDialog";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ModeBadge } from "./ModeBadge";
+import { YamlView } from "./YamlView";
 
 interface DocumentViewProps {
   document: DocumentContent;
@@ -84,16 +79,11 @@ function applyFindHighlights(
     const fragment = document.createDocumentFragment();
     let cursor = 0;
     for (const match of nodeMatches) {
-      if (
-        match.index >= MAX_STATIC_HIGHLIGHTS &&
-        match.index !== activeIndex
-      ) {
+      if (match.index >= MAX_STATIC_HIGHLIGHTS && match.index !== activeIndex) {
         continue;
       }
       if (match.start > cursor) {
-        fragment.appendChild(
-          document.createTextNode(text.slice(cursor, match.start)),
-        );
+        fragment.appendChild(document.createTextNode(text.slice(cursor, match.start)));
       }
       const mark = document.createElement("mark");
       mark.className =
@@ -165,8 +155,7 @@ export function DocumentView({
 
   // Resolve local images for whichever view is currently visible.
   useEffect(() => {
-    const container =
-      mode === "readonly" ? readonlyRef.current : previewRef.current;
+    const container = mode === "readonly" ? readonlyRef.current : previewRef.current;
     if (!container) return;
     void imageCache.resolveImages(container, doc.path);
   }, [html, mode, doc.path, imageCache]);
@@ -185,20 +174,15 @@ export function DocumentView({
 
     const matches = collectTextNodeMatches(container, findQuery);
     applyFindHighlights(matches, findActiveIndex, marksRef.current);
-    onFindResults(
-      matches.length,
-      Math.min(matches.length, MAX_STATIC_HIGHLIGHTS),
-    );
+    onFindResults(matches.length, Math.min(matches.length, MAX_STATIC_HIGHLIGHTS));
 
     if (findActiveIndex >= 0) {
-      const active = container.querySelector<HTMLElement>(
-        "mark.find-highlight-active",
-      );
+      const active = container.querySelector<HTMLElement>("mark.find-highlight-active");
       if (active && typeof active.scrollIntoView === "function") {
         active.scrollIntoView({ block: "center" });
       }
     }
-  }, [html, mode, findQuery, findActiveIndex, onFindResults]);
+  }, [html, doc.content, mode, findQuery, findActiveIndex, onFindResults]);
 
   const handleContentClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
@@ -227,11 +211,11 @@ export function DocumentView({
               已保存
             </span>
           ) : null}
-          {mode === "readonly" ? (
+          {mode === "readonly" && doc.kind !== "yaml" ? (
             <button type="button" className="button primary" onClick={onEdit}>
               编辑
             </button>
-          ) : (
+          ) : mode === "editing" ? (
             <>
               <button
                 type="button"
@@ -251,7 +235,7 @@ export function DocumentView({
                 完成编辑
               </button>
             </>
-          )}
+          ) : null}
         </div>
       </header>
 
@@ -263,7 +247,15 @@ export function DocumentView({
         />
       ) : null}
 
-      {mode === "readonly" ? (
+      {mode === "readonly" && doc.kind === "yaml" ? (
+        <article
+          ref={readonlyRef}
+          className="yaml-view-body"
+          aria-label={`文档内容：${doc.relativePath}`}
+        >
+          <YamlView content={doc.content} />
+        </article>
+      ) : mode === "readonly" ? (
         <article
           ref={readonlyRef}
           className="markdown-body"
@@ -287,9 +279,7 @@ export function DocumentView({
             <div className="pane-label">
               预览
               {previewDegraded ? (
-                <span className="preview-warning">
-                  文档较大，预览可能延迟或降级
-                </span>
+                <span className="preview-warning">文档较大，预览可能延迟或降级</span>
               ) : null}
             </div>
             <article

@@ -82,7 +82,12 @@ export function useDocument(): UseDocumentResult {
       }));
       try {
         const doc = await commands.readDocument(path);
-        const rendered = await commands.renderMarkdown(doc.path, doc.content);
+        // YAML documents are not routed through the Markdown renderer; the
+        // view renders the raw text itself.
+        const rendered =
+          doc.kind === "yaml"
+            ? { html: "" }
+            : await commands.renderMarkdown(doc.path, doc.content);
         setState({
           document: doc,
           mode: "readonly",
@@ -111,6 +116,13 @@ export function useDocument(): UseDocumentResult {
   const enterEdit = useCallback(async (): Promise<boolean> => {
     const current = stateRef.current;
     if (!current.document) return false;
+    if (current.document.kind === "yaml") {
+      setState((prev) => ({
+        ...prev,
+        error: "YAML 配置为只读文档，不提供编辑。",
+      }));
+      return false;
+    }
     try {
       const session = await commands.beginEdit(
         current.document.path,
@@ -136,9 +148,7 @@ export function useDocument(): UseDocumentResult {
         ...prev,
         error: errorMessage(reason),
         conflict:
-          code === "CONFLICT"
-            ? { code, message: errorMessage(reason) }
-            : prev.conflict,
+          code === "CONFLICT" ? { code, message: errorMessage(reason) } : prev.conflict,
       }));
       return false;
     }
@@ -189,9 +199,7 @@ export function useDocument(): UseDocumentResult {
         isSaving: false,
         error: code === "CONFLICT" ? null : errorMessage(reason),
         conflict:
-          code === "CONFLICT"
-            ? { code, message: errorMessage(reason) }
-            : prev.conflict,
+          code === "CONFLICT" ? { code, message: errorMessage(reason) } : prev.conflict,
       }));
       return false;
     }
@@ -239,7 +247,10 @@ export function useDocument(): UseDocumentResult {
     if (!snapshot.document) return false;
     try {
       const doc = await commands.readDocument(snapshot.document.path);
-      const rendered = await commands.renderMarkdown(doc.path, doc.content);
+      const rendered =
+        doc.kind === "yaml"
+          ? { html: "" }
+          : await commands.renderMarkdown(doc.path, doc.content);
       let sessionId: string | null = null;
       if (snapshot.mode === "editing") {
         await endSession(snapshot.sessionId);
@@ -294,9 +305,7 @@ export function useDocument(): UseDocumentResult {
         .renderMarkdown(path, text)
         .then((rendered) => {
           setState((prev) =>
-            prev.document &&
-            prev.mode === "editing" &&
-            prev.editorText === text
+            prev.document && prev.mode === "editing" && prev.editorText === text
               ? { ...prev, html: rendered.html }
               : prev,
           );
@@ -308,8 +317,7 @@ export function useDocument(): UseDocumentResult {
     return () => clearTimeout(timer);
   }, [state.mode, state.editorText, state.document]);
 
-  const isDirty =
-    state.mode === "editing" && state.editorText !== state.baselineText;
+  const isDirty = state.mode === "editing" && state.editorText !== state.baselineText;
   const previewDegraded = state.editorText.length > PREVIEW_DEGRADED_THRESHOLD;
 
   return {

@@ -22,6 +22,9 @@ export interface WorkspaceInfo {
 
 export type Eol = "lf" | "crlf";
 
+/** Content kind derived from the file extension by the backend. */
+export type ContentKind = "markdown" | "yaml";
+
 export interface DocumentContent {
   path: string;
   relativePath: string;
@@ -31,6 +34,7 @@ export interface DocumentContent {
   hadBom: boolean;
   sizeBytes: number;
   modifiedAt: number;
+  kind: ContentKind;
 }
 
 export interface ImageData {

@@ -44,6 +44,7 @@ const DOC: DocumentContent = {
   hadBom: false,
   sizeBytes: 4,
   modifiedAt: 0,
+  kind: "markdown",
 };
 
 const noop = () => {};
@@ -131,14 +132,9 @@ describe("document mode state machine", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() =>
-      expect(commands.saveDocument).toHaveBeenCalledWith(
-        "session-1",
-        "# hi changed",
-      ),
+      expect(commands.saveDocument).toHaveBeenCalledWith("session-1", "# hi changed"),
     );
-    await waitFor(() =>
-      expect(screen.queryByText("未保存")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByText("未保存")).not.toBeInTheDocument());
   });
 
   it("surfaces external-modification conflicts without discarding edits", async () => {
@@ -169,9 +165,7 @@ describe("document mode state machine", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "完成编辑" }));
 
-    await waitFor(() =>
-      expect(commands.endEdit).toHaveBeenCalledWith("session-1"),
-    );
+    await waitFor(() => expect(commands.endEdit).toHaveBeenCalledWith("session-1"));
     expect(await screen.findByText("只读")).toBeInTheDocument();
     expect(screen.queryByLabelText("编辑器")).not.toBeInTheDocument();
   });
