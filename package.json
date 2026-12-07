@@ -20,7 +20,11 @@
     "build:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Target installer",
     "bench:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bench-build.ps1",
     "tauri": "tauri",
-    "verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1"
+    "verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1",
+    "verify:quick": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Mode quick",
+    "verify:frontend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Mode frontend",
+    "verify:rust": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Mode rust",
+    "verify:perf": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Mode perf"
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.0",

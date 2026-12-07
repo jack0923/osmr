@@ -35,7 +35,7 @@ release exe 并存。日常调试用 dev 模式替代重建 exe；`build:app` �
 
 - 构建前请**关闭正在运行的 MDReader**，否则 Windows 会因 exe 被占用而拒绝覆盖。
 - 前端输入未变化时会跳过前端构建（内容哈希门控），无变更构建通常在数秒内完成。
-- `npm run build` 仍只构建前端（供质量门禁使用）；`npm run tauri build` 仍为 Tauri
+- `npm run build` 仍只构建前端（发布门禁使用）；`npm run tauri build` 仍为 Tauri
   原始命令。
 - 构建耗时基准可通过 `npm run bench:build` 采集：
 
@@ -45,33 +45,23 @@ npm run bench:build -- -Label optimized -Scenarios no-change,frontend,rust
 
 ## 本地门禁
 
-```bash
-npm run verify
-```
+两级门禁与单切片命令均由 `scripts/verify.ps1` 提供：
 
-`scripts/verify.ps1` 依次运行：
+| 命令 | 时机 | 内容 |
+| --- | --- | --- |
+| `npm run verify:quick` | **每次提交前** | 按未提交 diff（含未跟踪文件）选择切片，只跑与本次改动相关的检查 |
+| `npm run verify` | **发布前**（build:app / build:installer / bench 前） | 无条件全量：typecheck → 前端测试 → eslint → Vite 生产构建 → cargo fmt/clippy/test → release 性能测试 |
+| `npm run verify:frontend` / `verify:rust` / `verify:perf` | 按需 | 单独运行一个切片 |
 
-1. `npm run typecheck`
-2. `npm test`（Vitest + React Testing Library）
-3. `npm run build`（Vite 生产构建）
-4. `cargo fmt --check`
-5. `cargo clippy --all-targets -- -D warnings`
-6. `cargo test`（Rust 单元 + 集成测试）
-7. `cargo test --release --test perf_render --test perf_scan`（SC-001/SC-002 性能预算）
+提交门禁的 diff 判定：
 
-任一步失败即返回非零状态。测试全部离线可运行；性能预算按发布构建度量。
+- 改动含 `src/`、`tests/` 或前端配置 → `npm run typecheck` → `npm test`（Vitest）→ `npm run lint`（eslint）；改动含 `vite.config.*` / `index.html` 时追加 `npm run build`（Vite 生产构建）。
+- 改动含 `src-tauri/` 的 Rust 代码、集成测试或 Cargo 配置 → `cargo fmt --check` → `cargo clippy --all-targets -- -D warnings` → `cargo test`。
+- 改动命中扫描/渲染热路径（`src-tauri/src/scan.rs`、`markdown.rs`、`tests/perf_*.rs`）→ 自动追加 `cargo test --release --test perf_render --test perf_scan`（SC-001/SC-002 性能预算，按发布构建度量）；其他 Rust 改动必要时用 `npm run verify:quick -- -WithPerf` 强制。
+- 仅文档 / OpenSpec / 脚本改动 → 全部跳过（打印改动清单）。`tauri.conf.json`、capabilities 等配置不在 quick 覆盖内，由发布门禁与 `build:app` 兜底。
+- 任一步失败即返回非零状态；测试全部离线可运行。
 
-单独运行：
-
-```bash
-npm run typecheck
-npm test
-npm run build
-cargo test --manifest-path src-tauri/Cargo.toml
-
-# SC-001 / SC-002 性能预算按发布构建度量
-cargo test --release --manifest-path src-tauri/Cargo.toml --test perf_render --test perf_scan
-```
+prettier 未纳入门禁（仓库历史文件未全量格式化），新代码请保持 prettier 风格。
 
 ## 架构与安全
 
