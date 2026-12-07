@@ -13,7 +13,7 @@ fn setup(contents: &[u8]) -> (Fixture, AppState, DocumentContent) {
     let fixture = Fixture::new();
     fixture.write("doc.md", contents);
     let state = AppState::default();
-    open_workspace_impl(&state, fixture.root_string()).unwrap();
+    open_workspace_impl(&state, fixture.root_string(), Vec::new()).unwrap();
     let document = read_document_impl(
         &state,
         fixture.canonical("doc.md").to_string_lossy().to_string(),
@@ -63,7 +63,7 @@ fn only_one_document_can_be_edited_at_a_time() {
     fixture.write("a.md", b"# a\n");
     fixture.write("b.md", b"# b\n");
     let state = AppState::default();
-    open_workspace_impl(&state, fixture.root_string()).unwrap();
+    open_workspace_impl(&state, fixture.root_string(), Vec::new()).unwrap();
     let a = read_document_impl(
         &state,
         fixture.canonical("a.md").to_string_lossy().to_string(),
@@ -118,7 +118,7 @@ fn opening_a_new_workspace_clears_the_active_session() {
     assert!(state.edit_session.lock().unwrap().is_some());
 
     let other = Fixture::new();
-    open_workspace_impl(&state, other.root_string()).unwrap();
+    open_workspace_impl(&state, other.root_string(), Vec::new()).unwrap();
     assert!(state.edit_session.lock().unwrap().is_none());
     assert!(fixture.path().exists());
 }

@@ -6,6 +6,7 @@ import * as commands from "../../api/commands";
 import { subscribeScanEvents, type ScanEventHandlers } from "../../api/events";
 import { errorMessage } from "../../lib/errors";
 import type { TreeEntry, WorkspaceInfo } from "../../types/ipc";
+import { resolveExcludePatterns } from "./scanExclusionStorage";
 
 export interface ScanProgress {
   directoriesScanned: number;
@@ -184,7 +185,10 @@ export function useWorkspace(): UseWorkspaceResult {
       setScanFinished(false);
       retireCurrentScan();
       try {
-        const info = await commands.openWorkspace(path);
+        const info = await commands.openWorkspace(
+          path,
+          resolveExcludePatterns(path),
+        );
         setWorkspace(info);
         return await startScan();
       } catch (reason) {

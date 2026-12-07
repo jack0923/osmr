@@ -13,8 +13,11 @@ import type {
   WorkspaceInfo,
 } from "../types/ipc";
 
-export function openWorkspace(path: string): Promise<WorkspaceInfo> {
-  return invoke<WorkspaceInfo>("open_workspace", { path });
+export function openWorkspace(
+  path: string,
+  excludePatterns: string[],
+): Promise<WorkspaceInfo> {
+  return invoke<WorkspaceInfo>("open_workspace", { path, excludePatterns });
 }
 
 export function scanWorkspace(): Promise<ScanIdResponse> {

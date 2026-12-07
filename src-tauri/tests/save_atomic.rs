@@ -15,7 +15,7 @@ fn setup(contents: &[u8]) -> (Fixture, AppState, DocumentContent) {
     let fixture = Fixture::new();
     fixture.write("doc.md", contents);
     let state = AppState::default();
-    open_workspace_impl(&state, fixture.root_string()).unwrap();
+    open_workspace_impl(&state, fixture.root_string(), Vec::new()).unwrap();
     let document = read_document_impl(
         &state,
         fixture.canonical("doc.md").to_string_lossy().to_string(),

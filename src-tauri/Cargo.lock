@@ -1992,6 +1992,7 @@ dependencies = [
  "fontdb",
  "mime_guess",
  "pulldown-cmark",
+ "regex",
  "serde",
  "serde_json",
  "sha2",

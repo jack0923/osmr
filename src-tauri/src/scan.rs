@@ -7,6 +7,7 @@
 //! to an observer in batches so the UI can render incrementally.
 
 use crate::security::path_guard::{is_content_extension, path_to_slash};
+use regex::{Regex, RegexBuilder};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::{Component, Path};
@@ -54,6 +55,35 @@ pub trait ScanObserver {
     fn on_warning(&mut self, warning: ScanWarning);
 }
 
+/// Hard limits for exclude patterns arriving from the frontend (untrusted input).
+pub const MAX_EXCLUDE_PATTERNS: usize = 200;
+pub const MAX_PATTERN_LENGTH: usize = 512;
+
+/// Per-scan options. Exclude patterns are regex strings (see
+/// `compile_exclude_patterns`); the scanner itself holds no policy.
+#[derive(Debug, Default, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanOptions {
+    pub exclude: Vec<String>,
+}
+
+/// Compile exclude patterns defensively: entries beyond the count cap or the
+/// length cap are ignored, as are entries that fail to compile. Matching is
+/// case-insensitive by design (workspace-scanning spec).
+pub fn compile_exclude_patterns(patterns: &[String]) -> Vec<Regex> {
+    patterns
+        .iter()
+        .take(MAX_EXCLUDE_PATTERNS)
+        .filter(|pattern| pattern.len() <= MAX_PATTERN_LENGTH)
+        .filter_map(|pattern| {
+            RegexBuilder::new(pattern)
+                .case_insensitive(true)
+                .build()
+                .ok()
+        })
+        .collect()
+}
+
 #[derive(Debug, Default, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanOutcome {
@@ -66,10 +96,21 @@ pub struct ScanOutcome {
 /// True for entries the scanner may descend into / report.
 ///
 /// Hidden directories (e.g. `.claude`) are part of the workspace and must be
-/// scanned; only symlinks are excluded.
-fn should_visit(entry: &DirEntry) -> bool {
+/// scanned unless an exclusion rule matches their relative path; symlinks are
+/// always skipped. Returning false for a directory prunes its whole subtree.
+fn should_visit(entry: &DirEntry, root: &Path, exclude: &[Regex]) -> bool {
     // Never filter out the workspace root itself.
-    entry.depth() == 0 || !entry.file_type().is_symlink()
+    if entry.depth() == 0 {
+        return true;
+    }
+    if entry.file_type().is_symlink() {
+        return false;
+    }
+    let Ok(relative) = entry.path().strip_prefix(root) else {
+        return false;
+    };
+    let slash_path = path_to_slash(relative);
+    !exclude.iter().any(|pattern| pattern.is_match(&slash_path))
 }
 
 fn warning_reason(error: &walkdir::Error) -> String {
@@ -143,16 +184,23 @@ fn flush_batch(observer: &mut dyn ScanObserver, batch: &mut Vec<TreeEntry>, outc
 }
 
 /// Walk `root` (which must be an existing directory) and stream Markdown
-/// entries to `observer`. Checks `cancel` between entries.
-pub fn run_scan(root: &Path, cancel: &AtomicBool, observer: &mut dyn ScanObserver) -> ScanOutcome {
+/// entries to `observer`. Checks `cancel` between entries. Exclude patterns
+/// from `options` are compiled once and applied as subtree pruning.
+pub fn run_scan(
+    root: &Path,
+    cancel: &AtomicBool,
+    observer: &mut dyn ScanObserver,
+    options: &ScanOptions,
+) -> ScanOutcome {
     let mut outcome = ScanOutcome::default();
     let mut batch: Vec<TreeEntry> = Vec::new();
     let mut emitted_directories: BTreeSet<String> = BTreeSet::new();
 
+    let exclude = compile_exclude_patterns(&options.exclude);
     let walker = WalkDir::new(root)
         .follow_links(false)
         .into_iter()
-        .filter_entry(should_visit);
+        .filter_entry(|entry| should_visit(entry, root, &exclude));
 
     for entry in walker {
         if cancel.load(Ordering::Relaxed) {
@@ -207,4 +255,44 @@ pub fn run_scan(root: &Path, cancel: &AtomicBool, observer: &mut dyn ScanObserve
 
     flush_batch(observer, &mut batch, &outcome);
     outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_EXCLUDE_PATTERNS, MAX_PATTERN_LENGTH, compile_exclude_patterns};
+
+    fn patterns(entries: Vec<&str>) -> Vec<String> {
+        entries.into_iter().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn compiles_valid_patterns_case_insensitively() {
+        let matchers = compile_exclude_patterns(&patterns(vec!["(^|/)node_modules(/|$)"]));
+        assert_eq!(matchers.len(), 1);
+        assert!(matchers[0].is_match("node_modules"));
+        assert!(matchers[0].is_match("a/b/Node_Modules"));
+        assert!(!matchers[0].is_match("docs/node_modules.md"));
+        assert!(!matchers[0].is_match("my_node_modules"));
+    }
+
+    #[test]
+    fn drops_invalid_patterns() {
+        let matchers = compile_exclude_patterns(&patterns(vec!["("]));
+        assert!(matchers.is_empty());
+    }
+
+    #[test]
+    fn drops_over_length_and_over_count_patterns() {
+        let long = "a".repeat(MAX_PATTERN_LENGTH + 1);
+        let entries: Vec<String> = std::iter::repeat_with(|| "(^|/)target(/|$)".to_string())
+            .take(MAX_EXCLUDE_PATTERNS + 5)
+            .collect();
+        let mut mixed = vec![long.clone()];
+        mixed.extend(entries);
+
+        let matchers = compile_exclude_patterns(&mixed);
+        // Count cap applies to input entries: the first 200 include the
+        // over-length entry (dropped), so 199 compile; the rest are ignored.
+        assert_eq!(matchers.len(), MAX_EXCLUDE_PATTERNS - 1);
+    }
 }

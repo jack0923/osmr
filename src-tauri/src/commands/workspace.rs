@@ -1,7 +1,7 @@
 //! Workspace lifecycle commands and scan event streaming.
 
 use crate::error::{AppError, ErrorCode};
-use crate::scan::{ScanBatch, ScanObserver, ScanWarning, TreeEntry, run_scan};
+use crate::scan::{ScanBatch, ScanObserver, ScanOptions, ScanWarning, TreeEntry, run_scan};
 use crate::security::path_guard::{canonicalize_workspace, display_path};
 use crate::state::{ActiveScan, AppState, WorkspaceRoot, WorkspaceStatus, now_millis};
 use serde::Serialize;
@@ -107,7 +107,11 @@ impl ScanObserver for EventScanObserver {
 
 /// Authorize a new workspace root, cancelling any scan and edit session that
 /// belonged to the previous workspace.
-pub fn open_workspace_impl(state: &AppState, path: String) -> Result<WorkspaceResponse, AppError> {
+pub fn open_workspace_impl(
+    state: &AppState,
+    path: String,
+    exclude_patterns: Vec<String>,
+) -> Result<WorkspaceResponse, AppError> {
     if let Some(previous_scan) = state.scan.lock().expect("scan lock poisoned").take() {
         previous_scan.cancel.store(true, Ordering::SeqCst);
     }
@@ -119,6 +123,14 @@ pub fn open_workspace_impl(state: &AppState, path: String) -> Result<WorkspaceRe
     let canonical = canonicalize_workspace(&path)?;
     let display = path.trim().to_string();
     let opened_at = now_millis();
+
+    // Per-workspace exclude rules replace the previous workspace's list; only
+    // written once the new root has been validated. Limits and compile checks
+    // are enforced by the scanner (compile_exclude_patterns).
+    *state
+        .scan_exclude
+        .lock()
+        .expect("scan exclude lock poisoned") = exclude_patterns;
 
     *state.workspace.write().expect("workspace lock poisoned") = Some(WorkspaceRoot {
         root_path: canonical.clone(),
@@ -160,6 +172,15 @@ pub fn scan_workspace_impl(
     }
     state.set_workspace_status(WorkspaceStatus::Scanning);
 
+    // Snapshot the per-workspace exclude rules before moving into the thread.
+    let options = ScanOptions {
+        exclude: state
+            .scan_exclude
+            .lock()
+            .expect("scan exclude lock poisoned")
+            .clone(),
+    };
+
     let app_handle = app.clone();
     let thread_scan_id = scan_id.clone();
     std::thread::spawn(move || {
@@ -194,7 +215,7 @@ pub fn scan_workspace_impl(
             app: app_handle.clone(),
             scan_id: thread_scan_id.clone(),
         };
-        let outcome = run_scan(&root_path, &cancel, &mut observer);
+        let outcome = run_scan(&root_path, &cancel, &mut observer, &options);
         let elapsed_ms = now_millis().saturating_sub(started_at);
 
         let status = if outcome.cancelled {
@@ -265,8 +286,9 @@ pub fn cancel_scan_impl(state: &AppState, scan_id: String) -> Result<(), AppErro
 pub fn open_workspace(
     state: State<'_, AppState>,
     path: String,
+    exclude_patterns: Vec<String>,
 ) -> Result<WorkspaceResponse, AppError> {
-    open_workspace_impl(state.inner(), path)
+    open_workspace_impl(state.inner(), path, exclude_patterns)
 }
 
 #[tauri::command]

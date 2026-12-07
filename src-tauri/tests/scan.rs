@@ -2,7 +2,7 @@ mod common;
 
 use common::Fixture;
 use mdreader_lib::scan::{
-    ScanBatch, ScanObserver, ScanWarning, TreeEntry, TreeEntryKind, run_scan,
+    ScanBatch, ScanObserver, ScanOptions, ScanWarning, TreeEntry, TreeEntryKind, run_scan,
 };
 use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
@@ -22,8 +22,9 @@ impl ScanObserver for Collector {
     }
 }
 
-fn collect(
+fn collect_with(
     fixture: &Fixture,
+    options: &ScanOptions,
 ) -> (
     Vec<TreeEntry>,
     Vec<ScanWarning>,
@@ -33,8 +34,23 @@ fn collect(
         entries: Vec::new(),
         warnings: Vec::new(),
     };
-    let outcome = run_scan(&fixture.root(), &AtomicBool::new(false), &mut collector);
+    let outcome = run_scan(
+        &fixture.root(),
+        &AtomicBool::new(false),
+        &mut collector,
+        options,
+    );
     (collector.entries, collector.warnings, outcome)
+}
+
+fn collect(
+    fixture: &Fixture,
+) -> (
+    Vec<TreeEntry>,
+    Vec<ScanWarning>,
+    mdreader_lib::scan::ScanOutcome,
+) {
+    collect_with(fixture, &ScanOptions::default())
 }
 
 fn fixture_tree() -> Fixture {
@@ -134,7 +150,12 @@ fn honours_a_pre_set_cancel_flag() {
         entries: Vec::new(),
         warnings: Vec::new(),
     };
-    let outcome = run_scan(&fixture.root(), &AtomicBool::new(true), &mut collector);
+    let outcome = run_scan(
+        &fixture.root(),
+        &AtomicBool::new(true),
+        &mut collector,
+        &ScanOptions::default(),
+    );
     assert!(outcome.cancelled);
     assert_eq!(outcome.files_found, 0);
     assert!(collector.entries.is_empty());
@@ -168,9 +189,113 @@ fn reports_warnings_for_an_unreadable_root_without_panicking() {
         entries: Vec::new(),
         warnings: Vec::new(),
     };
-    let outcome = run_scan(&missing, &AtomicBool::new(false), &mut collector);
+    let outcome = run_scan(
+        &missing,
+        &AtomicBool::new(false),
+        &mut collector,
+        &ScanOptions::default(),
+    );
     assert!(!outcome.cancelled);
     assert_eq!(outcome.files_found, 0);
     assert!(!collector.warnings.is_empty());
     assert_eq!(outcome.warnings.len(), collector.warnings.len());
+}
+
+fn exclude(patterns: &[&str]) -> ScanOptions {
+    ScanOptions {
+        exclude: patterns.iter().map(|pattern| pattern.to_string()).collect(),
+    }
+}
+
+#[test]
+fn prunes_excluded_subtrees_from_entries_and_counts() {
+    let fixture = Fixture::new();
+    fixture.write_str("README.md", "# readme");
+    fixture.write_str("node_modules/pkg-a/readme.md", "# a");
+    fixture.write_str("node_modules/pkg-b/docs.md", "# b");
+
+    let (entries, warnings, outcome) =
+        collect_with(&fixture, &exclude(&["(^|/)node_modules(/|$)"]));
+
+    assert!(warnings.is_empty());
+    assert_eq!(outcome.files_found, 1);
+    // Only the root is visited; the excluded subtree is never entered.
+    assert_eq!(outcome.directories_scanned, 1);
+    let ids: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
+    assert!(ids.contains("README.md"));
+    assert!(!ids.contains("node_modules"));
+    assert!(!ids.iter().any(|id| id.starts_with("node_modules")));
+}
+
+#[test]
+fn keeps_documents_that_share_an_excluded_name() {
+    let fixture = Fixture::new();
+    fixture.write_str("node_modules/readme.md", "# inside");
+    fixture.write_str("node_modules.md", "# doc");
+    fixture.write_str("docs/node_modules.md", "# another doc");
+
+    let (entries, warnings, outcome) =
+        collect_with(&fixture, &exclude(&["(^|/)node_modules(/|$)"]));
+
+    assert!(warnings.is_empty());
+    assert_eq!(outcome.files_found, 2);
+    let ids: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
+    assert!(ids.contains("node_modules.md"));
+    assert!(ids.contains("docs"));
+    assert!(ids.contains("docs/node_modules.md"));
+    assert!(!ids.contains("node_modules"));
+    assert!(!ids.contains("node_modules/readme.md"));
+}
+
+#[test]
+fn excludes_hidden_directories_that_match_rules_but_keeps_claude() {
+    let fixture = Fixture::new();
+    fixture.write_str(".git/docs/history.md", "# internal");
+    fixture.write_str(".claude/agents/review.md", "# review");
+
+    let (entries, warnings, outcome) = collect_with(&fixture, &exclude(&["(^|/)\\.git(/|$)"]));
+
+    assert!(warnings.is_empty());
+    assert_eq!(outcome.files_found, 1);
+    let ids: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
+    assert!(ids.contains(".claude"));
+    assert!(ids.contains(".claude/agents"));
+    assert!(ids.contains(".claude/agents/review.md"));
+    assert!(!ids.iter().any(|id| id.starts_with(".git")));
+}
+
+#[test]
+fn matches_excluded_names_case_insensitively() {
+    let fixture = Fixture::new();
+    fixture.write_str("Node_Modules/lib/readme.md", "# x");
+    fixture.write_str("keep.md", "# keep");
+
+    let (entries, warnings, outcome) =
+        collect_with(&fixture, &exclude(&["(^|/)node_modules(/|$)"]));
+
+    assert!(warnings.is_empty());
+    assert_eq!(outcome.files_found, 1);
+    let ids: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
+    assert!(ids.contains("keep.md"));
+    assert!(
+        !ids.iter()
+            .any(|id| id.to_lowercase().starts_with("node_modules"))
+    );
+}
+
+#[test]
+fn ignores_invalid_exclude_patterns() {
+    let fixture = Fixture::new();
+    fixture.write_str("target/readme.md", "# t");
+    fixture.write_str("docs/keep.md", "# keep");
+
+    let (entries, warnings, outcome) = collect_with(&fixture, &exclude(&["(", "(^|/)target(/|$)"]));
+
+    assert!(warnings.is_empty());
+    assert_eq!(outcome.files_found, 1);
+    let ids: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
+    assert!(ids.contains("docs"));
+    assert!(ids.contains("docs/keep.md"));
+    assert!(!ids.contains("target"));
+    assert!(!ids.contains("target/readme.md"));
 }

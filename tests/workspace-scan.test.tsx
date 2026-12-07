@@ -26,6 +26,8 @@ vi.mock("../src/api/events", () => ({
 
 import * as commands from "../src/api/commands";
 import { useWorkspace } from "../src/features/workspace/useWorkspace";
+import { presetPatterns } from "../src/features/workspace/scanExclusionPresets";
+import { storageKey } from "../src/features/workspace/scanExclusionStorage";
 
 const WORKSPACE: WorkspaceInfo = {
   rootPath: "D:\\ws",
@@ -143,5 +145,69 @@ describe("workspace scanning", () => {
 
     expect(result.current.isScanning).toBe(false);
     expect(result.current.scanFinished).toBe(true);
+  });
+});
+
+describe("扫描排除规则下发", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  async function open(path: string): Promise<void> {
+    vi.mocked(commands.scanWorkspace).mockResolvedValue({ scanId: "scan-exclude" });
+    const { result } = renderHook(() => useWorkspace());
+    await waitFor(() => expect(events.handlers).not.toBeNull());
+    await act(async () => {
+      await result.current.openWorkspace(path);
+    });
+  }
+
+  it("无项目级记录时下发预设列表", async () => {
+    await open("D:\\proj-a");
+    const calls = vi.mocked(commands.openWorkspace).mock.calls;
+    expect(calls[0][0]).toBe("D:\\proj-a");
+    expect(calls[0][1]).toEqual(presetPatterns());
+  });
+
+  it("有项目级记录时下发记录规则,整体取代预设", async () => {
+    window.localStorage.setItem(
+      storageKey("D:\\proj-b"),
+      JSON.stringify({ version: 1, patterns: ["(^|/)target(/|$)"] }),
+    );
+
+    await open("D:\\proj-b");
+    const calls = vi.mocked(commands.openWorkspace).mock.calls;
+    expect(calls[0][1]).toEqual(["(^|/)target(/|$)"]);
+  });
+
+  it("记录损坏时退回预设", async () => {
+    window.localStorage.setItem(storageKey("D:\\proj-c"), "{bad json");
+
+    await open("D:\\proj-c");
+    const calls = vi.mocked(commands.openWorkspace).mock.calls;
+    expect(calls[0][1]).toEqual(presetPatterns());
+  });
+
+  it("记录不跨工作区生效:先开有记录的 A,再开无记录的 B", async () => {
+    window.localStorage.setItem(
+      storageKey("D:\\proj-b"),
+      JSON.stringify({ version: 1, patterns: ["(^|/)target(/|$)"] }),
+    );
+
+    vi.mocked(commands.scanWorkspace).mockResolvedValue({ scanId: "scan-isolate" });
+    const { result } = renderHook(() => useWorkspace());
+    await waitFor(() => expect(events.handlers).not.toBeNull());
+
+    await act(async () => {
+      await result.current.openWorkspace("D:\\proj-b");
+    });
+    await act(async () => {
+      await result.current.openWorkspace("D:\\proj-a");
+    });
+
+    const calls = vi.mocked(commands.openWorkspace).mock.calls;
+    // A 有记录 → 用记录;B 无记录 → 不沿用 A,退回预设。
+    expect(calls[0][1]).toEqual(["(^|/)target(/|$)"]);
+    expect(calls[1][1]).toEqual(presetPatterns());
   });
 });
