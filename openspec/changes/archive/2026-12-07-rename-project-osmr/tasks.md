@@ -41,7 +41,7 @@
 - [x] 6.1 npm run verify:quick 通过(frontend + rust 切片,Cargo.lock 随 cargo 自动刷新)。验证:退出码 0
 - [x] 6.2 release 构建一次(--no-bundle)确认产出 target/release/osmr.exe。验证:exe 存在且进程名为 osmr
 - [x] 6.3 可选:运行 scripts/verify-close-watchdog.ps1 回归看门狗。验证:脚本通过,窗口可正常关闭
-- [ ] 6.4 gitee 仓库改名完成后 git remote set-url origin git@gitee.com:mnongclub/osmr.git。验证:git remote -v 指向新地址(仓库改名属仓库拥有者操作,可延后)
+- [x] 6.4 gitee 仓库改名完成后 git remote set-url origin git@gitee.com:mnongclub/osmr.git。验证:git remote -v 指向新地址(仓库改名属仓库拥有者操作,可延后)
 - [x] 6.5 目录重命名 D:\mdreader → D:\osmr 并重开会话。验证:新路径下 git status 正常,dev 可启动
 
 ## Workflow follow-up
