@@ -55,6 +55,28 @@
   --danger: #a33a30;
   --danger-soft: #f8e4e0;
   --shadow: 0 1px 2px rgba(27, 29, 31, 0.05), 0 10px 28px rgba(27, 29, 31, 0.07);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.28);
+  /* Theme contract: theme blocks may only override tokens below, never component rules. */
+  --role-text: var(--ink);
+  --role-text-soft: var(--ink-soft);
+  --role-text-muted: var(--ink-muted);
+  --role-canvas: var(--paper);
+  --role-surface: var(--surface);
+  --role-surface-muted: var(--surface-2);
+  --role-surface-raised: var(--surface-3);
+  --role-line: var(--line);
+  --role-line-strong: var(--line-strong);
+  --role-primary: var(--jade);
+  --role-primary-strong: var(--jade-strong);
+  --role-primary-soft: var(--jade-soft);
+  --role-notice: var(--amber);
+  --role-notice-soft: var(--amber-soft);
+  --role-notice-strong: var(--amber-strong);
+  --role-danger: var(--danger);
+  --role-danger-soft: var(--danger-soft);
+  --role-on-primary: #f7f6f2;
+  --role-on-primary-soft: #f6f4ee;
+  --role-scrim: rgba(16, 18, 19, 0.45);
   /* Fixed, always-readable stack for the settings panel and recovery controls. */
   --font-ui-safe:
     "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
@@ -110,8 +132,8 @@ body {
   margin: 0;
   font-family: var(--font-ui);
   font-size: 14px;
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--role-text);
+  background: var(--role-canvas);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -127,7 +149,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--jade);
+  outline: 2px solid var(--role-primary);
   outline-offset: 2px;
 }
 
@@ -137,7 +159,7 @@ button {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: var(--paper);
+  background: var(--role-canvas);
 }
 
 .app-header {
@@ -146,8 +168,8 @@ button {
   justify-content: space-between;
   gap: 20px;
   padding: 10px 18px;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  background: var(--role-canvas);
+  border-bottom: 1px solid var(--role-line);
   flex: 0 0 auto;
 }
 
@@ -164,8 +186,8 @@ button {
   width: 34px;
   height: 34px;
   border-radius: 2px;
-  background: var(--jade);
-  color: #f6f4ee;
+  background: var(--role-primary);
+  color: var(--role-on-primary-soft);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
@@ -188,7 +210,7 @@ button {
 .brand-text p {
   margin: 1px 0 0;
   font-size: 12px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   max-width: 46vw;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -210,10 +232,10 @@ button {
   gap: 6px;
   height: 32px;
   padding: 0 13px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--role-line-strong);
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--role-surface);
+  color: var(--role-text);
   font-size: 13px;
   font-weight: 500;
   transition:
@@ -223,8 +245,8 @@ button {
 }
 
 .button:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: var(--ink-muted);
+  background: var(--role-surface-muted);
+  border-color: var(--role-text-muted);
 }
 
 .button:disabled {
@@ -233,45 +255,45 @@ button {
 }
 
 .button.primary {
-  background: var(--jade);
-  border-color: var(--jade);
-  color: #f7f6f2;
+  background: var(--role-primary);
+  border-color: var(--role-primary);
+  color: var(--role-on-primary);
 }
 
 .button.primary:hover:not(:disabled) {
-  background: var(--jade-strong);
-  border-color: var(--jade-strong);
+  background: var(--role-primary-strong);
+  border-color: var(--role-primary-strong);
 }
 
 .button.danger {
-  color: var(--danger);
-  border-color: var(--danger);
+  color: var(--role-danger);
+  border-color: var(--role-danger);
   background: transparent;
 }
 
 .button.danger:hover:not(:disabled) {
-  background: var(--danger-soft);
+  background: var(--role-danger-soft);
 }
 
 .button.ghost {
   background: transparent;
   border-color: transparent;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
 }
 
 .button.ghost:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: var(--line);
+  background: var(--role-surface-muted);
+  border-color: var(--role-line);
 }
 
 .button kbd {
   font-family: var(--font-mono);
   font-size: 10px;
   padding: 1px 5px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--role-line-strong);
   border-radius: 3px;
-  background: var(--surface-2);
-  color: var(--ink-muted);
+  background: var(--role-surface-muted);
+  color: var(--role-text-muted);
 }
 
 .icon-button {
@@ -282,14 +304,14 @@ button {
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   font-size: 15px;
   line-height: 1;
 }
 
 .icon-button:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: var(--line);
+  background: var(--role-surface-muted);
+  border-color: var(--role-line);
 }
 
 .icon-button:disabled {
@@ -301,7 +323,7 @@ button {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--jade);
+  color: var(--role-primary);
   font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -313,9 +335,9 @@ button {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 18px;
-  background: var(--danger-soft);
-  border-bottom: 1px solid var(--danger);
-  color: var(--danger);
+  background: var(--role-danger-soft);
+  border-bottom: 1px solid var(--role-danger);
+  color: var(--role-danger);
   font-size: 13px;
   flex: 0 0 auto;
 }
@@ -334,8 +356,8 @@ button {
   width: 300px;
   flex: 0 0 300px;
   min-height: 0;
-  border-right: 1px solid var(--line);
-  background: var(--surface-2);
+  border-right: 1px solid var(--role-line);
+  background: var(--role-surface-muted);
 }
 
 .sidebar-header {
@@ -347,7 +369,7 @@ button {
   font-weight: 650;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   flex: 0 0 auto;
 }
 
@@ -356,10 +378,10 @@ button {
   font-size: 11px;
   letter-spacing: 0;
   padding: 1px 7px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--role-line-strong);
   border-radius: 999px;
-  color: var(--ink-soft);
-  background: var(--surface);
+  color: var(--role-text-soft);
+  background: var(--role-surface);
 }
 
 .scan-status {
@@ -369,8 +391,8 @@ button {
   margin: 0 12px 8px;
   padding: 7px 10px;
   font-size: 12px;
-  color: var(--jade-strong);
-  background: var(--jade-soft);
+  color: var(--role-primary-strong);
+  background: var(--role-primary-soft);
   border-radius: var(--radius);
 }
 
@@ -388,8 +410,8 @@ button {
 .scan-warnings {
   margin: 0 12px 8px;
   font-size: 12px;
-  color: var(--amber);
-  background: var(--amber-soft);
+  color: var(--role-notice);
+  background: var(--role-notice-soft);
   border-radius: var(--radius);
   padding: 6px 10px;
 }
@@ -404,7 +426,7 @@ button {
   padding-left: 16px;
   max-height: 120px;
   overflow: auto;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
 }
 
 .tree-scroll {
@@ -425,7 +447,7 @@ button {
   height: 28px;
   padding-right: 10px;
   border-radius: 5px;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   font-size: 13px;
   cursor: pointer;
   user-select: none;
@@ -433,18 +455,18 @@ button {
 }
 
 .tree-row:hover {
-  background: var(--surface-3);
+  background: var(--role-surface-raised);
 }
 
 .tree-directory {
-  color: var(--ink);
+  color: var(--role-text);
   font-weight: 600;
 }
 
 .tree-row-active {
-  background: var(--jade-soft);
-  color: var(--jade-strong);
-  box-shadow: inset 2px 0 0 var(--jade);
+  background: var(--role-primary-soft);
+  color: var(--role-primary-strong);
+  box-shadow: inset 2px 0 0 var(--role-primary);
 }
 
 .tree-glyph {
@@ -453,7 +475,7 @@ button {
   text-align: center;
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
 }
 
 .tree-glyph svg {
@@ -469,7 +491,7 @@ button {
 .sidebar-empty {
   padding: 22px 16px;
   font-size: 12.5px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   line-height: 1.6;
 }
 
@@ -481,7 +503,7 @@ button {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  background: var(--paper);
+  background: var(--role-canvas);
 }
 
 .document-view {
@@ -498,7 +520,7 @@ button {
   justify-content: space-between;
   gap: 16px;
   padding: 14px 26px 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--role-line);
   flex: 0 0 auto;
 }
 
@@ -521,7 +543,7 @@ button {
   margin: 3px 0 0;
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -555,15 +577,15 @@ button {
 }
 
 .mode-readonly {
-  color: var(--jade-strong);
-  background: var(--jade-soft);
-  border-color: color-mix(in srgb, var(--jade) 22%, transparent);
+  color: var(--role-primary-strong);
+  background: var(--role-primary-soft);
+  border-color: color-mix(in srgb, var(--role-primary) 22%, transparent);
 }
 
 .mode-editing {
-  color: var(--amber);
-  background: var(--amber-soft);
-  border-color: color-mix(in srgb, var(--amber) 30%, transparent);
+  color: var(--role-notice);
+  background: var(--role-notice-soft);
+  border-color: color-mix(in srgb, var(--role-notice) 30%, transparent);
 }
 
 .dirty-badge {
@@ -571,8 +593,8 @@ button {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--amber);
-  background: var(--amber-soft);
+  color: var(--role-notice);
+  background: var(--role-notice-soft);
 }
 
 .saved-badge {
@@ -580,8 +602,8 @@ button {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--jade-strong);
-  background: var(--jade-soft);
+  color: var(--role-primary-strong);
+  background: var(--role-primary-soft);
 }
 
 /* ---------- Reading sheet (signature) ---------- */
@@ -590,7 +612,7 @@ button {
   font-family: var(--font-reading);
   font-size: 17px;
   line-height: 1.8;
-  color: var(--ink);
+  color: var(--role-text);
   overflow-wrap: anywhere;
 }
 
@@ -600,9 +622,9 @@ button {
   width: min(820px, calc(100% - 56px));
   margin: 22px auto;
   padding: 44px 58px 64px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--jade);
+  background: var(--role-surface);
+  border: 1px solid var(--role-line);
+  border-top: 3px solid var(--role-primary);
   border-radius: 2px;
   box-shadow: var(--shadow);
   overflow: auto;
@@ -616,9 +638,9 @@ button {
   min-height: 0;
   width: min(820px, calc(100% - 56px));
   margin: 22px auto;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--jade);
+  background: var(--role-surface);
+  border: 1px solid var(--role-line);
+  border-top: 3px solid var(--role-primary);
   border-radius: 2px;
   box-shadow: var(--shadow);
   overflow: auto;
@@ -629,9 +651,9 @@ button {
   padding: 10px 14px;
   font-family: var(--font-code-stack);
   font-size: 13px;
-  color: var(--danger);
-  background: var(--danger-soft);
-  border: 1px solid var(--danger);
+  color: var(--role-danger);
+  background: var(--role-danger-soft);
+  border: 1px solid var(--role-danger);
   border-radius: var(--radius);
 }
 
@@ -641,7 +663,7 @@ button {
   font-family: var(--font-code-stack);
   font-size: 13.5px;
   line-height: 1.7;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   /* No wrapping: long lines scroll horizontally inside the card, so line
      numbers and text always stay 1:1 (GitHub / editor style). */
   white-space: pre;
@@ -667,11 +689,11 @@ button {
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--surface);
+  background: var(--role-surface);
   padding: 0 0.7em 0 0.9em;
   text-align: right;
-  color: var(--ink-muted);
-  border-right: 1px solid var(--line);
+  color: var(--role-text-muted);
+  border-right: 1px solid var(--role-line);
   user-select: none;
 }
 
@@ -682,15 +704,15 @@ button {
 }
 
 .yaml-key {
-  color: var(--jade-strong);
+  color: var(--role-primary-strong);
 }
 
 .yaml-value {
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
 }
 
 .yaml-comment {
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   font-style: italic;
 }
 
@@ -706,7 +728,7 @@ button {
 .markdown-body h6 {
   font-family: var(--font-reading);
   line-height: 1.3;
-  color: var(--ink);
+  color: var(--role-text);
   margin: 1.7em 0 0.55em;
   font-weight: 600;
 }
@@ -715,7 +737,7 @@ button {
   font-size: 1.95em;
   letter-spacing: -0.01em;
   padding-bottom: 0.35em;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--role-line);
 }
 
 .markdown-body h2 {
@@ -735,14 +757,14 @@ button {
 }
 
 .markdown-body a {
-  color: var(--jade);
+  color: var(--role-primary);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
 .markdown-body a:hover {
-  color: var(--jade-strong);
+  color: var(--role-primary-strong);
   text-decoration-thickness: 2px;
 }
 
@@ -767,9 +789,9 @@ button {
 .markdown-body blockquote {
   margin: 1.2em 0;
   padding: 0.3em 1.1em;
-  border-left: 3px solid var(--amber);
-  background: color-mix(in srgb, var(--amber-soft) 55%, transparent);
-  color: var(--ink-soft);
+  border-left: 3px solid var(--role-notice);
+  background: color-mix(in srgb, var(--role-notice-soft) 55%, transparent);
+  color: var(--role-text-soft);
 }
 
 .markdown-body blockquote > :last-child {
@@ -781,8 +803,8 @@ button {
   font-size: 0.84em;
   padding: 0.14em 0.35em;
   border-radius: 3px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  background: var(--role-surface-muted);
+  border: 1px solid var(--role-line);
 }
 
 .markdown-body pre {
@@ -791,9 +813,9 @@ button {
   line-height: 1.65;
   margin: 1.2em 0;
   padding: 16px 18px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--line-strong);
+  background: var(--role-surface-muted);
+  border: 1px solid var(--role-line);
+  border-left: 3px solid var(--role-line-strong);
   border-radius: 3px;
   overflow: auto;
 }
@@ -807,7 +829,7 @@ button {
 
 .markdown-body hr {
   border: 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--role-line);
   margin: 2em 0;
 }
 
@@ -820,14 +842,14 @@ button {
 
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid var(--line);
+  border: 1px solid var(--role-line);
   padding: 7px 11px;
   text-align: left;
   vertical-align: top;
 }
 
 .markdown-body th {
-  background: var(--surface-2);
+  background: var(--role-surface-muted);
   font-family: var(--font-ui);
   font-size: 0.82em;
   font-weight: 650;
@@ -835,26 +857,26 @@ button {
 }
 
 .markdown-body tr:nth-child(even) td {
-  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+  background: color-mix(in srgb, var(--role-surface-muted) 45%, transparent);
 }
 
 .markdown-body img {
   max-width: 100%;
   height: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--role-line);
   border-radius: 3px;
-  background: var(--surface-2);
+  background: var(--role-surface-muted);
 }
 
 .markdown-body img.image-error {
   min-height: 42px;
   padding: 10px;
   font-size: 0.8em;
-  color: var(--danger);
+  color: var(--role-danger);
 }
 
 .markdown-body input[type="checkbox"] {
-  accent-color: var(--jade);
+  accent-color: var(--role-primary);
   margin-right: 0.45em;
   transform: translateY(1px);
 }
@@ -865,17 +887,17 @@ button {
 
 .markdown-body .footnote-definition {
   font-size: 0.88em;
-  color: var(--ink-soft);
-  border-top: 1px solid var(--line);
+  color: var(--role-text-soft);
+  border-top: 1px solid var(--role-line);
   padding-top: 0.7em;
 }
 
 .markdown-body details {
   margin: 1em 0;
   padding: 0.6em 1em;
-  border: 1px solid var(--line);
+  border: 1px solid var(--role-line);
   border-radius: 3px;
-  background: var(--surface-2);
+  background: var(--role-surface-muted);
 }
 
 .markdown-body summary {
@@ -885,15 +907,15 @@ button {
 
 /* Find highlights: highlighter pen, active gets a solid marker. */
 .find-highlight {
-  background: var(--amber-soft);
+  background: var(--role-notice-soft);
   border-radius: 2px;
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--amber) 45%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--role-notice) 45%, transparent);
 }
 
 .find-highlight-active {
-  background: var(--amber-strong);
-  color: var(--ink);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 55%, transparent);
+  background: var(--role-notice-strong);
+  color: var(--role-text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--role-notice) 55%, transparent);
 }
 
 /* ---------- Editing split view ---------- */
@@ -913,9 +935,9 @@ button {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--jade);
+  background: var(--role-surface);
+  border: 1px solid var(--role-line);
+  border-top: 3px solid var(--role-primary);
   border-radius: 2px;
   box-shadow: var(--shadow);
 }
@@ -930,8 +952,8 @@ button {
   font-weight: 650;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-muted);
-  border-bottom: 1px solid var(--line);
+  color: var(--role-text-muted);
+  border-bottom: 1px solid var(--role-line);
   flex: 0 0 auto;
 }
 
@@ -940,7 +962,7 @@ button {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--amber);
+  color: var(--role-notice);
 }
 
 .editor-host {
@@ -953,8 +975,8 @@ button {
   height: 100%;
   font-family: var(--font-mono);
   font-size: 13.5px;
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--role-surface);
+  color: var(--role-text);
 }
 
 .editor-host .cm-scroller {
@@ -964,27 +986,27 @@ button {
 }
 
 .editor-host .cm-gutters {
-  background: var(--surface-2);
-  color: var(--ink-muted);
-  border-right: 1px solid var(--line);
+  background: var(--role-surface-muted);
+  color: var(--role-text-muted);
+  border-right: 1px solid var(--role-line);
 }
 
 .editor-host .cm-activeLine {
-  background: color-mix(in srgb, var(--jade-soft) 45%, transparent);
+  background: color-mix(in srgb, var(--role-primary-soft) 45%, transparent);
 }
 
 .editor-host .cm-activeLineGutter {
-  background: var(--jade-soft);
+  background: var(--role-primary-soft);
 }
 
 .cm-find-match {
-  background: var(--amber-soft);
+  background: var(--role-notice-soft);
   border-radius: 2px;
 }
 
 .cm-find-match-active {
-  background: var(--amber-strong);
-  color: var(--ink);
+  background: var(--role-notice-strong);
+  color: var(--role-text);
 }
 
 .preview-body {
@@ -1002,9 +1024,9 @@ button {
   align-items: center;
   gap: 10px;
   padding: 8px 18px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 1px 0 var(--line);
+  background: var(--role-surface);
+  border-bottom: 1px solid var(--role-line);
+  box-shadow: 0 1px 0 var(--role-line);
   flex: 0 0 auto;
 }
 
@@ -1013,40 +1035,40 @@ button {
   min-width: 120px;
   height: 32px;
   padding: 0 10px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--role-line-strong);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--role-surface);
   font-size: 13px;
 }
 
 .find-input:focus {
   outline: none;
-  border-color: var(--jade);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--jade) 20%, transparent);
+  border-color: var(--role-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--role-primary) 20%, transparent);
 }
 
 .find-status {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   min-width: 54px;
 }
 
 .find-cap,
 .find-scope {
   font-size: 11px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   padding: 2px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--role-line);
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--role-surface-muted);
   white-space: nowrap;
 }
 
 .find-cap {
-  color: var(--amber);
-  background: var(--amber-soft);
-  border-color: color-mix(in srgb, var(--amber) 25%, transparent);
+  color: var(--role-notice);
+  background: var(--role-notice-soft);
+  border-color: color-mix(in srgb, var(--role-notice) 25%, transparent);
 }
 
 /* ---------- Empty states ---------- */
@@ -1066,7 +1088,7 @@ button {
   font-family: var(--font-reading);
   font-size: 40px;
   line-height: 1;
-  color: var(--jade);
+  color: var(--role-primary);
   opacity: 0.7;
   margin-bottom: 16px;
 }
@@ -1082,7 +1104,7 @@ button {
 }
 
 .empty-error .empty-glyph {
-  color: var(--danger);
+  color: var(--role-danger);
   font-family: var(--font-mono);
   font-size: 32px;
 }
@@ -1099,7 +1121,7 @@ button {
   max-width: 440px;
   font-size: 13px;
   line-height: 1.7;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
 }
 
 .empty-action {
@@ -1115,18 +1137,18 @@ button {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(16, 18, 19, 0.45);
+  background: var(--role-scrim);
   backdrop-filter: blur(2px);
 }
 
 .modal {
   width: min(460px, 100%);
   padding: 24px 26px 22px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--jade);
+  background: var(--role-surface);
+  border: 1px solid var(--role-line);
+  border-top: 3px solid var(--role-primary);
   border-radius: 3px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--shadow-modal);
 }
 
 .modal h2 {
@@ -1140,19 +1162,19 @@ button {
   margin: 0 0 10px;
   font-size: 13.5px;
   line-height: 1.65;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
 }
 
 .modal-hint {
   font-size: 12.5px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
 }
 
 .modal-error {
   padding: 8px 10px;
-  background: var(--danger-soft);
+  background: var(--role-danger-soft);
   border-radius: var(--radius);
-  color: var(--danger);
+  color: var(--role-danger);
   font-size: 12.5px;
 }
 
@@ -1219,7 +1241,7 @@ button {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--ink-muted) 35%, transparent);
+  background: color-mix(in srgb, var(--role-text-muted) 35%, transparent);
   border-radius: 999px;
   border: 3px solid transparent;
   background-clip: padding-box;
@@ -1237,9 +1259,9 @@ button {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 18px;
-  background: var(--amber-soft);
-  border-bottom: 1px solid var(--amber);
-  color: var(--amber);
+  background: var(--role-notice-soft);
+  border-bottom: 1px solid var(--role-notice);
+  color: var(--role-notice);
   font-size: 13px;
   flex: 0 0 auto;
 }
@@ -1272,7 +1294,7 @@ button {
 
 .settings-eyebrow {
   margin: 0;
-  color: var(--jade-strong);
+  color: var(--role-primary-strong);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -1285,7 +1307,7 @@ button {
 
 .settings-hint {
   margin: 0 0 6px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   font-size: 12.5px;
   line-height: 1.65;
 }
@@ -1303,17 +1325,17 @@ button {
 }
 
 .settings-notice {
-  background: var(--amber-soft);
-  color: var(--amber);
+  background: var(--role-notice-soft);
+  color: var(--role-notice);
 }
 
 .settings-error {
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--role-danger-soft);
+  color: var(--role-danger);
 }
 
 .settings-status {
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   font-size: 12px;
 }
 
@@ -1325,7 +1347,7 @@ button {
 }
 
 .font-picker-label {
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1336,21 +1358,21 @@ button {
   gap: 8px;
   width: 100%;
   padding: 9px 12px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--role-line-strong);
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--role-surface);
+  color: var(--role-text);
   font-size: 13.5px;
   text-align: left;
 }
 
 .font-picker-trigger:hover {
-  border-color: var(--jade);
+  border-color: var(--role-primary);
 }
 
 .font-picker-chevron {
   margin-left: auto;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
 }
 
 .font-badge {
@@ -1358,16 +1380,16 @@ button {
   align-items: center;
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--jade-soft);
-  color: var(--jade-strong);
+  background: var(--role-primary-soft);
+  color: var(--role-primary-strong);
   font-size: 10.5px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .font-badge.warning {
-  background: var(--amber-soft);
-  color: var(--amber);
+  background: var(--role-notice-soft);
+  color: var(--role-notice);
 }
 
 .font-picker-popover {
@@ -1379,8 +1401,8 @@ button {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
+  background: var(--role-surface);
+  border: 1px solid var(--role-line-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
@@ -1388,10 +1410,10 @@ button {
 .font-picker-search {
   margin: 8px;
   padding: 7px 9px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--role-line);
   border-radius: 5px;
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--role-surface);
+  color: var(--role-text);
   font-size: 13px;
 }
 
@@ -1415,30 +1437,30 @@ button {
 
 .font-picker-option.active,
 .font-picker-option:hover {
-  background: var(--jade-soft);
+  background: var(--role-primary-soft);
 }
 
 .font-picker-option[aria-selected="true"] {
-  box-shadow: inset 2px 0 0 var(--jade);
+  box-shadow: inset 2px 0 0 var(--role-primary);
 }
 
 .font-picker-empty {
   padding: 12px 9px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   font-size: 12.5px;
 }
 
 .font-preview {
   margin: 18px 0 10px;
   padding: 14px 16px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  background: var(--role-surface-muted);
+  border: 1px solid var(--role-line);
   border-radius: var(--radius);
 }
 
 .font-preview-heading {
   margin: 0 0 8px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -1447,7 +1469,7 @@ button {
 
 .font-preview-line {
   margin: 0 0 7px;
-  color: var(--ink);
+  color: var(--role-text);
   font-size: 15px;
   line-height: 1.7;
 }
@@ -1456,10 +1478,10 @@ button {
   margin: 10px 0 0;
   padding: 9px 11px;
   overflow-x: auto;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--role-surface);
+  border: 1px solid var(--role-line);
   border-radius: 5px;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   font-size: 12.5px;
 }
 
@@ -1472,14 +1494,14 @@ button {
 .settings-licenses {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--role-line);
   font-size: 11.5px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
 }
 
 .settings-license-notice {
   margin: 0 0 4px;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   font-weight: 600;
 }
 
@@ -1489,12 +1511,12 @@ button {
 
 .settings-licenses summary {
   cursor: pointer;
-  color: var(--jade-strong);
+  color: var(--role-primary-strong);
 }
 
 .settings-licenses h3 {
   margin: 12px 0 6px;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   font-size: 12px;
 }
 
@@ -1503,10 +1525,10 @@ button {
   margin: 0;
   padding: 10px;
   overflow: auto;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  background: var(--role-surface-muted);
+  border: 1px solid var(--role-line);
   border-radius: 4px;
-  color: var(--ink-soft);
+  color: var(--role-text-soft);
   font-family: var(--font-ui-safe);
   font-size: 11px;
   line-height: 1.55;
@@ -1523,7 +1545,7 @@ button {
 
 .recent-workspaces-title {
   margin: 0 0 6px;
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   font-size: 12px;
 }
 
@@ -1542,7 +1564,7 @@ button {
 }
 
 .recent-workspace-item:hover {
-  background: var(--surface-2);
+  background: var(--role-surface-muted);
 }
 
 .recent-workspace-name {
@@ -1555,12 +1577,12 @@ button {
 }
 
 .recent-workspace-name:disabled {
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   cursor: default;
 }
 
 .recent-workspace-meta {
-  color: var(--ink-muted);
+  color: var(--role-text-muted);
   font-size: 12px;
   white-space: nowrap;
 }

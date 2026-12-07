@@ -31,6 +31,7 @@ import {
 } from "./features/workspace/lastDocument";
 import { errorMessage } from "./lib/errors";
 import { ancestorsOf, buildTree, visibleRows, type TreeNode } from "./lib/tree";
+import { useDelayedBusy } from "./lib/useDelayedBusy";
 
 type PendingAction = () => void | Promise<void>;
 
@@ -55,6 +56,9 @@ export function App() {
   const documentState = useDocument();
   const find = useFind();
   const appearance = useAppearance();
+  const showDocumentLoading = useDelayedBusy(
+    documentState.loading && documentState.document === null,
+  );
 
   // Destructure the stable hook methods so callbacks can depend on plain
   // functions instead of their owner objects (react-hooks/exhaustive-deps
@@ -326,8 +330,6 @@ export function App() {
         />
       </>
     );
-  } else if (documentState.loading) {
-    content = <EmptyState kind="loading" title="正在打开文档…" />;
   } else if (documentState.document) {
     content = (
       <DocumentView
@@ -351,6 +353,8 @@ export function App() {
         onOpenExternal={handleOpenExternal}
       />
     );
+  } else if (showDocumentLoading) {
+    content = <EmptyState kind="loading" title="正在打开文档…" />;
   } else if (workspace.error) {
     content = (
       <EmptyState
@@ -554,7 +558,7 @@ export function App() {
           )}
         </aside>
 
-        <main className="content">
+        <main className="content" aria-busy={documentState.loading}>
           {find.isOpen && hasDocument ? (
             <FindBar
               query={find.query}
