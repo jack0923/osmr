@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import * as ContextMenu from "@radix-ui/react-context-menu";
 import { readImage } from "../api/commands";
 import type { ConflictInfo, DocumentMode } from "../features/document/useDocument";
 import { copyText } from "../lib/clipboard";
@@ -8,9 +9,10 @@ import {
   type TextNodeMatch,
 } from "../lib/find";
 import { ImageCache } from "../lib/images";
+import { notify } from "../lib/toast";
 import type { DocumentContent } from "../types/ipc";
 import { ConflictDialog } from "./ConflictDialog";
-import { MarkdownEditor } from "./MarkdownEditor";
+import { MarkdownEditor, type EditorActions } from "./MarkdownEditor";
 import { ModeBadge } from "./ModeBadge";
 import { YamlView } from "./YamlView";
 
@@ -104,6 +106,45 @@ function applyFindHighlights(
   }
 }
 
+interface ReadingMenuContentProps {
+  canCopy: boolean;
+  onCopy: () => void;
+  onSelectAll: () => void;
+  onClosed: () => void;
+}
+
+/** 阅读态右键菜单:克制保留"复制 / 全选"两项。 */
+function ReadingMenuContent({
+  canCopy,
+  onCopy,
+  onSelectAll,
+  onClosed,
+}: ReadingMenuContentProps) {
+  return (
+    <ContextMenu.Portal>
+      <ContextMenu.Content
+        className="menu-content"
+        onCloseAutoFocus={(event) => {
+          // 焦点回到阅读区,不丢给 body。
+          event.preventDefault();
+          onClosed();
+        }}
+      >
+        <ContextMenu.Item
+          className="menu-item"
+          disabled={!canCopy}
+          onSelect={onCopy}
+        >
+          复制
+        </ContextMenu.Item>
+        <ContextMenu.Item className="menu-item" onSelect={onSelectAll}>
+          全选
+        </ContextMenu.Item>
+      </ContextMenu.Content>
+    </ContextMenu.Portal>
+  );
+}
+
 /** Read-only rendering / editing split view for the current document. */
 export function DocumentView({
   document: doc,
@@ -131,19 +172,55 @@ export function DocumentView({
   const imageCache = useMemo(() => new ImageCache(readImage), []);
   const previousSavingRef = useRef(false);
   const [showSaved, setShowSaved] = useState(false);
-  const [copyFeedback, setCopyFeedback] = useState<"copied" | "failed" | null>(
-    null,
-  );
-  const copyTimerRef = useRef<number | null>(null);
+  const [readingSelection, setReadingSelection] = useState("");
+  const [editorHasSelection, setEditorHasSelection] = useState(false);
+  const editorActionsRef = useRef<EditorActions | null>(null);
 
   const handleCopyPath = async () => {
     const copied = await copyText(doc.relativePath);
-    setCopyFeedback(copied ? "copied" : "failed");
-    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = window.setTimeout(
-      () => setCopyFeedback(null),
-      2000,
-    );
+    notify({
+      kind: copied ? "success" : "danger",
+      message: copied ? "已复制" : "复制失败",
+    });
+  };
+
+  const handleReadingMenuOpenChange = (open: boolean) => {
+    if (open) setReadingSelection(window.getSelection()?.toString() ?? "");
+  };
+
+  const handleCopySelection = async () => {
+    if (!readingSelection) return;
+    const copied = await copyText(readingSelection);
+    notify({
+      kind: copied ? "success" : "danger",
+      message: copied ? "已复制" : "复制失败",
+    });
+  };
+
+  const handleSelectAllReading = () => {
+    const container = readonlyRef.current;
+    const selection = window.getSelection();
+    if (!container || !selection) return;
+    const range = document.createRange();
+    range.selectNodeContents(container);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+
+  const handleEditorMenuOpenChange = (open: boolean) => {
+    if (open) {
+      setEditorHasSelection(editorActionsRef.current?.hasSelection() ?? false);
+    }
+  };
+
+  const handleEditorClipboard = async (action: "copy" | "cut") => {
+    const actions = editorActionsRef.current;
+    if (!actions) return;
+    const ok = await actions[action]();
+    notify({
+      kind: ok ? "success" : "danger",
+      message: ok ? (action === "copy" ? "已复制" : "已剪切") : "操作失败",
+    });
   };
 
   // Brief confirmation after a successful explicit save (FR-013).
@@ -161,15 +238,6 @@ export function DocumentView({
   }, [isSaving, isDirty, conflict]);
 
   useEffect(() => () => imageCache.clear(), [imageCache]);
-
-  useEffect(
-    () => () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    },
-    [],
-  );
 
   // Switching documents: drop cached Blob URLs and stale highlights.
   useEffect(() => {
@@ -235,18 +303,6 @@ export function DocumentView({
         </div>
         <div className="document-actions">
           <ModeBadge mode={mode} />
-          {copyFeedback ? (
-            <span
-              className={
-                copyFeedback === "failed"
-                  ? "saved-badge copy-feedback-failed"
-                  : "saved-badge"
-              }
-              role="status"
-            >
-              {copyFeedback === "failed" ? "复制失败" : "已复制"}
-            </span>
-          ) : null}
           {isDirty ? <span className="dirty-badge">未保存</span> : null}
           {showSaved && mode === "editing" ? (
             <span className="saved-badge" role="status">
@@ -290,32 +346,99 @@ export function DocumentView({
       ) : null}
 
       {mode === "readonly" && doc.kind === "yaml" ? (
-        <article
-          ref={readonlyRef}
-          className="yaml-view-body"
-          aria-label={`文档内容：${doc.relativePath}`}
-        >
-          <YamlView content={doc.content} />
-        </article>
+        <ContextMenu.Root onOpenChange={handleReadingMenuOpenChange}>
+          <ContextMenu.Trigger asChild>
+            <article
+              ref={readonlyRef}
+              tabIndex={-1}
+              className="yaml-view-body"
+              aria-label={`文档内容：${doc.relativePath}`}
+            >
+              <YamlView content={doc.content} />
+            </article>
+          </ContextMenu.Trigger>
+          <ReadingMenuContent
+            canCopy={readingSelection.length > 0}
+            onCopy={() => void handleCopySelection()}
+            onSelectAll={handleSelectAllReading}
+            onClosed={() => readonlyRef.current?.focus()}
+          />
+        </ContextMenu.Root>
       ) : mode === "readonly" ? (
-        <article
-          ref={readonlyRef}
-          className="markdown-body"
-          aria-label={`文档内容：${doc.relativePath}`}
-          onClick={handleContentClick}
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
+        <ContextMenu.Root onOpenChange={handleReadingMenuOpenChange}>
+          <ContextMenu.Trigger asChild>
+            <article
+              ref={readonlyRef}
+              tabIndex={-1}
+              className="markdown-body"
+              aria-label={`文档内容：${doc.relativePath}`}
+              onClick={handleContentClick}
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          </ContextMenu.Trigger>
+          <ReadingMenuContent
+            canCopy={readingSelection.length > 0}
+            onCopy={() => void handleCopySelection()}
+            onSelectAll={handleSelectAllReading}
+            onClosed={() => readonlyRef.current?.focus()}
+          />
+        </ContextMenu.Root>
       ) : (
         <div className="editor-layout">
           <section className="editor-pane" aria-label="Markdown 源文本">
             <div className="pane-label">源文本（Markdown）</div>
-            <MarkdownEditor
-              value={editorText}
-              onChange={onEditorChange}
-              findQuery={findQuery}
-              findActiveIndex={findActiveIndex}
-              onFindResults={onFindResults}
-            />
+            <ContextMenu.Root onOpenChange={handleEditorMenuOpenChange}>
+              <ContextMenu.Trigger asChild>
+                <div className="editor-context-anchor">
+                  <MarkdownEditor
+                    value={editorText}
+                    onChange={onEditorChange}
+                    findQuery={findQuery}
+                    findActiveIndex={findActiveIndex}
+                    onFindResults={onFindResults}
+                    onActionsReady={(actions) => {
+                      editorActionsRef.current = actions;
+                    }}
+                  />
+                </div>
+              </ContextMenu.Trigger>
+              <ContextMenu.Portal>
+                <ContextMenu.Content
+                  className="menu-content"
+                  onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    editorActionsRef.current?.focus();
+                  }}
+                >
+                  <ContextMenu.Item
+                    className="menu-item"
+                    disabled={!editorHasSelection}
+                    onSelect={() => void handleEditorClipboard("cut")}
+                  >
+                    剪切
+                  </ContextMenu.Item>
+                  <ContextMenu.Item
+                    className="menu-item"
+                    disabled={!editorHasSelection}
+                    onSelect={() => void handleEditorClipboard("copy")}
+                  >
+                    复制
+                  </ContextMenu.Item>
+                  <ContextMenu.Item
+                    className="menu-item"
+                    onSelect={() => void editorActionsRef.current?.paste()}
+                  >
+                    粘贴
+                  </ContextMenu.Item>
+                  <ContextMenu.Item
+                    className="menu-item"
+                    onSelect={() => editorActionsRef.current?.selectAll()}
+                  >
+                    全选
+                  </ContextMenu.Item>
+                </ContextMenu.Content>
+              </ContextMenu.Portal>
+            </ContextMenu.Root>
           </section>
           <section className="preview-pane" aria-label="渲染预览">
             <div className="pane-label">

@@ -664,11 +664,6 @@ textarea {
   background: var(--role-primary-soft);
 }
 
-.copy-feedback-failed {
-  color: var(--role-danger);
-  background: var(--role-danger-soft);
-}
-
 /* ---------- Reading sheet (signature) ---------- */
 
 .markdown-body {
@@ -1032,6 +1027,11 @@ textarea {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+
+/* 右键菜单触发器包裹层:不产生布局盒,保持 editor-pane 的既有排布。 */
+.editor-context-anchor {
+  display: contents;
 }
 
 .editor-host .cm-editor {
@@ -1648,4 +1648,106 @@ textarea {
   color: var(--role-text-muted);
   font-size: 12px;
   white-space: nowrap;
+}
+
+/* ---- Toast (ui-component-baseline) ---- */
+
+.toast-viewport {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--role-surface-raised);
+  border: 1px solid var(--role-line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--role-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+  pointer-events: auto;
+}
+
+.toast-danger {
+  border-color: color-mix(in srgb, var(--role-danger) 55%, transparent);
+  color: var(--role-danger);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast[data-state="open"] {
+  animation: toast-in 120ms ease-out;
+}
+
+/* ---- Context menu (ui-component-baseline) ---- */
+
+.menu-content {
+  z-index: 60;
+  min-width: 148px;
+  padding: 4px;
+  background: var(--role-surface-raised);
+  border: 1px solid var(--role-line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--role-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.menu-item[data-highlighted] {
+  background: var(--role-surface-muted);
+}
+
+.menu-item[data-disabled] {
+  color: var(--role-text-muted);
+  cursor: default;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.menu-content[data-state="open"] {
+  animation: menu-in 90ms ease-out;
 }

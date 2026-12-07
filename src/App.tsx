@@ -18,6 +18,7 @@ import { EmptyState } from "./components/EmptyState";
 import { RecentWorkspaces } from "./components/RecentWorkspaces";
 import { FindBar } from "./components/FindBar";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { ToastHost } from "./components/ToastHost";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 import { WorkspaceTree } from "./components/WorkspaceTree";
 import { useDocument } from "./features/document/useDocument";
@@ -600,6 +601,8 @@ export function App() {
           onCancel={handleCancelPending}
         />
       ) : null}
+
+      <ToastHost />
     </div>
   );
 }

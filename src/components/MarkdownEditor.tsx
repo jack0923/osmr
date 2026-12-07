@@ -16,7 +16,18 @@ import {
   lineNumbers,
   type DecorationSet,
 } from "@codemirror/view";
+import { copyText } from "../lib/clipboard";
 import { MAX_STATIC_HIGHLIGHTS, findMatches } from "../lib/find";
+
+/** 供右键菜单等处执行的编辑器命令(全部经 CodeMirror view,不直接操作 DOM)。 */
+export interface EditorActions {
+  hasSelection: () => boolean;
+  copy: () => Promise<boolean>;
+  cut: () => Promise<boolean>;
+  paste: () => Promise<boolean>;
+  selectAll: () => void;
+  focus: () => void;
+}
 
 interface MarkdownEditorProps {
   value: string;
@@ -24,6 +35,7 @@ interface MarkdownEditorProps {
   findQuery?: string;
   findActiveIndex?: number;
   onFindResults?: (matchCount: number, highlightedCount: number) => void;
+  onActionsReady?: (actions: EditorActions | null) => void;
 }
 
 const setFindDecorations = StateEffect.define<DecorationSet>();
@@ -57,6 +69,7 @@ export function MarkdownEditor({
   findQuery = "",
   findActiveIndex = -1,
   onFindResults,
+  onActionsReady,
 }: MarkdownEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -64,6 +77,7 @@ export function MarkdownEditor({
   const initialValueRef = useRef(value);
   const onChangeRef = useRef(onChange);
   const onFindResultsRef = useRef(onFindResults);
+  const onActionsReadyRef = useRef(onActionsReady);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -72,6 +86,10 @@ export function MarkdownEditor({
   useEffect(() => {
     onFindResultsRef.current = onFindResults;
   }, [onFindResults]);
+
+  useEffect(() => {
+    onActionsReadyRef.current = onActionsReady;
+  }, [onActionsReady]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -89,7 +107,44 @@ export function MarkdownEditor({
     });
     const view = new EditorView({ state, parent: host });
     viewRef.current = view;
+    onActionsReadyRef.current?.({
+      hasSelection: () => !view.state.selection.main.empty,
+      copy: () => {
+        const { from, to } = view.state.selection.main;
+        if (from === to) return Promise.resolve(false);
+        return copyText(view.state.sliceDoc(from, to));
+      },
+      cut: () => {
+        const { from, to } = view.state.selection.main;
+        if (from === to) return Promise.resolve(false);
+        const copied = copyText(view.state.sliceDoc(from, to));
+        view.dispatch({ changes: { from, to, insert: "" } });
+        view.focus();
+        return copied;
+      },
+      paste: () => {
+        return (async () => {
+          try {
+            const text = await navigator.clipboard.readText();
+            if (text) view.dispatch(view.state.replaceSelection(text));
+            view.focus();
+            return true;
+          } catch {
+            // 剪贴板不可读时静默:菜单关闭,不打断编辑。
+            return false;
+          }
+        })();
+      },
+      selectAll: () => {
+        view.dispatch({
+          selection: { anchor: 0, head: view.state.doc.length },
+        });
+        view.focus();
+      },
+      focus: () => view.focus(),
+    });
     return () => {
+      onActionsReadyRef.current?.(null);
       view.destroy();
       viewRef.current = null;
     };

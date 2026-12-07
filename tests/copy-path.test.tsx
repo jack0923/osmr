@@ -11,6 +11,8 @@ vi.mock("../src/components/MarkdownEditor", () => ({
 }));
 
 import { DocumentView } from "../src/components/DocumentView";
+import { ToastHost } from "../src/components/ToastHost";
+import { dismissToast } from "../src/lib/toast";
 
 const DOC: DocumentContent = {
   path: "D:\\ws\\doc.md",
@@ -28,31 +30,35 @@ const noop = () => {};
 
 function renderReadonly() {
   return render(
-    <DocumentView
-      document={DOC}
-      mode="readonly"
-      html="<h1>hi</h1>"
-      editorText={DOC.content}
-      isDirty={false}
-      isSaving={false}
-      conflict={null}
-      previewDegraded={false}
-      findQuery=""
-      findActiveIndex={-1}
-      onFindResults={noop}
-      onEdit={noop}
-      onExitEdit={noop}
-      onSave={noop}
-      onEditorChange={noop}
-      onReloadConflict={noop}
-      onDismissConflict={noop}
-      onOpenExternal={noop}
-    />,
+    <>
+      <ToastHost />
+      <DocumentView
+        document={DOC}
+        mode="readonly"
+        html="<h1>hi</h1>"
+        editorText={DOC.content}
+        isDirty={false}
+        isSaving={false}
+        conflict={null}
+        previewDegraded={false}
+        findQuery=""
+        findActiveIndex={-1}
+        onFindResults={noop}
+        onEdit={noop}
+        onExitEdit={noop}
+        onSave={noop}
+        onEditorChange={noop}
+        onReloadConflict={noop}
+        onDismissConflict={noop}
+        onOpenExternal={noop}
+      />
+    </>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  dismissToast();
 });
 
 describe("document path copy", () => {
