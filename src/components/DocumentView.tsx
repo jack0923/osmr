@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { readImage } from "../api/commands";
 import type { ConflictInfo, DocumentMode } from "../features/document/useDocument";
+import { copyText } from "../lib/clipboard";
 import {
   MAX_STATIC_HIGHLIGHTS,
   collectTextNodeMatches,
@@ -130,6 +131,20 @@ export function DocumentView({
   const imageCache = useMemo(() => new ImageCache(readImage), []);
   const previousSavingRef = useRef(false);
   const [showSaved, setShowSaved] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState<"copied" | "failed" | null>(
+    null,
+  );
+  const copyTimerRef = useRef<number | null>(null);
+
+  const handleCopyPath = async () => {
+    const copied = await copyText(doc.relativePath);
+    setCopyFeedback(copied ? "copied" : "failed");
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(
+      () => setCopyFeedback(null),
+      2000,
+    );
+  };
 
   // Brief confirmation after a successful explicit save (FR-013).
   useEffect(() => {
@@ -146,6 +161,15 @@ export function DocumentView({
   }, [isSaving, isDirty, conflict]);
 
   useEffect(() => () => imageCache.clear(), [imageCache]);
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
 
   // Switching documents: drop cached Blob URLs and stale highlights.
   useEffect(() => {
@@ -199,12 +223,30 @@ export function DocumentView({
       <header className="document-header">
         <div className="document-heading">
           <h1 className="document-title">{fileNameOf(doc.relativePath)}</h1>
-          <p className="document-path" title={doc.path}>
+          <button
+            type="button"
+            className="document-path"
+            title={doc.path}
+            aria-label={`复制路径：${doc.relativePath}`}
+            onClick={() => void handleCopyPath()}
+          >
             {doc.relativePath}
-          </p>
+          </button>
         </div>
         <div className="document-actions">
           <ModeBadge mode={mode} />
+          {copyFeedback ? (
+            <span
+              className={
+                copyFeedback === "failed"
+                  ? "saved-badge copy-feedback-failed"
+                  : "saved-badge"
+              }
+              role="status"
+            >
+              {copyFeedback === "failed" ? "复制失败" : "已复制"}
+            </span>
+          ) : null}
           {isDirty ? <span className="dirty-badge">未保存</span> : null}
           {showSaved && mode === "editing" ? (
             <span className="saved-badge" role="status">

@@ -356,3 +356,149 @@ describe("visual-style theme blocks", () => {
     ).toThrow();
   });
 });
+
+const ALLOWED_CURSORS = new Set(["default", "pointer", "text"]);
+
+function findBlocks(source: string, opener: RegExp): Block[] {
+  const flags = opener.flags.includes("g") ? opener.flags : `${opener.flags}g`;
+  const blocks: Block[] = [];
+  for (const match of source.matchAll(new RegExp(opener.source, flags))) {
+    const open = source.indexOf("{", match.index);
+    if (open < 0) continue;
+    let depth = 0;
+    for (let index = open; index < source.length; index += 1) {
+      if (source[index] === "{") depth += 1;
+      if (source[index] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          blocks.push({
+            start: match.index,
+            end: index,
+            body: source.slice(open + 1, index),
+          });
+          break;
+        }
+      }
+    }
+  }
+  return blocks;
+}
+
+function cursorBlocks(source: string, opener: RegExp): Block[] {
+  return findBlocks(source, opener).filter((block) =>
+    /cursor\s*:/.test(block.body),
+  );
+}
+
+describe("visual-style cursor semantics", () => {
+  it("uses only default, pointer and text cursors", () => {
+    const values = [...css.matchAll(/cursor\s*:\s*([a-zA-Z-]+)/g)].map(
+      (match) => match[1],
+    );
+    expect(values.length).toBeGreaterThan(0);
+    expect(values.filter((value) => !ALLOWED_CURSORS.has(value))).toEqual([]);
+  });
+
+  it("uses the plain arrow as the global fallback", () => {
+    const globalBlocks = cursorBlocks(css, /(?:^|\n)html\s*\{/);
+    expect(globalBlocks).toHaveLength(1);
+    expect(globalBlocks[0].body).toMatch(/cursor\s*:\s*default/);
+  });
+
+  it("falls back to the default arrow on read-only reading surfaces", () => {
+    const readingBlocks = cursorBlocks(
+      css,
+      /\.markdown-body,\s*\.yaml-view-body,\s*\.yaml-text,\s*\.preview-body\s*\{/,
+    );
+    expect(readingBlocks).toHaveLength(1);
+    expect(readingBlocks[0].body).toMatch(/cursor\s*:\s*default/);
+
+    for (const block of findBlocks(
+      css,
+      /\.(?:markdown-body|yaml-view-body|yaml-text|preview-body)\b/,
+    )) {
+      expect(block.body).not.toMatch(/cursor\s*:\s*text/);
+    }
+  });
+
+  it("gives the text cursor to editable controls only", () => {
+    const editorBlocks = cursorBlocks(
+      css,
+      /\.editor-pane\s+\.cm-content\s*\{/,
+    );
+    expect(editorBlocks).toHaveLength(1);
+    expect(editorBlocks[0].body).toMatch(/cursor\s*:\s*text/);
+
+    const inputBlocks = cursorBlocks(
+      css,
+      /input:not\(\[type="checkbox"\]\):not\(:disabled\)/,
+    );
+    expect(inputBlocks.length).toBeGreaterThan(0);
+    for (const block of inputBlocks) {
+      expect(block.body).toMatch(/cursor\s*:\s*text/);
+    }
+  });
+
+  it("keeps disabled controls on the default arrow", () => {
+    const disabledBlocks = findBlocks(css, /:disabled\s*\{/);
+    expect(disabledBlocks.length).toBeGreaterThan(0);
+    for (const block of disabledBlocks) {
+      expect(block.body).toMatch(/cursor\s*:\s*default/);
+      expect(block.body).not.toMatch(/cursor\s*:\s*text/);
+    }
+  });
+
+  it("keeps pointer on clickable links and off the editor gutters", () => {
+    const linkBlocks = cursorBlocks(css, /\.markdown-body\s+a\s*\{/);
+    expect(linkBlocks).toHaveLength(1);
+    expect(linkBlocks[0].body).toMatch(/cursor\s*:\s*pointer/);
+
+    const summaryBlocks = cursorBlocks(css, /(?:^|\n)summary\s*\{/);
+    expect(summaryBlocks).toHaveLength(1);
+    expect(summaryBlocks[0].body).toMatch(/cursor\s*:\s*pointer/);
+
+    const gutterBlocks = cursorBlocks(
+      css,
+      /\.editor-pane\s+\.cm-gutters\s*\{/,
+    );
+    expect(gutterBlocks).toHaveLength(1);
+    expect(gutterBlocks[0].body).toMatch(/cursor\s*:\s*default/);
+  });
+});
+
+describe("visual-style text selection", () => {
+  it("disables drag selection outside reading content", () => {
+    const globalBlocks = findBlocks(css, /(?:^|\n)html\s*\{/);
+    expect(globalBlocks).toHaveLength(1);
+    expect(globalBlocks[0].body).toMatch(/user-select\s*:\s*none/);
+  });
+
+  it("keeps drag selection in reading content and editable controls", () => {
+    const readingBlocks = findBlocks(
+      css,
+      /\.markdown-body,\s*\.yaml-view-body,\s*\.yaml-text,\s*\.preview-body\s*\{/,
+    );
+    expect(readingBlocks).toHaveLength(1);
+    expect(readingBlocks[0].body).toMatch(/user-select\s*:\s*text/);
+
+    const editorBlocks = findBlocks(css, /\.editor-pane\s+\.cm-content\s*\{/);
+    expect(editorBlocks).toHaveLength(1);
+    expect(editorBlocks[0].body).toMatch(/user-select\s*:\s*text/);
+
+    const inputBlocks = findBlocks(css, /(?:^|\n)input,\s*textarea\s*\{/);
+    expect(inputBlocks).toHaveLength(1);
+    expect(inputBlocks[0].body).toMatch(/user-select\s*:\s*text/);
+  });
+
+  it("tones the selection with the neutral ink pair", () => {
+    const selectionBlocks = findBlocks(css, /::selection\s*\{/);
+    expect(selectionBlocks).toHaveLength(1);
+    expect(selectionBlocks[0].body).toMatch(
+      /background\s*:\s*var\(--role-text-soft\)/,
+    );
+    expect(selectionBlocks[0].body).toMatch(/color\s*:\s*var\(--role-canvas\)/);
+    expect(selectionBlocks[0].body).not.toMatch(
+      /--role-primary|--role-notice|--role-danger/,
+    );
+  });
+});

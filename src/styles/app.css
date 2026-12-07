@@ -148,6 +148,52 @@ button {
   cursor: pointer;
 }
 
+/* 光标与选择语义:文本光标仅限可编辑控件,pointer 仅限可点击元素,其余一律普通箭头兜底;仅阅读内容与可编辑控件允许拖选文字。 */
+html {
+  cursor: default;
+  user-select: none;
+}
+
+summary {
+  cursor: pointer;
+}
+
+input:not([type="checkbox"]):not(:disabled),
+textarea:not(:disabled) {
+  cursor: text;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+.markdown-body,
+.yaml-view-body,
+.yaml-text,
+.preview-body {
+  cursor: default;
+  user-select: text;
+}
+
+.markdown-body a {
+  cursor: pointer;
+}
+
+.editor-pane .cm-content {
+  cursor: text;
+  user-select: text;
+}
+
+.editor-pane .cm-gutters {
+  cursor: default;
+}
+
+::selection {
+  background: var(--role-text-soft);
+  color: var(--role-canvas);
+}
+
 :focus-visible {
   outline: 2px solid var(--role-primary);
   outline-offset: 2px;
@@ -540,13 +586,25 @@ button {
 }
 
 .document-path {
+  display: block;
+  max-width: 100%;
   margin: 3px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--role-text-muted);
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.document-path:hover {
+  color: var(--role-text-soft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .document-actions {
@@ -604,6 +662,11 @@ button {
   font-weight: 600;
   color: var(--role-primary-strong);
   background: var(--role-primary-soft);
+}
+
+.copy-feedback-failed {
+  color: var(--role-danger);
+  background: var(--role-danger-soft);
 }
 
 /* ---------- Reading sheet (signature) ---------- */
