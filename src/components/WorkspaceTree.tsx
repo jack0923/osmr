@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type { TreeRow, TreeNode } from "../lib/tree";
 
 interface WorkspaceTreeProps {
@@ -76,7 +77,15 @@ export function WorkspaceTree({
               }}
             >
               <span className="tree-glyph" aria-hidden="true">
-                {isDirectory ? (row.expanded ? "▾" : "▸") : "·"}
+                {isDirectory ? (
+                  row.expanded ? (
+                    <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" />
+                  ) : (
+                    <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
+                  )
+                ) : (
+                  "·"
+                )}
               </span>
               <span className="tree-label" title={row.node.relativePath}>
                 {row.node.name}

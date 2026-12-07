@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { LoaderCircle, X } from "lucide-react";
 import { acknowledgeCloseRequest } from "./api/commands";
 import { DocumentView } from "./components/DocumentView";
 import { EmptyState } from "./components/EmptyState";
@@ -427,7 +428,7 @@ export function App() {
             onClick={dismissErrors}
             aria-label="关闭错误提示"
           >
-            ×
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       ) : null}
@@ -441,7 +442,7 @@ export function App() {
             onClick={appearance.clearNotice}
             aria-label="关闭字体提示"
           >
-            ×
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       ) : null}
@@ -457,9 +458,12 @@ export function App() {
 
           {workspace.isScanning ? (
             <div className="scan-status" role="status">
-              <span className="spinner" aria-hidden="true">
-                ◌
-              </span>
+              <LoaderCircle
+                className="spinner"
+                size={16}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span>扫描中… 已发现 {workspace.progress.filesFound} 个文件</span>
               <button
                 type="button"

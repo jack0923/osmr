@@ -456,6 +456,11 @@ button {
   color: var(--ink-muted);
 }
 
+.tree-glyph svg {
+  display: block;
+  margin: 0 auto;
+}
+
 .tree-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1064,6 +1069,10 @@ button {
   color: var(--jade);
   opacity: 0.7;
   margin-bottom: 16px;
+}
+
+.empty-glyph svg {
+  display: block;
 }
 
 .empty-scanning .empty-glyph,

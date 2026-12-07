@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
 import harmonyLicense from "../assets/fonts/LICENSES/HarmonyOS_Sans_LICENSE.txt?raw";
 import jetbrainsLicense from "../assets/fonts/LICENSES/JetBrainsMono_OFL.txt?raw";
 import { useAppearance } from "../features/settings/useAppearance";
@@ -98,7 +99,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             aria-label="关闭设置"
             onClick={onClose}
           >
-            ×
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
@@ -111,7 +112,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               aria-label="关闭提示"
               onClick={clearNotice}
             >
-              ×
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         ) : null}

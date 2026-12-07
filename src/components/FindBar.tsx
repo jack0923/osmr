@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 
 interface FindBarProps {
   query: string;
@@ -83,7 +84,7 @@ export function FindBar({
         aria-label="上一个匹配"
         title="上一个匹配（Shift+Enter）"
       >
-        ↑
+        <ArrowUp size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -93,7 +94,7 @@ export function FindBar({
         aria-label="下一个匹配"
         title="下一个匹配（Enter）"
       >
-        ↓
+        <ArrowDown size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -102,7 +103,7 @@ export function FindBar({
         aria-label="关闭查找"
         title="关闭查找（Esc）"
       >
-        ×
+        <X size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </div>
   );

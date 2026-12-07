@@ -5,6 +5,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { ChevronDown } from "lucide-react";
 import {
   BUNDLED_FONTS,
   sameFontRef,
@@ -141,7 +142,7 @@ export function FontPicker({
           <span className="font-badge warning">不含中文</span>
         ) : null}
         <span className="font-picker-chevron" aria-hidden="true">
-          ▾
+          <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" />
         </span>
       </button>
 
