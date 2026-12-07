@@ -1,4 +1,4 @@
-﻿# Regression harness for the MDReader close watchdog (bug: mdreader-close-watchdog).
+﻿# Regression harness for the OpenSpecMarkdownReader close watchdog (bug: osmr-close-watchdog).
 #
 # Phase 1 (normal close): with a live WebView2, closing must finish quickly.
 # Phase 2 (dead WebView2): after its WebView2 processes are killed, a close
@@ -9,7 +9,7 @@
 # Exit codes: 0 pass, 1 fail.
 
 param(
-    [string]$ExePath = (Join-Path (Split-Path -Parent $PSScriptRoot) "src-tauri/target/release/mdreader.exe"),
+    [string]$ExePath = (Join-Path (Split-Path -Parent $PSScriptRoot) "src-tauri/target/release/osmr.exe"),
     [int]$NormalTimeoutSeconds = 5,
     [int]$DeadWebviewTimeoutSeconds = 12,
     # Give the frontend time to register its close listener before the WebView2
@@ -26,17 +26,17 @@ if (-not (Test-Path $ExePath)) {
     exit 2
 }
 
-$existing = Get-Process -Name mdreader -ErrorAction SilentlyContinue
+$existing = Get-Process -Name osmr -ErrorAction SilentlyContinue
 if ($null -ne $existing) {
     $ids = ($existing | ForEach-Object { $_.Id }) -join ", "
-    Write-Host "检测到正在运行的 MDReader（PID $ids）。本脚本会结束它启动的实例，请先关闭现有窗口再运行。" -ForegroundColor Red
+    Write-Host "检测到正在运行的 OpenSpecMarkdownReader（PID $ids）。本脚本会结束它启动的实例，请先关闭现有窗口再运行。" -ForegroundColor Red
     exit 2
 }
 
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
-public class MdreaderCloseTest {
+public class OsmdCloseTest {
     [DllImport("user32.dll")]
     public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 }
@@ -50,18 +50,18 @@ function Start-TestApp {
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 250
         $process.Refresh()
-        if ($process.HasExited) { throw "MDReader 启动后自行退出。" }
+        if ($process.HasExited) { throw "OpenSpecMarkdownReader 启动后自行退出。" }
         if ($process.MainWindowHandle -ne [IntPtr]::Zero) { return $process }
     }
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-    throw "等待 MDReader 主窗口超时。"
+    throw "等待 OpenSpecMarkdownReader 主窗口超时。"
 }
 
 function Get-AppWebviewProcesses {
     Get-CimInstance Win32_Process |
         Where-Object {
             $_.Name -eq 'msedgewebview2.exe' -and
-            $_.CommandLine -match 'com\.mdreader\.desktop'
+            $_.CommandLine -match 'pro\.qyun\.osmr'
         }
 }
 
@@ -97,7 +97,7 @@ $app = $null
 try {
     $app = Start-TestApp
     Start-Sleep -Seconds 2
-    [MdreaderCloseTest]::PostMessage($app.MainWindowHandle, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    [OsmdCloseTest]::PostMessage($app.MainWindowHandle, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     $elapsed = Wait-ForExit -Process $app -TimeoutSeconds $NormalTimeoutSeconds
     if ($null -eq $elapsed) {
         Write-Host "失败：正常关闭在 ${NormalTimeoutSeconds}s 内未完成。" -ForegroundColor Red
@@ -131,7 +131,7 @@ try {
     Start-Sleep -Seconds $LoadSettleSeconds
     $app.Refresh()
     if ($app.HasExited) {
-        throw "等待页面加载期间 MDReader 自行退出。"
+        throw "等待页面加载期间 OpenSpecMarkdownReader 自行退出。"
     }
     $webviews = @(Get-AppWebviewProcesses)
     if ($webviews.Count -eq 0) {
@@ -142,10 +142,10 @@ try {
     Start-Sleep -Seconds 2
     $app.Refresh()
     if ($app.HasExited) {
-        throw "结束 WebView2 后 MDReader 意外退出，无法验证看门狗。"
+        throw "结束 WebView2 后 OpenSpecMarkdownReader 意外退出，无法验证看门狗。"
     }
 
-    [MdreaderCloseTest]::PostMessage($app.MainWindowHandle, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    [OsmdCloseTest]::PostMessage($app.MainWindowHandle, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     $elapsed = Wait-ForExit -Process $app -TimeoutSeconds $DeadWebviewTimeoutSeconds
     if ($null -eq $elapsed) {
         Write-Host "失败：WebView2 已死，但窗口在 ${DeadWebviewTimeoutSeconds}s 内仍未关闭。" -ForegroundColor Red

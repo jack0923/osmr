@@ -5,8 +5,8 @@
 //! 2. 数百文件突发:海量创建事件在有限时间内收敛,输出量与输入同阶
 //!    (合批有界,不逐条放大)。
 
-use mdreader_lib::watch::{MetadataProbe, SETTLE_WINDOW, WatchAction, WatchEngine};
 use notify_debouncer_full::{DebounceEventResult, new_debouncer};
+use osmr_lib::watch::{MetadataProbe, SETTLE_WINDOW, WatchAction, WatchEngine};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;

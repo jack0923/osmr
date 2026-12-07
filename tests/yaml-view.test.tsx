@@ -12,10 +12,10 @@ describe("YamlView 渲染", () => {
   });
 
   it("区分键、值与注释", () => {
-    const { container } = render(<YamlView content={"name: mdreader\n# 注释行\n"} />);
+    const { container } = render(<YamlView content={"name: osmr\n# 注释行\n"} />);
     expect(container.querySelector(".yaml-key")?.textContent).toBe("name");
     expect(container.querySelector(".yaml-comment")?.textContent).toBe("# 注释行");
-    expect(container.querySelector(".yaml-value")?.textContent).toBe(": mdreader");
+    expect(container.querySelector(".yaml-value")?.textContent).toBe(": osmr");
   });
 
   it("非法 YAML 显示错误提示且原文完整可见", () => {

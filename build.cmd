@@ -17,7 +17,7 @@ if not "%exitCode%"=="0" (
   echo [build] Review the messages above, then retry.
 ) else (
   echo [build] Done. Executable:
-  echo [build] %CD%\src-tauri\target\release\mdreader.exe
+  echo [build] %CD%\src-tauri\target\release\osmr.exe
 )
 pause
 exit /b %exitCode%

@@ -1,6 +1,6 @@
 # Bundled fonts
 
-这些字体随 MDReader 安装包分发，用于在未安装字体的干净、离线 Windows 环境提供默认显示。
+这些字体随 OpenSpecMarkdownReader 安装包分发，用于在未安装字体的干净、离线 Windows 环境提供默认显示。
 **请勿修改、子集化或改名后重新分发 HarmonyOS Sans。**
 
 ## Files
@@ -14,8 +14,8 @@
 
 Internal CSS family names (aliases only; font files are unchanged):
 
-- `MDReader HarmonyOS Sans SC` → HarmonyOS Sans SC Regular/Bold
-- `MDReader JetBrains Mono` → JetBrains Mono Regular/Bold
+- `OSMR HarmonyOS Sans SC` → HarmonyOS Sans SC Regular/Bold
+- `OSMR JetBrains Mono` → JetBrains Mono Regular/Bold
 
 ## Sources
 

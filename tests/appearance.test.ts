@@ -63,10 +63,10 @@ describe("appearance defaults and storage", () => {
       latin: { source: "bundled", id: "jetbrains-mono" },
     });
     expect(BUNDLED_FONTS["harmonyos-sans-sc"].cssFamily).toBe(
-      "MDReader HarmonyOS Sans SC",
+      "OSMR HarmonyOS Sans SC",
     );
     expect(BUNDLED_FONTS["jetbrains-mono"].cssFamily).toBe(
-      "MDReader JetBrains Mono",
+      "OSMR JetBrains Mono",
     );
   });
 
@@ -151,8 +151,8 @@ describe("appearance defaults and storage", () => {
 describe("font stacks", () => {
   it("always includes the embedded fallbacks", () => {
     const stacks = buildFontStacks(DEFAULT_APPEARANCE, []);
-    expect(stacks.latin).toContain('"MDReader JetBrains Mono"');
-    expect(stacks.cjk).toContain('"MDReader HarmonyOS Sans SC"');
+    expect(stacks.latin).toContain('"OSMR JetBrains Mono"');
+    expect(stacks.cjk).toContain('"OSMR HarmonyOS Sans SC"');
     expect(stacks.stack).toContain("var(--font-ui-safe)");
     expect(stacks.codeStack).toContain("monospace");
   });
@@ -177,7 +177,7 @@ describe("font stacks", () => {
       }),
       [YAHEI],
     );
-    expect(stacks.code).toContain('"MDReader JetBrains Mono"');
+    expect(stacks.code).toContain('"OSMR JetBrains Mono"');
     expect(stacks.code).not.toContain('"Microsoft YaHei"');
   });
 
@@ -190,7 +190,7 @@ describe("font stacks", () => {
       [],
     );
     expect(stacks.latin).toContain('"Missing Font"');
-    expect(stacks.latin).toContain('"MDReader JetBrains Mono"');
+    expect(stacks.latin).toContain('"OSMR JetBrains Mono"');
   });
 });
 

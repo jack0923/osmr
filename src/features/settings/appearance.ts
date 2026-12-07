@@ -31,7 +31,7 @@ export const BUNDLED_FONTS: Record<BundledFontId, BundledFontInfo> = {
   "harmonyos-sans-sc": {
     id: "harmonyos-sans-sc",
     label: "HarmonyOS Sans SC",
-    cssFamily: "MDReader HarmonyOS Sans SC",
+    cssFamily: "OSMR HarmonyOS Sans SC",
     supportsCjk: true,
     supportsLatin: true,
     monospaced: false,
@@ -39,7 +39,7 @@ export const BUNDLED_FONTS: Record<BundledFontId, BundledFontInfo> = {
   "jetbrains-mono": {
     id: "jetbrains-mono",
     label: "JetBrains Mono",
-    cssFamily: "MDReader JetBrains Mono",
+    cssFamily: "OSMR JetBrains Mono",
     supportsCjk: false,
     supportsLatin: true,
     monospaced: true,
@@ -52,7 +52,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   latin: { source: "bundled", id: "jetbrains-mono" },
 };
 
-export const STORAGE_KEY = "mdreader.appearance.v1";
+export const STORAGE_KEY = "osmr.appearance.v1";
 
 export const NOTICE_CORRUPT = "字体设置已损坏，已恢复默认。";
 export const NOTICE_PARTIAL = "部分字体设置无效，已恢复默认。";

@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use mdreader_lib::persistence::PersistenceStore;
+use osmr_lib::persistence::PersistenceStore;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -10,7 +10,7 @@ use tempfile::TempDir;
 /// `TempDir`) exercising the real registry/data-file code paths.
 pub fn temp_store() -> (TempDir, PersistenceStore) {
     let dir = tempfile::Builder::new()
-        .prefix("mdreader-store")
+        .prefix("osmr-store")
         .tempdir()
         .expect("create temp store");
     let store = PersistenceStore::at(dir.path().to_path_buf());
@@ -25,7 +25,7 @@ pub fn shared_store() -> &'static PersistenceStore {
     static STORE: OnceLock<PersistenceStore> = OnceLock::new();
     STORE.get_or_init(|| {
         let dir = tempfile::Builder::new()
-            .prefix("mdreader-shared-store")
+            .prefix("osmr-shared-store")
             .tempdir()
             .expect("create shared test store")
             .keep();
@@ -47,7 +47,7 @@ impl Default for Fixture {
 impl Fixture {
     pub fn new() -> Self {
         let dir = tempfile::Builder::new()
-            .prefix("mdreader-ws")
+            .prefix("osmr-ws")
             .tempdir()
             .expect("create temp workspace");
         Self { dir }

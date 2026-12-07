@@ -40,7 +40,7 @@ function detectModulePath() {
 }
 
 const ROOT = detectRoot();
-const CACHE_DIR = join(ROOT, "node_modules", ".cache", "mdreader");
+const CACHE_DIR = join(ROOT, "node_modules", ".cache", "osmr");
 const CACHE_FILE = join(CACHE_DIR, "frontend-build.json");
 const LOCK_FILE = join(CACHE_DIR, "build.lock");
 const DIST_INDEX = join(ROOT, "dist", "index.html");

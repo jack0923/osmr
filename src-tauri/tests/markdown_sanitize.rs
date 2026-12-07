@@ -1,7 +1,7 @@
 mod common;
 
 use common::Fixture;
-use mdreader_lib::markdown::render_document;
+use osmr_lib::markdown::render_document;
 
 const SOURCE: &str = r#"# 标题
 

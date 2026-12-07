@@ -4,10 +4,10 @@
 mod common;
 
 use common::Fixture;
-use mdreader_lib::commands::document::{begin_edit_impl, read_document_impl};
-use mdreader_lib::commands::workspace::open_workspace_impl;
-use mdreader_lib::error::ErrorCode;
-use mdreader_lib::state::AppState;
+use osmr_lib::commands::document::{begin_edit_impl, read_document_impl};
+use osmr_lib::commands::workspace::open_workspace_impl;
+use osmr_lib::error::ErrorCode;
+use osmr_lib::state::AppState;
 
 fn setup(relative: &str, contents: &str) -> (Fixture, AppState) {
     let fixture = Fixture::new();

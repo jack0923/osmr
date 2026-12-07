@@ -6,7 +6,7 @@
 mod common;
 
 use common::Fixture;
-use mdreader_lib::markdown::render_document;
+use osmr_lib::markdown::render_document;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

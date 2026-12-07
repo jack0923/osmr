@@ -58,17 +58,17 @@ if ($null -eq $npm) {
     Write-Host "未找到 npm（需要 Node.js 22+）。" -ForegroundColor Red
     exit 2
 }
-$running = Get-Process -Name mdreader -ErrorAction SilentlyContinue
+$running = Get-Process -Name osmr -ErrorAction SilentlyContinue
 if ($null -ne $running) {
     $ids = ($running | ForEach-Object { $_.Id }) -join ", "
-    Write-Host "MDReader 正在运行（PID $ids）。请先关闭应用（保存未保存的编辑），再运行基准。" -ForegroundColor Red
+    Write-Host "OpenSpecMarkdownReader 正在运行（PID $ids）。请先关闭应用（保存未保存的编辑），再运行基准。" -ForegroundColor Red
     exit 2
 }
 
-$exePath = Join-Path $root "src-tauri/target/release/mdreader.exe"
+$exePath = Join-Path $root "src-tauri/target/release/osmr.exe"
 $cssPath = Join-Path $root "src/styles/app.css"
 $libPath = Join-Path $root "src-tauri/src/lib.rs"
-$frontendCache = Join-Path $root "node_modules/.cache/mdreader/frontend-build.json"
+$frontendCache = Join-Path $root "node_modules/.cache/osmr/frontend-build.json"
 function Read-Utf8Text([string]$path) {
     return [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
 }
@@ -99,7 +99,7 @@ function Get-Artifact {
     $hash = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
     return [pscustomobject]@{
         kind      = "exe"
-        path      = "src-tauri/target/release/mdreader.exe"
+        path      = "src-tauri/target/release/osmr.exe"
         sizeBytes = $file.Length
         sha256    = $hash
         version   = $version

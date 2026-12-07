@@ -20,15 +20,15 @@ if ($null -eq $npm) {
     exit 2
 }
 
-$running = Get-Process -Name mdreader -ErrorAction SilentlyContinue
+$running = Get-Process -Name osmr -ErrorAction SilentlyContinue
 if ($null -ne $running) {
     $ids = ($running | ForEach-Object { $_.Id }) -join ", "
-    Write-Host "MDReader 正在运行（PID $ids）。" -ForegroundColor Red
+    Write-Host "OpenSpecMarkdownReader 正在运行（PID $ids）。" -ForegroundColor Red
     Write-Host "请先关闭应用（保存未保存的编辑），再重新构建；Windows 无法覆盖正在运行的 exe。" -ForegroundColor Red
     exit 2
 }
 
-$exePath = Join-Path $root "src-tauri/target/release/mdreader.exe"
+$exePath = Join-Path $root "src-tauri/target/release/osmr.exe"
 $started = Get-Date
 
 if ($Target -eq "app") {
@@ -55,9 +55,9 @@ if ($code -ne 0) {
             $locked = $true
         }
     }
-    $stillRunning = Get-Process -Name mdreader -ErrorAction SilentlyContinue
+    $stillRunning = Get-Process -Name osmr -ErrorAction SilentlyContinue
     if ($locked -or $null -ne $stillRunning) {
-        Write-Host "输出文件被占用：请关闭正在运行的 MDReader 后重试。" -ForegroundColor Yellow
+        Write-Host "输出文件被占用：请关闭正在运行的 OpenSpecMarkdownReader 后重试。" -ForegroundColor Yellow
     } else {
         Write-Host "请查看上方错误信息；若包含 '拒绝访问' 或 'os error 5'，通常是输出文件被其他进程占用。" -ForegroundColor Yellow
     }

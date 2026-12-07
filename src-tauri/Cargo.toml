@@ -1,15 +1,15 @@
 [package]
-name = "mdreader"
+name = "osmr"
 version = "0.1.0"
-description = "Markdown 桌面浏览与编辑"
-authors = ["MDReader"]
+description = "专注 OpenSpec/SDD 文档审阅的桌面阅读器"
+authors = ["OpenSpecMarkdownReader"]
 license = "MIT"
-repository = "https://gitee.com/mnongclub/mdreader"
+repository = "https://gitee.com/mnongclub/osmr"
 edition = "2024"
 rust-version = "1.85"
 
 [lib]
-name = "mdreader_lib"
+name = "osmr_lib"
 # Desktop builds only need the rlib for the binary. staticlib/cdylib are for
 # mobile targets (out of scope for the Windows-first desktop app) and add
 # extra compile/link work to every build.

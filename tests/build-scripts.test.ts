@@ -20,7 +20,7 @@ import {
 const fixtures: string[] = [];
 
 function makeFixture(): string {
-  const root = mkdtempSync(join(tmpdir(), "mdreader-build-"));
+  const root = mkdtempSync(join(tmpdir(), "osmr-build-"));
   fixtures.push(root);
   mkdirSync(join(root, "src"), { recursive: true });
   writeFileSync(join(root, "index.html"), '<div id="root"></div>');

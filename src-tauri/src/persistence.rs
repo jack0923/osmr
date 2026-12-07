@@ -1,5 +1,5 @@
 //! 工作区持久化:最近工作区注册表 + 每工作区一份 namespaced 数据容器,
-//! 全部位于应用数据目录(`<app_data_dir>/mdreader`)之下(workspace-persistence
+//! 全部位于应用数据目录(`<app_data_dir>/osmr`)之下(workspace-persistence
 //! 设计 D1)。写入一律原子(temp file + rename)并由单一 Mutex 串行保护;
 //! 读取容错:文件缺失或损坏一律退化为空状态,不产生用户可见错误。
 
@@ -84,9 +84,9 @@ impl PersistenceStore {
         }
     }
 
-    /// 由应用数据目录构造(建在其下的 `mdreader` 子目录)。
+    /// 由应用数据目录构造(建在其下的 `osmr` 子目录)。
     pub fn from_app_data_dir(app_data_dir: &Path) -> Self {
-        Self::at(app_data_dir.join("mdreader"))
+        Self::at(app_data_dir.join("osmr"))
     }
 
     pub fn root(&self) -> &Path {
@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn derive_key_is_stable_32_char_hex() {
-        let path = Path::new(r"D:\projects\mdreader");
+        let path = Path::new(r"D:\projects\osmr");
         let key = PersistenceStore::derive_key(path);
         assert_eq!(key.len(), KEY_HEX_LENGTH);
         assert!(key.bytes().all(|b| b.is_ascii_hexdigit()));

@@ -38,7 +38,7 @@ pub fn store_for(app: &AppHandle) -> &'static PersistenceStore {
         let dir = app
             .path()
             .app_data_dir()
-            .map(|dir| dir.join("mdreader"))
+            .map(|dir| dir.join("osmr"))
             .unwrap_or_else(|_| fallback_app_data_dir());
         PersistenceStore::at(dir)
     })
@@ -48,7 +48,7 @@ fn fallback_app_data_dir() -> PathBuf {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join("mdreader")
+        .join("osmr")
 }
 
 /// key 是后端派生的 hex 标识,同时用作目录名——严格校验形状以防路径注入。

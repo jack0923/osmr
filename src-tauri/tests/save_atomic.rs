@@ -1,13 +1,13 @@
 mod common;
 
 use common::Fixture;
-use mdreader_lib::commands::document::{
+use osmr_lib::commands::document::{
     DocumentContent, begin_edit_impl, read_document_impl, save_document_impl,
 };
-use mdreader_lib::commands::workspace::open_workspace_impl;
-use mdreader_lib::encoding::sha256_hex;
-use mdreader_lib::error::ErrorCode;
-use mdreader_lib::state::AppState;
+use osmr_lib::commands::workspace::open_workspace_impl;
+use osmr_lib::encoding::sha256_hex;
+use osmr_lib::error::ErrorCode;
+use osmr_lib::state::AppState;
 use std::fs;
 use std::path::Path;
 
@@ -29,7 +29,7 @@ fn temporary_files(directory: &Path) -> Vec<String> {
         .unwrap()
         .filter_map(|entry| {
             let name = entry.ok()?.file_name().to_string_lossy().to_string();
-            name.starts_with(".mdreader-save-").then_some(name)
+            name.starts_with(".osmr-save-").then_some(name)
         })
         .collect()
 }
@@ -69,7 +69,7 @@ fn restores_bom_and_crlf_on_save() {
     let (fixture, state, document) = setup(&contents);
     assert_eq!(document.content, "a\nb\n");
     assert!(document.had_bom);
-    assert_eq!(document.eol, mdreader_lib::encoding::Eol::Crlf);
+    assert_eq!(document.eol, osmr_lib::encoding::Eol::Crlf);
 
     let session = begin_edit_impl(&state, document.path.clone(), document.hash.clone()).unwrap();
     save_document_impl(&state, session.session_id, "a\nc\n".to_string()).unwrap();

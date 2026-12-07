@@ -21,14 +21,14 @@
      消费入口   写得更规范  与流程     进各种入口  行与放养    落地
 ```
 
-## 一、可视化与阅读器（与 MDReader 直接同赛道）
+## 一、可视化与阅读器（与 OpenSpecMarkdownReader 直接同赛道）
 
 | 项目 | Stars | 核心增值功能 |
 |---|---|---|
 | [jixoai/openspecui](https://github.com/jixoai/openspecui) | 140 | live 模式 + 静态导出（可托管文档站）；版本线与 CLI minor 一一对应（@^17 ↔ 1.17.x，共 14 条线）；项目级 hooks（`onReadDocument` 文档投影/翻译、`onRunWorkflow` 改 OPSX 载荷）；内置 PTY 终端 |
 | [spekhq/spek](https://github.com/spekhq/spek) | 76 | 一个引擎四种交付面：VS Code 面板、JetBrains 窗口、Web、GitHub Action 静态站+状态徽章；delta 与主规格的改动标记对照；workflow schema 画成流程图；依赖图 + 甘特式时间线；git worktree 聚合（并行 agent 场景）；自定义 schema 从磁盘自动发现；npm 发布 `@spekjs/core`/`@spekjs/ui` 引擎，姊妹项目 spekterm |
 | [ToruAI/openspec-ui](https://github.com/ToruAI/openspec-ui) | 51 | 多仓库实时看板（Planning/Ready to apply/In progress/Complete 列，agent tick 任务后 1 秒内卡片移动）；卡片显示工件链与"下一个该写什么"；ideas 便签栏；用真实 CLI 输出做的 conformance 测试（1028 项断言，每周自动回归）；带 agent skill 可查询看板状态；手机可访问 |
-| [dansreis/speclens](https://github.com/dansreis/speclens) | 30 | **技术栈与 MDReader 几乎相同**（Tauri 2 + React 19 + Vite + Zustand/SQLite）。增值最深：选文批注并可导出 markdown 喂给 LLM；确定性 spec-check 检查引擎（无 LLM 的 lint：缺文档、EARS/Gherkin 畸形、需求重复、RFC 2119 误用）；EARS/RFC2119/Gherkin 关键词高亮；git 内嵌库做作者归属；本地 AI 摘要（GGUF/llama.cpp/Ollama，完全离线） |
+| [dansreis/speclens](https://github.com/dansreis/speclens) | 30 | **技术栈与 OpenSpecMarkdownReader 几乎相同**（Tauri 2 + React 19 + Vite + Zustand/SQLite）。增值最深：选文批注并可导出 markdown 喂给 LLM；确定性 spec-check 检查引擎（无 LLM 的 lint：缺文档、EARS/Gherkin 畸形、需求重复、RFC 2119 误用）；EARS/RFC2119/Gherkin 关键词高亮；git 内嵌库做作者归属；本地 AI 摘要（GGUF/llama.cpp/Ollama，完全离线） |
 
 共同点：全部严守只读（本地、无账号、无 telemetry），把"agent 写 / 人读"分成两个产品层。
 
@@ -85,20 +85,20 @@
 8. **编排与并行**：worktree 并行多 change、角色分离、可恢复状态机
 9. **本地 AI**：离线 GGUF 摘要——审阅效率增值的下一个前沿
 
-## 对 MDReader 的启示
+## 对 OpenSpecMarkdownReader 的启示
 
 对照 openspec-project-view 与 reading-enhancements 两个 change：
 
 **验证**：`openspec-project-view` 的方向（工件识别/分组、delta↔主规格导航、只读界限）是整个生态的"入场券"功能，speclens/spek/openspec-ui 全部做了——更说明值得做，而非红海。
 
-**差距**（生态里"审阅深度"的功能，MDReader 现有 change 都未覆盖）：
+**差距**（生态里"审阅深度"的功能，OpenSpecMarkdownReader 现有 change 都未覆盖）：
 - 选文批注 + 导出给 LLM（speclens）——与"聚焦审阅"定位咬合最紧
 - delta 与主规格的改动对照标记（spek）——审阅 change 时最核心的信息
 - 确定性 spec-check（speclens beta，无需 LLM 的 lint）——"审阅"与"浏览"的分水岭
 - EARS/Gherkin 关键词高亮、git 作者归属、时间线
 - 本地 AI 摘要（speclens，离线 GGUF）——长规格文档痛点，Tauri/Rust 底子天然适合接 llama.cpp
 
-**竞争**：speclens 技术栈与 MDReader 几乎同构（Tauri 2 + React 19 + Vite + Zustand/SQLite）；spek 有最宽交付面。MDReader 的差异化应押在"**深度审阅**"而非"广度浏览"，差距清单即候选路线。
+**竞争**：speclens 技术栈与 OpenSpecMarkdownReader 几乎同构（Tauri 2 + React 19 + Vite + Zustand/SQLite）；spek 有最宽交付面。OpenSpecMarkdownReader 的差异化应押在"**深度审阅**"而非"广度浏览"，差距清单即候选路线。
 
 ## 原始数据
 

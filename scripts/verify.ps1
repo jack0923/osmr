@@ -1,4 +1,4 @@
-﻿# MDReader local quality gate (Windows, PowerShell 5.1+)
+﻿# OpenSpecMarkdownReader local quality gate (Windows, PowerShell 5.1+)
 #
 # Modes (-Mode):
 #   full     发布门禁:无条件全量验证(前端 + Vite 生产构建 + Rust + release 性能测试)

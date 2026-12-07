@@ -1,12 +1,12 @@
 {
-  "name": "mdreader",
+  "name": "osmr",
   "private": true,
   "version": "0.1.0",
-  "description": "Markdown 桌面浏览与编辑（Tauri 2 + React）",
+  "description": "专注 OpenSpec/SDD 文档审阅（Tauri 2 + React）",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://gitee.com/mnongclub/mdreader"
+    "url": "https://gitee.com/mnongclub/osmr"
   },
   "type": "module",
   "scripts": {

@@ -1,11 +1,11 @@
-/* MDReader — field-journal reading desk.
+/* OpenSpecMarkdownReader — field-journal reading desk.
    UI chrome: Segoe UI / Microsoft YaHei.
    Document surface: Palatino / SimSun book face on a top-ruled paper sheet.
    Signature: the reading sheet's jade masthead rule + amber highlighter. */
 
 /* Bundled defaults: available on every machine, without installation or network. */
 @font-face {
-  font-family: "MDReader HarmonyOS Sans SC";
+  font-family: "OSMR HarmonyOS Sans SC";
   src: url("../assets/fonts/HarmonyOS_Sans_SC_Regular.ttf") format("truetype");
   font-style: normal;
   font-weight: 400;
@@ -13,7 +13,7 @@
 }
 
 @font-face {
-  font-family: "MDReader HarmonyOS Sans SC";
+  font-family: "OSMR HarmonyOS Sans SC";
   src: url("../assets/fonts/HarmonyOS_Sans_SC_Bold.ttf") format("truetype");
   font-style: normal;
   font-weight: 700;
@@ -21,7 +21,7 @@
 }
 
 @font-face {
-  font-family: "MDReader JetBrains Mono";
+  font-family: "OSMR JetBrains Mono";
   src: url("../assets/fonts/JetBrainsMono-Regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
@@ -29,7 +29,7 @@
 }
 
 @font-face {
-  font-family: "MDReader JetBrains Mono";
+  font-family: "OSMR JetBrains Mono";
   src: url("../assets/fonts/JetBrainsMono-Bold.woff2") format("woff2");
   font-style: normal;
   font-weight: 700;
@@ -59,11 +59,11 @@
   --font-ui-safe:
     "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   /* User-selectable families; JS overrides these two from saved appearance. */
-  --font-latin: "MDReader JetBrains Mono";
-  --font-cjk: "MDReader HarmonyOS Sans SC";
+  --font-latin: "OSMR JetBrains Mono";
+  --font-cjk: "OSMR HarmonyOS Sans SC";
   --font-stack: var(--font-latin), var(--font-cjk), var(--font-ui-safe);
   /* Code stays monospaced even when the Latin choice is proportional. */
-  --font-code: "MDReader JetBrains Mono";
+  --font-code: "OSMR JetBrains Mono";
   --font-code-stack: var(--font-code), var(--font-cjk), monospace;
   --font-ui: var(--font-stack);
   --font-reading: var(--font-stack);

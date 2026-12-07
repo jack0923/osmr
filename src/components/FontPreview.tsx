@@ -21,7 +21,7 @@ export function FontPreview() {
       </p>
       <pre className="font-preview-code">
         <code style={{ fontFamily: stacks.codeStack }}>
-          const greeting = &quot;你好，MDReader&quot;;
+          const greeting = &quot;你好，OpenSpecMarkdownReader&quot;;
         </code>
       </pre>
     </section>

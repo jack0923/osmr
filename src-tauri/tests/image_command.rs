@@ -3,8 +3,8 @@ mod common;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use common::Fixture;
-use mdreader_lib::commands::image::{MAX_IMAGE_BYTES, read_image_relative};
-use mdreader_lib::error::ErrorCode;
+use osmr_lib::commands::image::{MAX_IMAGE_BYTES, read_image_relative};
+use osmr_lib::error::ErrorCode;
 use std::fs;
 
 const PNG_BYTES: &[u8] = b"\x89PNG\r\n\x1a\nfake-image-bytes";

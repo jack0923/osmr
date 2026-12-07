@@ -40,7 +40,7 @@ pub fn atomic_write(target: &Path, bytes: &[u8]) -> Result<(), AppError> {
         .ok_or_else(|| AppError::new(ErrorCode::IoError, "目标路径没有父目录，无法写入"))?;
 
     let mut temp = tempfile::Builder::new()
-        .prefix(".mdreader-save-")
+        .prefix(".osmr-save-")
         .suffix(".tmp")
         .tempfile_in(directory)
         .map_err(|error| AppError::io(&error))?;

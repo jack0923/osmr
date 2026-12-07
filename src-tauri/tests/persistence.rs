@@ -4,14 +4,14 @@
 mod common;
 
 use common::Fixture;
-use mdreader_lib::commands::persistence::{
+use osmr_lib::commands::persistence::{
     workspace_data_get_impl, workspace_data_set_impl, workspace_registry_impl,
     workspace_registry_remove_impl,
 };
-use mdreader_lib::commands::workspace::open_workspace_impl;
-use mdreader_lib::error::ErrorCode;
-use mdreader_lib::persistence::{PersistenceStore, SCAN_EXCLUDE_NAMESPACE};
-use mdreader_lib::state::AppState;
+use osmr_lib::commands::workspace::open_workspace_impl;
+use osmr_lib::error::ErrorCode;
+use osmr_lib::persistence::{PersistenceStore, SCAN_EXCLUDE_NAMESPACE};
+use osmr_lib::state::AppState;
 use serde_json::json;
 
 fn open(state: &AppState, store: &PersistenceStore, path: String) {

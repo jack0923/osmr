@@ -1,8 +1,8 @@
 mod common;
 
 use common::Fixture;
-use mdreader_lib::error::ErrorCode;
-use mdreader_lib::security::path_guard::{
+use osmr_lib::error::ErrorCode;
+use osmr_lib::security::path_guard::{
     display_path, ensure_markdown_extension, has_parent_dir, is_within, resolve_file_in_workspace,
 };
 use std::fs;

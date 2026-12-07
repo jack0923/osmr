@@ -4,10 +4,10 @@
 //! 运行时无 tauri AppHandle:直接驱动 debouncer 接收端与引擎,事件发射与
 //! 前端消费分别在 watch.rs 单测与 vitest 侧覆盖。
 
-use mdreader_lib::watch::{
+use notify_debouncer_full::{DebounceEventResult, DebouncedEvent, new_debouncer};
+use osmr_lib::watch::{
     ChangeSemantic, MetadataProbe, SETTLE_WINDOW, WatchAction, WatchEngine, rescan_dir_entries,
 };
-use notify_debouncer_full::{DebounceEventResult, DebouncedEvent, new_debouncer};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;

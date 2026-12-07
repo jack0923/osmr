@@ -420,7 +420,7 @@ export function App() {
             M↓
           </span>
           <div className="brand-text">
-            <h1>MDReader</h1>
+            <h1>OpenSpecMarkdownReader</h1>
             <p title={workspace.workspace?.displayPath}>
               {workspace.workspace
                 ? workspace.workspace.displayPath

@@ -1,7 +1,7 @@
 mod common;
 
 use common::Fixture;
-use mdreader_lib::scan::{
+use osmr_lib::scan::{
     ScanBatch, ScanObserver, ScanOptions, ScanWarning, TreeEntry, TreeEntryKind, run_scan,
 };
 use std::collections::HashSet;
@@ -28,7 +28,7 @@ fn collect_with(
 ) -> (
     Vec<TreeEntry>,
     Vec<ScanWarning>,
-    mdreader_lib::scan::ScanOutcome,
+    osmr_lib::scan::ScanOutcome,
 ) {
     let mut collector = Collector {
         entries: Vec::new(),
@@ -48,7 +48,7 @@ fn collect(
 ) -> (
     Vec<TreeEntry>,
     Vec<ScanWarning>,
-    mdreader_lib::scan::ScanOutcome,
+    osmr_lib::scan::ScanOutcome,
 ) {
     collect_with(fixture, &ScanOptions::default())
 }

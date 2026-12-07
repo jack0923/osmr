@@ -1,9 +1,9 @@
 mod common;
 
-use mdreader_lib::encoding::{
+use osmr_lib::encoding::{
     Eol, MAX_DOCUMENT_BYTES, decode_bytes, encode_text, ensure_size_limit, sha256_hex,
 };
-use mdreader_lib::error::ErrorCode;
+use osmr_lib::error::ErrorCode;
 
 #[test]
 fn strips_bom_and_reports_it() {

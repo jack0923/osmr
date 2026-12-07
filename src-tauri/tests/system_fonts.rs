@@ -4,7 +4,7 @@
 //! TTF fixture (OFL; see `src/assets/fonts/LICENSES/JetBrainsMono_OFL.txt`).
 
 use fontdb::Database;
-use mdreader_lib::fonts::{SystemFontFamily, collect_families, is_candidate_family};
+use osmr_lib::fonts::{SystemFontFamily, collect_families, is_candidate_family};
 
 fn fixture_path(name: &str) -> String {
     format!("{}/../src/assets/fonts/{name}", env!("CARGO_MANIFEST_DIR"))
@@ -86,6 +86,6 @@ fn dto_contains_no_paths() {
 #[cfg(target_os = "windows")]
 #[test]
 fn enumerates_system_fonts_on_windows() {
-    let families = mdreader_lib::fonts::collect_system_fonts().expect("system fonts");
+    let families = osmr_lib::fonts::collect_system_fonts().expect("system fonts");
     assert!(!families.is_empty());
 }

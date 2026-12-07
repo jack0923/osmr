@@ -1,6 +1,8 @@
-# MDReader
+# OpenSpecMarkdownReader
 
 这是一款桌面应用，专注于对 SDD（规则驱动开发）下 OpenSpec 工具集生成的 Markdown 文档和 YAML 配置进行优化展示，帮助用户更便捷、清晰地审阅繁杂分散的文档内容，聚焦阅读，降低阅读与认知负担；同时，它也能为普通 Markdown 文件提供友好的阅读体验。
+
+> 更名说明：应用曾以其他名称发布。identifier 与存储命名空间已随本版本变更，旧版的外观设置、扫描排除项与工作区记录不会延续；升级前请先卸载旧版安装包。
 
 ## 环境要求
 
@@ -29,11 +31,11 @@ release exe 并存。日常调试用 dev 模式替代重建 exe；`build:app` �
 
 | 入口                      | 产物                                    | 说明                |
 | ------------------------- | --------------------------------------- | ------------------- |
-| `npm run build:app`       | `src-tauri/target/release/mdreader.exe` | 发布产物验证，跳过 NSIS |
+| `npm run build:app`       | `src-tauri/target/release/osmr.exe` | 发布产物验证，跳过 NSIS |
 | `npm run build:installer` | 上述 exe + NSIS 安装包                  | 发布用              |
 | 双击 `build.cmd`          | 与 `build:app` 相同                     | 不打开终端时使用    |
 
-- 构建前请**关闭正在运行的 MDReader**，否则 Windows 会因 exe 被占用而拒绝覆盖。
+- 构建前请**关闭正在运行的 OpenSpecMarkdownReader**，否则 Windows 会因 exe 被占用而拒绝覆盖。
 - 前端输入未变化时会跳过前端构建（内容哈希门控），无变更构建通常在数秒内完成。
 - `npm run build` 仍只构建前端（发布门禁使用）；`npm run tauri build` 仍为 Tauri
   原始命令。
@@ -116,9 +118,9 @@ prettier 未纳入门禁（仓库历史文件未全量格式化），新代码�
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 MDReader contributors
+[MIT](LICENSE) © 2026 OpenSpecMarkdownReader contributors
 
 字体许可：HarmonyOS Sans Fonts License Agreement（© Huawei Device Co., Ltd.）与
 SIL Open Font License 1.1（JetBrains Mono），全文见 `src/assets/fonts/LICENSES/`。
 
-仓库地址：<https://gitee.com/mnongclub/mdreader>
+仓库地址：<https://gitee.com/mnongclub/osmr>

@@ -5,7 +5,7 @@
 mod common;
 
 use common::Fixture;
-use mdreader_lib::scan::{ScanBatch, ScanObserver, ScanOptions, ScanWarning, run_scan};
+use osmr_lib::scan::{ScanBatch, ScanObserver, ScanOptions, ScanWarning, run_scan};
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 

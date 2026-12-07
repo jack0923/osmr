@@ -1,4 +1,4 @@
-//! MDReader application entry point.
+//! OpenSpecMarkdownReader application entry point.
 //!
 //! File-system, rendering and security logic lives entirely in this crate;
 //! the frontend only talks to the registered commands below.

@@ -160,7 +160,7 @@ describe("settings panel — user story 2", () => {
       const cjk =
         document.documentElement.style.getPropertyValue("--font-cjk");
       expect(cjk).toContain('"Consolas"');
-      expect(cjk).toContain('"MDReader HarmonyOS Sans SC"');
+      expect(cjk).toContain('"OSMR HarmonyOS Sans SC"');
     });
   });
 
@@ -240,12 +240,12 @@ describe("settings panel — user story 3", () => {
       "春风又绿江南岸，明月何时照我还。",
     );
     expect(chineseSample.style.fontFamily).toContain(
-      "MDReader HarmonyOS Sans SC",
+      "OSMR HarmonyOS Sans SC",
     );
     const code = within(dialog).getByText(
-      'const greeting = "你好，MDReader";',
+      'const greeting = "你好，OpenSpecMarkdownReader";',
     );
-    expect(code.style.fontFamily).toContain("MDReader JetBrains Mono");
+    expect(code.style.fontFamily).toContain("OSMR JetBrains Mono");
 
     await user.click(
       within(dialog).getByRole("button", { name: "中文字体" }),
