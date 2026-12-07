@@ -3,6 +3,7 @@
 
 use crate::fonts::SystemFontFamily;
 use crate::security::edit_session::EditSession;
+use crate::watch::ActiveWatch;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -41,6 +42,8 @@ pub struct ActiveScan {
 pub struct AppState {
     pub workspace: RwLock<Option<WorkspaceRoot>>,
     pub scan: Mutex<Option<ActiveScan>>,
+    /// 当前工作区的监听会话(设计 D9):打开新工作区时先停旧再启新。
+    pub watch: Mutex<Option<ActiveWatch>>,
     pub edit_session: Mutex<Option<EditSession>>,
     /// Session cache for the installed font list; no paths are stored.
     pub font_cache: Arc<Mutex<Option<Vec<SystemFontFamily>>>>,
@@ -50,6 +53,11 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// 是否有进行中的扫描(监听线程据此缓冲事件,设计 D6)。
+    pub fn scan_in_progress(&self) -> bool {
+        self.scan.lock().expect("scan lock poisoned").is_some()
+    }
+
     pub fn current_root(&self) -> Option<PathBuf> {
         self.workspace
             .read()

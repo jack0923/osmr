@@ -124,7 +124,7 @@ fn warning_reason(error: &walkdir::Error) -> String {
 
 /// Emit directory entries for every ancestor of `relative` that has not been
 /// emitted yet. The file itself is pushed by the caller.
-fn push_ancestor_directories(
+pub(crate) fn push_ancestor_directories(
     relative: &Path,
     emitted: &mut BTreeSet<String>,
     batch: &mut Vec<TreeEntry>,
@@ -166,7 +166,7 @@ fn push_ancestor_directories(
     }
 }
 
-fn parent_id_of(relative: &str) -> Option<String> {
+pub(crate) fn parent_id_of(relative: &str) -> Option<String> {
     relative
         .rsplit_once('/')
         .map(|(parent, _)| parent.to_string())

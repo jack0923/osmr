@@ -60,8 +60,12 @@ RDCW 单句柄 + `bWatchSubtree` 覆盖整棵树，注册成本 O(1)，并自动
 
 ### D5：合批与防抖参数
 
-- 防抖窗口 200ms（常量，可调）：既保证"及时"体感，又折叠编辑器原子保存与 git 操作突发；同一个路径在窗口内的多次事件合并为末次语义。
-- 树批沿用 200 条/批；交付 IPC 前在 Rust 侧再合批，前端 `mergeEntries` 幂等合并不变。
+- 防抖窗口 200ms（常量，可调）；树批沿用 200 条/批；交付 IPC 前在 Rust 侧再合批，前端 `mergeEntries` 幂等合并不变。
+- 探针测试（watch_probe）证实的 Windows 语义：内容写入报 `Modify(Any)`（不区分 Data/Metadata）；树内改名报 `Name(Both)` 或拆分 `From/To` 事件；编辑器原子保存的呈现依赖时机——可能折叠在目标路径（Create/Modify/Remove 噪声序列），也可能出现临时路径事件与 `Remove(目标)`。因此引擎在 debouncer 之上补一层**路径级末次语义 + settle**：
+  - 新增/改名：当前批次立即交付（≤200ms）；
+  - 删除：进入待删除集，再等一个窗口（共 ≤400ms），期间目标路径出现复活事件（原子保存的后续 Create/Rename）即取消——避免被编辑文件在每次保存时闪烁消失；
+  - From/To 拆分 rename 由引擎配对后再交付；
+  - `Modify(Any)` 判定为内容变更：投递预留管线，并附带幂等 add patch（新文件以 Modify 收尾时不漏节点）。
 
 ### D6：监听先注册、扫描后启动，后端缓冲对账
 
@@ -74,7 +78,7 @@ debouncer 层收到溢出/rescan 信号或事件分类无法识别时，标记"�
 ### D8：预留分析管线（本轮 stub）
 
 ```
-合成事件(相对路径, 时机, 语义)
+合成事件(相对路径, 语义: created / modified)
       │
       v
 有界 std mpsc channel(容量 4096)
@@ -84,6 +88,8 @@ AnalyzerSink trait(本轮 no-op 实现)── 未来: 内容读取/解析/哈希
                                         ├─ emit("analyze://result") → 前端(预览热刷/徽标)
                                         └─ tauri-plugin-notification + capability 权限 → 系统通知
 ```
+
+同一 `FileChange` 事件同时经 `watch://changed` 前端事件线交付(本轮前端不做任何展示),使 change-annotations 等后续能力可以纯前端消费,无需 Rust 往返。
 
 选有界通道的目的：海量修改事件时宁可以"重扫兜底"代替无界堆积。未来分析器必须跳过处于活跃 EditSession 的文件（与 `expectedHash` 冲突检测衔接），此约定写入 trait 文档注释，本轮不实现。
 

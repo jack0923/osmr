@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ScanEventHandlers } from "../src/api/events";
+import type { ScanEventHandlers, WatchEventHandlers } from "../src/api/events";
 import type { ScanIdResponse, TreeEntry, WorkspaceInfo } from "../src/types/ipc";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
@@ -13,6 +13,7 @@ vi.mock("../src/api/commands", () => ({
 
 const events = vi.hoisted(() => ({
   handlers: null as ScanEventHandlers | null,
+  watchHandlers: null as WatchEventHandlers | null,
 }));
 
 vi.mock("../src/api/events", () => ({
@@ -20,6 +21,12 @@ vi.mock("../src/api/events", () => ({
     events.handlers = handlers;
     return () => {
       events.handlers = null;
+    };
+  }),
+  subscribeWatchEvents: vi.fn(async (handlers: WatchEventHandlers) => {
+    events.watchHandlers = handlers;
+    return () => {
+      events.watchHandlers = null;
     };
   }),
 }));

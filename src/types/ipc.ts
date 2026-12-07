@@ -119,6 +119,43 @@ export interface ScanFailedEvent {
   error: AppError;
 }
 
+export interface WatchEntriesEvent {
+  openedAt: number;
+  entries: TreeEntry[];
+}
+
+export interface WatchDeletedEvent {
+  openedAt: number;
+  paths: string[];
+}
+
+export interface WatchRename {
+  from: string;
+  to: string;
+}
+
+export interface WatchRenamedEvent {
+  openedAt: number;
+  renames: WatchRename[];
+}
+
+export type ChangeSemantic = "created" | "modified";
+
+export interface FileChangeInfo {
+  relativePath: string;
+  semantic: ChangeSemantic;
+}
+
+/** 预留事件线:内容修改(workspace-watching 规格 R5,本轮无 UI 动作)。 */
+export interface WatchChangedEvent {
+  openedAt: number;
+  changes: FileChangeInfo[];
+}
+
+export interface WatchRescanEvent {
+  openedAt: number;
+}
+
 export interface RenderResponse {
   html: string;
 }

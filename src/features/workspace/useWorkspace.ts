@@ -3,10 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import * as commands from "../../api/commands";
-import { subscribeScanEvents, type ScanEventHandlers } from "../../api/events";
+import {
+  subscribeScanEvents,
+  subscribeWatchEvents,
+  type ScanEventHandlers,
+  type WatchEventHandlers,
+} from "../../api/events";
 import { errorMessage } from "../../lib/errors";
 import type { TreeEntry, WorkspaceInfo } from "../../types/ipc";
 import { resolveExcludePatterns } from "./scanExclusionStorage";
+import {
+  applyRenames,
+  mergeEntries,
+  pruneEmptyAncestors,
+  removePaths,
+} from "./treePatch";
 
 export interface ScanProgress {
   directoriesScanned: number;
@@ -36,13 +47,6 @@ export interface UseWorkspaceResult {
 
 const EMPTY_PROGRESS: ScanProgress = { directoriesScanned: 0, filesFound: 0 };
 
-function mergeEntries(previous: TreeEntry[], incoming: TreeEntry[]): TreeEntry[] {
-  if (incoming.length === 0) return previous;
-  const merged = new Map(previous.map((entry) => [entry.id, entry]));
-  for (const entry of incoming) merged.set(entry.id, entry);
-  return Array.from(merged.values());
-}
-
 export function useWorkspace(): UseWorkspaceResult {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
   const [entries, setEntries] = useState<TreeEntry[]>([]);
@@ -54,6 +58,10 @@ export function useWorkspace(): UseWorkspaceResult {
   const scanIdRef = useRef<string | null>(null);
   const ignoredScanIdsRef = useRef<Set<string>>(new Set());
   const settledScanIdsRef = useRef<Set<string>>(new Set());
+  // 监听事件的世代令牌(设计 D6):非当前工作区的事件一律拒绝。
+  const watchTokenRef = useRef<number | null>(null);
+  // 让一次性注册的 watch 订阅能调用最新的 refresh。
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
 
   const retireCurrentScan = useCallback(() => {
     const current = scanIdRef.current;
@@ -143,6 +151,53 @@ export function useWorkspace(): UseWorkspaceResult {
     };
   }, []);
 
+  // 监听事件订阅(workspace-watching):世代令牌过滤 + 幂等 patch。
+  useEffect(() => {
+    let disposed = false;
+    let unsubscribe: (() => void) | undefined;
+
+    const matchesToken = (openedAt: number): boolean =>
+      watchTokenRef.current === openedAt;
+
+    const handlers: WatchEventHandlers = {
+      onEntries: (event) => {
+        if (!matchesToken(event.openedAt)) return;
+        setEntries((previous) => mergeEntries(previous, event.entries));
+      },
+      onDeleted: (event) => {
+        if (!matchesToken(event.openedAt)) return;
+        setEntries((previous) =>
+          pruneEmptyAncestors(removePaths(previous, event.paths)),
+        );
+      },
+      onRenamed: (event) => {
+        if (!matchesToken(event.openedAt)) return;
+        setEntries((previous) => applyRenames(previous, event.renames));
+      },
+      onChanged: (event) => {
+        // 预留事件线:本轮无任何 UI 动作(change-annotations 消费)。
+        if (!matchesToken(event.openedAt)) return;
+      },
+      onRescan: async (event) => {
+        // 监听溢出/背压兜底:走既有 refresh 全量重扫(设计 D7)。
+        if (!matchesToken(event.openedAt)) return;
+        await refreshRef.current();
+      },
+    };
+
+    subscribeWatchEvents(handlers)
+      .then((cleanup) => {
+        if (disposed) cleanup();
+        else unsubscribe = cleanup;
+      })
+      .catch((reason) => setError(errorMessage(reason)));
+
+    return () => {
+      disposed = true;
+      unsubscribe?.();
+    };
+  }, []);
+
   const openFolderDialog = useCallback(async (): Promise<string | null> => {
     const selection = await open({
       directory: true,
@@ -190,6 +245,7 @@ export function useWorkspace(): UseWorkspaceResult {
           resolveExcludePatterns(path),
         );
         setWorkspace(info);
+        watchTokenRef.current = info.openedAt;
         return await startScan();
       } catch (reason) {
         setError(errorMessage(reason));
@@ -217,6 +273,9 @@ export function useWorkspace(): UseWorkspaceResult {
     retireCurrentScan();
     await startScan();
   }, [workspace, startScan, retireCurrentScan]);
+
+  // 令 watch 订阅里的 onRescan 始终调用最新版本的 refresh。
+  refreshRef.current = refresh;
 
   const cancel = useCallback(async (): Promise<void> => {
     const scanId = scanIdRef.current;

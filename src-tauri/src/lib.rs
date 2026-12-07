@@ -11,6 +11,7 @@ pub mod markdown;
 pub mod scan;
 pub mod security;
 pub mod state;
+pub mod watch;
 
 use std::time::Duration;
 

@@ -8,6 +8,11 @@ import type {
   ScanFinishedEvent,
   ScanStartedEvent,
   ScanWarningEvent,
+  WatchChangedEvent,
+  WatchDeletedEvent,
+  WatchEntriesEvent,
+  WatchRenamedEvent,
+  WatchRescanEvent,
 } from "../types/ipc";
 
 export interface ScanEventHandlers {
@@ -42,6 +47,34 @@ export async function subscribeScanEvents(
     subscribe("scan://finished", handlers.onFinished, unlisteners),
     subscribe("scan://cancelled", handlers.onCancelled, unlisteners),
     subscribe("scan://failed", handlers.onFailed, unlisteners),
+  ]);
+  return () => {
+    for (const unlisten of unlisteners) unlisten();
+  };
+}
+
+export interface WatchEventHandlers {
+  onEntries?: (event: WatchEntriesEvent) => void;
+  onDeleted?: (event: WatchDeletedEvent) => void;
+  onRenamed?: (event: WatchRenamedEvent) => void;
+  onChanged?: (event: WatchChangedEvent) => void;
+  onRescan?: (event: WatchRescanEvent) => void;
+}
+
+/**
+ * Subscribe to workspace watch events. Every payload carries the workspace
+ * generation token (`openedAt`); callers filter stale generations.
+ */
+export async function subscribeWatchEvents(
+  handlers: WatchEventHandlers,
+): Promise<UnlistenFn> {
+  const unlisteners: UnlistenFn[] = [];
+  await Promise.all([
+    subscribe("watch://entries", handlers.onEntries, unlisteners),
+    subscribe("watch://deleted", handlers.onDeleted, unlisteners),
+    subscribe("watch://renamed", handlers.onRenamed, unlisteners),
+    subscribe("watch://changed", handlers.onChanged, unlisteners),
+    subscribe("watch://rescan", handlers.onRescan, unlisteners),
   ]);
   return () => {
     for (const unlisten of unlisteners) unlisten();

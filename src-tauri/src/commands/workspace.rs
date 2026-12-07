@@ -4,6 +4,7 @@ use crate::error::{AppError, ErrorCode};
 use crate::scan::{ScanBatch, ScanObserver, ScanOptions, ScanWarning, TreeEntry, run_scan};
 use crate::security::path_guard::{canonicalize_workspace, display_path};
 use crate::state::{ActiveScan, AppState, WorkspaceRoot, WorkspaceStatus, now_millis};
+use crate::watch;
 use serde::Serialize;
 use std::fs;
 use std::sync::Arc;
@@ -284,11 +285,44 @@ pub fn cancel_scan_impl(state: &AppState, scan_id: String) -> Result<(), AppErro
 
 #[tauri::command]
 pub fn open_workspace(
+    app: AppHandle,
     state: State<'_, AppState>,
     path: String,
     exclude_patterns: Vec<String>,
 ) -> Result<WorkspaceResponse, AppError> {
-    open_workspace_impl(state.inner(), path, exclude_patterns)
+    let result = open_workspace_impl(state.inner(), path, exclude_patterns);
+    // 打开成功即重建监听会话。命令返回之前监听已注册,先于前端随后发起的
+    // 扫描(设计 D6);打开失败时旧工作区与旧监听保持不变。
+    if result.is_ok() {
+        resync_watch_session(&app, state.inner());
+    }
+    result
+}
+
+/// 停旧监听、按当前工作区与排除规则启新监听(设计 D6/D9)。
+fn resync_watch_session(app: &AppHandle, state: &AppState) {
+    if let Some(previous) = state.watch.lock().expect("watch lock poisoned").take() {
+        previous.stop();
+    }
+    let workspace = state
+        .workspace
+        .read()
+        .expect("workspace lock poisoned")
+        .clone();
+    let Some(workspace) = workspace else {
+        return;
+    };
+    let exclude = state
+        .scan_exclude
+        .lock()
+        .expect("scan exclude lock poisoned")
+        .clone();
+    *state.watch.lock().expect("watch lock poisoned") = Some(watch::start_session(
+        app.clone(),
+        workspace.root_path,
+        workspace.opened_at,
+        exclude,
+    ));
 }
 
 #[tauri::command]

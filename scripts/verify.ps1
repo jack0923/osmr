@@ -66,9 +66,9 @@ $rustSteps = @(
     @{ Name = "cargo clippy";      Action = { cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings } },
     @{ Name = "cargo test";        Action = { cargo test --manifest-path src-tauri/Cargo.toml } }
 )
-# SC-001 / SC-002 预算按发布构建度量。
+# SC-001 / SC-002 预算按发布构建度量;perf_watch 覆盖监听空闲/突发预算。
 $perfSteps = @(
-    @{ Name = "cargo test (release perf)"; Action = { cargo test --release --manifest-path src-tauri/Cargo.toml --test perf_render --test perf_scan } }
+    @{ Name = "cargo test (release perf)"; Action = { cargo test --release --manifest-path src-tauri/Cargo.toml --test perf_render --test perf_scan --test perf_watch } }
 )
 
 # ---- 域模式(git 输出为 '/' 分隔路径)----
