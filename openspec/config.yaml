@@ -6,7 +6,10 @@ schema: spec-driven
 # Keep general project documentation and discoverable codebase facts out.
 context: |
   OpenSpec artifacts 与项目文档一律使用中文撰写。
+  产品哲学：像一座冰山：用户只看到水面上的一个小入口，但水下有完整能力；高级功能通过渐进披露，用户第一眼操作很少，但深入使用后能力很全。
+  高功能密度、低交互表面积
   产品及UI设计遵循给人予干净简洁、克制内敛、功能及界面绝不铺张罗列，善用先做加法思考，减法实现的主要思路。
+  产品内提示文案叙述简洁干练，通俗易懂，不叠长篇大论，耐心斟酌句子在传达主要意思到位的情况下不要含无关紧要的文字。
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
