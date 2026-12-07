@@ -8,6 +8,7 @@ pub mod encoding;
 pub mod error;
 pub mod fonts;
 pub mod markdown;
+pub mod persistence;
 pub mod scan;
 pub mod security;
 pub mod state;
@@ -32,6 +33,10 @@ pub fn run() {
             commands::workspace::open_workspace,
             commands::workspace::scan_workspace,
             commands::workspace::cancel_scan,
+            commands::persistence::workspace_registry,
+            commands::persistence::workspace_registry_remove,
+            commands::persistence::workspace_data_get,
+            commands::persistence::workspace_data_set,
             commands::document::read_document,
             commands::document::begin_edit,
             commands::document::save_document,

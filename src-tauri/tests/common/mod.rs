@@ -1,8 +1,37 @@
 #![allow(dead_code)]
 
+use mdreader_lib::persistence::PersistenceStore;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use tempfile::TempDir;
+
+/// A throwaway persistence store directory (kept alive by the returned
+/// `TempDir`) exercising the real registry/data-file code paths.
+pub fn temp_store() -> (TempDir, PersistenceStore) {
+    let dir = tempfile::Builder::new()
+        .prefix("mdreader-store")
+        .tempdir()
+        .expect("create temp store");
+    let store = PersistenceStore::at(dir.path().to_path_buf());
+    (dir, store)
+}
+
+/// A process-wide store for tests that only need `open_workspace_impl` to
+/// pass (registry contents of this store are never asserted; the persisted
+/// scan-exclude record is always absent, so presets apply). The directory is
+/// leaked on purpose and left for the OS temp cleanup.
+pub fn shared_store() -> &'static PersistenceStore {
+    static STORE: OnceLock<PersistenceStore> = OnceLock::new();
+    STORE.get_or_init(|| {
+        let dir = tempfile::Builder::new()
+            .prefix("mdreader-shared-store")
+            .tempdir()
+            .expect("create shared test store")
+            .keep();
+        PersistenceStore::at(dir)
+    })
+}
 
 /// A throwaway workspace directory for integration tests.
 pub struct Fixture {

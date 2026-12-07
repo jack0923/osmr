@@ -13,6 +13,18 @@ export interface TreeEntry {
 
 export type WorkspaceStatus = "idle" | "scanning" | "ready" | "error";
 
+/** 最近工作区条目;`available` 由后端在读取时动态判定(workspace-persistence)。 */
+export interface WorkspaceRegistryEntry {
+  key: string;
+  displayPath: string;
+  lastOpenedAt: number;
+  available: boolean;
+}
+
+export interface WorkspaceRegistryResponse {
+  entries: WorkspaceRegistryEntry[];
+}
+
 export interface WorkspaceInfo {
   rootPath: string;
   displayPath: string;
@@ -69,6 +81,8 @@ export type AppErrorCode =
   | "SCAN_CANCELLED"
   | "SCAN_IN_PROGRESS"
   | "FONT_ENUMERATION_FAILED"
+  | "STORE_WRITE_FAILED"
+  | "STORE_VALUE_TOO_LARGE"
   | "IO_ERROR";
 
 export interface AppError {

@@ -47,8 +47,9 @@ pub struct AppState {
     pub edit_session: Mutex<Option<EditSession>>,
     /// Session cache for the installed font list; no paths are stored.
     pub font_cache: Arc<Mutex<Option<Vec<SystemFontFamily>>>>,
-    /// Exclude rules for the current workspace, supplied by the frontend on
-    /// `open_workspace` and applied by the next scan (project-level policy).
+    /// Exclude rules for the current workspace, resolved by the backend from
+    /// the workspace's persisted scan-exclude record (presets when absent)
+    /// and applied by the next scan (project-level policy).
     pub scan_exclude: Mutex<Vec<String>>,
 }
 

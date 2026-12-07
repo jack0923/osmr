@@ -9,6 +9,8 @@ vi.mock("../src/api/commands", () => ({
   openWorkspace: vi.fn(),
   scanWorkspace: vi.fn(),
   cancelScan: vi.fn(),
+  workspaceRegistry: vi.fn(),
+  workspaceRegistryRemove: vi.fn(),
 }));
 
 const events = vi.hoisted(() => ({
@@ -57,6 +59,8 @@ beforeEach(() => {
   events.watch = null;
   resolveScan = undefined;
   vi.mocked(commands.openWorkspace).mockResolvedValue(WORKSPACE);
+  vi.mocked(commands.workspaceRegistry).mockResolvedValue({ entries: [] });
+  vi.mocked(commands.workspaceRegistryRemove).mockResolvedValue(undefined);
   vi.mocked(commands.scanWorkspace).mockImplementation(
     () =>
       new Promise<ScanIdResponse>((resolve) => {

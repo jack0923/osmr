@@ -8,9 +8,14 @@ import {
 } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { LoaderCircle, X } from "lucide-react";
-import { acknowledgeCloseRequest } from "./api/commands";
+import {
+  acknowledgeCloseRequest,
+  workspaceDataGet,
+  workspaceDataSet,
+} from "./api/commands";
 import { DocumentView } from "./components/DocumentView";
 import { EmptyState } from "./components/EmptyState";
+import { RecentWorkspaces } from "./components/RecentWorkspaces";
 import { FindBar } from "./components/FindBar";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
@@ -19,6 +24,11 @@ import { useDocument } from "./features/document/useDocument";
 import { useFind } from "./features/find/useFind";
 import { useAppearance } from "./features/settings/useAppearance";
 import { useWorkspace } from "./features/workspace/useWorkspace";
+import {
+  LAST_DOCUMENT_NAMESPACE,
+  isSafeRelativePath,
+  pushLastDocument,
+} from "./features/workspace/lastDocument";
 import { errorMessage } from "./lib/errors";
 import { ancestorsOf, buildTree, visibleRows, type TreeNode } from "./lib/tree";
 
@@ -61,6 +71,8 @@ export function App() {
   const {
     openFolderDialog,
     openWorkspace,
+    restoredDocument,
+    clearRestoredDocument,
     clearError: clearWorkspaceError,
   } = workspace;
 
@@ -80,16 +92,32 @@ export function App() {
   const rows = useMemo(() => visibleRows(tree, expanded), [tree, expanded]);
 
   const doOpenFile = useCallback(
-    async (relativePath: string) => {
+    async (relativePath: string): Promise<boolean> => {
       const root = workspace.workspace?.rootPath;
-      if (!root) return;
+      if (!root) return false;
       setExpanded((previous) => {
         const next = new Set(previous);
         for (const ancestor of ancestorsOf(relativePath)) next.add(ancestor);
         return next;
       });
       find.reset();
-      await openDocument(toAbsolutePath(root, relativePath));
+      const opened = await openDocument(toAbsolutePath(root, relativePath));
+      // 成功打开即合并进最后打开文档列表(设计 D10:去重置顶、上限 16);
+      // 存储不可用时静默,不影响阅读。
+      if (opened && isSafeRelativePath(relativePath)) {
+        void (async () => {
+          try {
+            const previous = await workspaceDataGet(LAST_DOCUMENT_NAMESPACE);
+            await workspaceDataSet(
+              LAST_DOCUMENT_NAMESPACE,
+              pushLastDocument(previous, relativePath),
+            );
+          } catch {
+            // 静默:记录失败不打断阅读。
+          }
+        })();
+      }
+      return opened;
     },
     [workspace.workspace, openDocument, find],
   );
@@ -230,6 +258,19 @@ export function App() {
     };
   }, []);
 
+  // 启动恢复连带的最后文档(设计 D10):打开它,失败(文件已不在等)时安静
+  // 清除错误并回到文档待选页。ref 守卫兼容 StrictMode 双重挂载,只消费一次。
+  const consumedRestoreRef = useRef(false);
+  useEffect(() => {
+    if (!restoredDocument || consumedRestoreRef.current) return;
+    consumedRestoreRef.current = true;
+    void (async () => {
+      const opened = await doOpenFile(restoredDocument);
+      clearRestoredDocument();
+      if (!opened) clearDocumentError();
+    })();
+  }, [restoredDocument, doOpenFile, clearRestoredDocument, clearDocumentError]);
+
   // Keyboard shortcuts: Ctrl/Cmd+F find, Ctrl/Cmd+S save, Esc close find.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -263,20 +304,27 @@ export function App() {
   let content: ReactNode;
   if (!workspace.workspace) {
     content = (
-      <EmptyState
-        kind="welcome"
-        title="打开一个文件夹开始阅读"
-        description="选择一个包含 Markdown 文件的本地文件夹。扫描与渲染全部在本机离线完成，不会上传任何内容。"
-        action={
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => void handleOpenFolder()}
-          >
-            打开文件夹
-          </button>
-        }
-      />
+      <>
+        <EmptyState
+          kind="welcome"
+          title="打开一个文件夹开始阅读"
+          description="选择一个包含 Markdown 文件的本地文件夹。扫描与渲染全部在本机离线完成，不会上传任何内容。"
+          action={
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => void handleOpenFolder()}
+            >
+              打开文件夹
+            </button>
+          }
+        />
+        <RecentWorkspaces
+          entries={workspace.recent}
+          onOpen={(path) => void openWorkspace(path)}
+          onRemove={(key) => void workspace.removeRecent(key)}
+        />
+      </>
     );
   } else if (documentState.loading) {
     content = <EmptyState kind="loading" title="正在打开文档…" />;

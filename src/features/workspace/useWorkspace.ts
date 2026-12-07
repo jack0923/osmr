@@ -10,8 +10,15 @@ import {
   type WatchEventHandlers,
 } from "../../api/events";
 import { errorMessage } from "../../lib/errors";
-import type { TreeEntry, WorkspaceInfo } from "../../types/ipc";
-import { resolveExcludePatterns } from "./scanExclusionStorage";
+import type {
+  TreeEntry,
+  WorkspaceInfo,
+  WorkspaceRegistryEntry,
+} from "../../types/ipc";
+import {
+  LAST_DOCUMENT_NAMESPACE,
+  parseLastDocumentRecord,
+} from "./lastDocument";
 import {
   applyRenames,
   mergeEntries,
@@ -38,8 +45,13 @@ export interface UseWorkspaceResult {
   warnings: ScanWarningInfo[];
   error: string | null;
   fileCount: number;
+  recent: WorkspaceRegistryEntry[];
+  /** 启动自动恢复带出的最后文档相对路径;App 消费后应立即 clear。 */
+  restoredDocument: string | null;
   openFolderDialog: () => Promise<string | null>;
   openWorkspace: (path: string) => Promise<boolean>;
+  removeRecent: (key: string) => Promise<void>;
+  clearRestoredDocument: () => void;
   refresh: () => Promise<void>;
   cancel: () => Promise<void>;
   clearError: () => void;
@@ -55,6 +67,8 @@ export function useWorkspace(): UseWorkspaceResult {
   const [progress, setProgress] = useState<ScanProgress>(EMPTY_PROGRESS);
   const [warnings, setWarnings] = useState<ScanWarningInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<WorkspaceRegistryEntry[]>([]);
+  const [restoredDocument, setRestoredDocument] = useState<string | null>(null);
   const scanIdRef = useRef<string | null>(null);
   const ignoredScanIdsRef = useRef<Set<string>>(new Set());
   const settledScanIdsRef = useRef<Set<string>>(new Set());
@@ -230,6 +244,16 @@ export function useWorkspace(): UseWorkspaceResult {
     }
   }, []);
 
+  // 最近工作区列表:读取注册表,失败时静默保持现状(不影响工作区操作)。
+  const refreshRegistry = useCallback(async (): Promise<void> => {
+    try {
+      const response = await commands.workspaceRegistry();
+      setRecent(response.entries);
+    } catch {
+      // 注册表不可用:留空列表,不产生报错 UI。
+    }
+  }, []);
+
   const openWorkspace = useCallback(
     async (path: string): Promise<boolean> => {
       setError(null);
@@ -240,20 +264,52 @@ export function useWorkspace(): UseWorkspaceResult {
       setScanFinished(false);
       retireCurrentScan();
       try {
-        const info = await commands.openWorkspace(
-          path,
-          resolveExcludePatterns(path),
-        );
+        const info = await commands.openWorkspace(path);
         setWorkspace(info);
         watchTokenRef.current = info.openedAt;
+        // 后端已完成登记,刷新最近列表使其顺序与内容保持最新。
+        void refreshRegistry();
         return await startScan();
       } catch (reason) {
         setError(errorMessage(reason));
         return false;
       }
     },
-    [startScan, retireCurrentScan],
+    [startScan, retireCurrentScan, refreshRegistry],
   );
+
+  // 启动恢复(workspace-persistence 规格):取最近且路径仍存在的一条自动
+  // 打开;无记录、全部失效或注册表不可用时安静留在空状态。disposed 守卫
+  // 兼容 StrictMode 的双重挂载,确保只恢复一次。
+  useEffect(() => {
+    let disposed = false;
+    void (async () => {
+      try {
+        const response = await commands.workspaceRegistry();
+        if (disposed) return;
+        setRecent(response.entries);
+        const target = response.entries.find((entry) => entry.available);
+        if (target && (await openWorkspace(target.displayPath))) {
+          if (disposed) return;
+          // 连带恢复最后打开的文档(设计 D10):仅在启动自动恢复路径读取。
+          try {
+            const value = await commands.workspaceDataGet(LAST_DOCUMENT_NAMESPACE);
+            if (disposed) return;
+            const relativePath = parseLastDocumentRecord(value);
+            if (relativePath) setRestoredDocument(relativePath);
+          } catch {
+            // 存储在读取时不可用:留在文档待选态,不产生报错。
+          }
+        }
+      } catch (reason) {
+        // 安静回退空状态,不新增报错 UI(规格:恢复失败不阻塞启动)。
+        console.error("workspace restore failed", reason);
+      }
+    })();
+    return () => {
+      disposed = true;
+    };
+  }, [openWorkspace]);
 
   const refresh = useCallback(async (): Promise<void> => {
     if (!workspace) return;
@@ -289,6 +345,19 @@ export function useWorkspace(): UseWorkspaceResult {
 
   const clearError = useCallback(() => setError(null), []);
 
+  // 消费方打开文档后调用,防止旧相对路径被误套到下一工作区(设计 D10)。
+  const clearRestoredDocument = useCallback(() => setRestoredDocument(null), []);
+
+  // 移除最近工作区条目:后端删除记录与数据后,本地列表即时刷新。
+  const removeRecent = useCallback(async (key: string): Promise<void> => {
+    try {
+      await commands.workspaceRegistryRemove(key);
+      setRecent((previous) => previous.filter((entry) => entry.key !== key));
+    } catch {
+      // 移除失败时列表保持原样,静默处理。
+    }
+  }, []);
+
   const fileCount = useMemo(
     () => entries.filter((entry) => entry.kind === "file").length,
     [entries],
@@ -303,8 +372,12 @@ export function useWorkspace(): UseWorkspaceResult {
     warnings,
     error,
     fileCount,
+    recent,
+    restoredDocument,
     openFolderDialog,
     openWorkspace,
+    removeRecent,
+    clearRestoredDocument,
     refresh,
     cancel,
     clearError,

@@ -13,7 +13,7 @@ fn setup(relative: &str, contents: &str) -> (Fixture, AppState) {
     let fixture = Fixture::new();
     fixture.write_str(relative, contents);
     let state = AppState::default();
-    open_workspace_impl(&state, fixture.root_string(), Vec::new()).unwrap();
+    open_workspace_impl(&state, common::shared_store(), fixture.root_string()).unwrap();
     (fixture, state)
 }
 

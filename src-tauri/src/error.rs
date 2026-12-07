@@ -27,6 +27,8 @@ pub enum ErrorCode {
     ScanCancelled,
     ScanInProgress,
     FontEnumerationFailed,
+    StoreWriteFailed,
+    StoreValueTooLarge,
     IoError,
 }
 
@@ -49,6 +51,8 @@ impl ErrorCode {
             ErrorCode::ScanCancelled => "SCAN_CANCELLED",
             ErrorCode::ScanInProgress => "SCAN_IN_PROGRESS",
             ErrorCode::FontEnumerationFailed => "FONT_ENUMERATION_FAILED",
+            ErrorCode::StoreWriteFailed => "STORE_WRITE_FAILED",
+            ErrorCode::StoreValueTooLarge => "STORE_VALUE_TOO_LARGE",
             ErrorCode::IoError => "IO_ERROR",
         }
     }

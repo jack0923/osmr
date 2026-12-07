@@ -11,13 +11,28 @@ import type {
   ScanIdResponse,
   SystemFontFamily,
   WorkspaceInfo,
+  WorkspaceRegistryResponse,
 } from "../types/ipc";
 
-export function openWorkspace(
-  path: string,
-  excludePatterns: string[],
-): Promise<WorkspaceInfo> {
-  return invoke<WorkspaceInfo>("open_workspace", { path, excludePatterns });
+/** 打开工作区;排除规则由后端从该工作区的持久化记录解析(workspace-persistence)。 */
+export function openWorkspace(path: string): Promise<WorkspaceInfo> {
+  return invoke<WorkspaceInfo>("open_workspace", { path });
+}
+
+export function workspaceRegistry(): Promise<WorkspaceRegistryResponse> {
+  return invoke<WorkspaceRegistryResponse>("workspace_registry");
+}
+
+export function workspaceRegistryRemove(key: string): Promise<void> {
+  return invoke<void>("workspace_registry_remove", { key });
+}
+
+export function workspaceDataGet(namespace: string): Promise<unknown> {
+  return invoke<unknown>("workspace_data_get", { namespace });
+}
+
+export function workspaceDataSet(namespace: string, value: unknown): Promise<void> {
+  return invoke<void>("workspace_data_set", { namespace, value });
 }
 
 export function scanWorkspace(): Promise<ScanIdResponse> {

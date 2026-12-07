@@ -1,6 +1,8 @@
 //! Workspace lifecycle commands and scan event streaming.
 
+use super::persistence::store_for;
 use crate::error::{AppError, ErrorCode};
+use crate::persistence::{self, PersistenceStore};
 use crate::scan::{ScanBatch, ScanObserver, ScanOptions, ScanWarning, TreeEntry, run_scan};
 use crate::security::path_guard::{canonicalize_workspace, display_path};
 use crate::state::{ActiveScan, AppState, WorkspaceRoot, WorkspaceStatus, now_millis};
@@ -110,8 +112,8 @@ impl ScanObserver for EventScanObserver {
 /// belonged to the previous workspace.
 pub fn open_workspace_impl(
     state: &AppState,
+    store: &PersistenceStore,
     path: String,
-    exclude_patterns: Vec<String>,
 ) -> Result<WorkspaceResponse, AppError> {
     if let Some(previous_scan) = state.scan.lock().expect("scan lock poisoned").take() {
         previous_scan.cancel.store(true, Ordering::SeqCst);
@@ -125,9 +127,11 @@ pub fn open_workspace_impl(
     let display = path.trim().to_string();
     let opened_at = now_millis();
 
-    // Per-workspace exclude rules replace the previous workspace's list; only
-    // written once the new root has been validated. Limits and compile checks
-    // are enforced by the scanner (compile_exclude_patterns).
+    // 排除规则不再由前端传入:从当前工作区的数据容器解析项目级记录,
+    // 无记录或损坏时退回内置预设(workspace-persistence 设计 D5)。只有
+    // 新根校验通过后才写 state,扫描与监听共享这一份规则。
+    let key = PersistenceStore::derive_key(&canonical);
+    let exclude_patterns = persistence::resolve_scan_exclude(store, &key);
     *state
         .scan_exclude
         .lock()
@@ -139,6 +143,9 @@ pub fn open_workspace_impl(
         opened_at,
         status: WorkspaceStatus::Idle,
     });
+
+    // 打开成功即登记最近工作区(设计 D2);登记失败降级忽略,不阻塞打开。
+    let _ = store.register(key, display.clone(), opened_at);
 
     Ok(WorkspaceResponse {
         root_path: display_path(&canonical),
@@ -288,9 +295,8 @@ pub fn open_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
-    exclude_patterns: Vec<String>,
 ) -> Result<WorkspaceResponse, AppError> {
-    let result = open_workspace_impl(state.inner(), path, exclude_patterns);
+    let result = open_workspace_impl(state.inner(), store_for(&app), path);
     // 打开成功即重建监听会话。命令返回之前监听已注册,先于前端随后发起的
     // 扫描(设计 D6);打开失败时旧工作区与旧监听保持不变。
     if result.is_ok() {
