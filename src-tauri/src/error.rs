@@ -29,6 +29,11 @@ pub enum ErrorCode {
     FontEnumerationFailed,
     StoreWriteFailed,
     StoreValueTooLarge,
+    InvalidConnection,
+    AuthFailed,
+    ConnectionFailed,
+    HostKeyChanged,
+    RemoteReadOnly,
     IoError,
 }
 
@@ -53,6 +58,11 @@ impl ErrorCode {
             ErrorCode::FontEnumerationFailed => "FONT_ENUMERATION_FAILED",
             ErrorCode::StoreWriteFailed => "STORE_WRITE_FAILED",
             ErrorCode::StoreValueTooLarge => "STORE_VALUE_TOO_LARGE",
+            ErrorCode::InvalidConnection => "INVALID_CONNECTION",
+            ErrorCode::AuthFailed => "AUTH_FAILED",
+            ErrorCode::ConnectionFailed => "CONNECTION_FAILED",
+            ErrorCode::HostKeyChanged => "HOST_KEY_CHANGED",
+            ErrorCode::RemoteReadOnly => "REMOTE_READ_ONLY",
             ErrorCode::IoError => "IO_ERROR",
         }
     }
@@ -104,5 +114,47 @@ impl std::error::Error for AppError {}
 impl From<std::io::Error> for AppError {
     fn from(error: std::io::Error) -> Self {
         AppError::io(&error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_shape_is_stable() {
+        let error = AppError::new(ErrorCode::ConnectionFailed, "无法连接");
+        let value = serde_json::to_value(&error).expect("serializes");
+        assert_eq!(value["code"], "CONNECTION_FAILED");
+        assert_eq!(value["message"], "无法连接");
+        assert!(value.get("details").is_some(), "details key always present");
+        assert!(value["details"].is_null());
+    }
+
+    #[test]
+    fn remote_error_codes_are_screaming_snake_case() {
+        for (code, expected) in [
+            (ErrorCode::AuthFailed, "AUTH_FAILED"),
+            (ErrorCode::ConnectionFailed, "CONNECTION_FAILED"),
+            (ErrorCode::HostKeyChanged, "HOST_KEY_CHANGED"),
+            (ErrorCode::RemoteReadOnly, "REMOTE_READ_ONLY"),
+            (ErrorCode::InvalidConnection, "INVALID_CONNECTION"),
+        ] {
+            assert_eq!(code.as_str(), expected);
+            assert_eq!(
+                serde_json::to_value(code).expect("code serializes"),
+                expected,
+                "serde form matches as_str"
+            );
+        }
+    }
+
+    #[test]
+    fn details_carry_expected_and_observed() {
+        let error = AppError::new(ErrorCode::HostKeyChanged, "指纹变更")
+            .with_details(serde_json::json!({"expected": "SHA256:a", "observed": "SHA256:b"}));
+        let value = serde_json::to_value(&error).expect("serializes");
+        assert_eq!(value["details"]["expected"], "SHA256:a");
+        assert_eq!(value["details"]["observed"], "SHA256:b");
     }
 }

@@ -11,6 +11,8 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 vi.mock("../src/api/commands", () => ({
   openWorkspace: vi.fn(),
+  openRemoteWorkspace: vi.fn(),
+  workspaceRegistryMarkUnavailable: vi.fn(),
   scanWorkspace: vi.fn(),
   cancelScan: vi.fn(),
   workspaceRegistry: vi.fn(),
@@ -47,6 +49,7 @@ const WORKSPACE: WorkspaceInfo = {
   displayPath: "D:\\ws",
   openedAt: 1,
   status: "idle",
+  kind: "local",
 };
 
 function entry(overrides: Partial<WorkspaceRegistryEntry> = {}): WorkspaceRegistryEntry {
@@ -66,6 +69,7 @@ beforeEach(() => {
   vi.mocked(commands.openWorkspace).mockResolvedValue(WORKSPACE);
   vi.mocked(commands.scanWorkspace).mockResolvedValue({ scanId: "restore-scan" } satisfies ScanIdResponse);
   vi.mocked(commands.cancelScan).mockResolvedValue(undefined);
+  vi.mocked(commands.workspaceRegistryMarkUnavailable).mockResolvedValue(undefined);
   vi.mocked(commands.workspaceRegistryRemove).mockResolvedValue(undefined);
   vi.mocked(commands.workspaceDataGet).mockResolvedValue(null);
   vi.mocked(commands.workspaceDataSet).mockResolvedValue(undefined);
@@ -232,5 +236,66 @@ describe("最后文档连带恢复", () => {
     });
 
     expect(commands.workspaceDataGet).not.toHaveBeenCalled();
+  });
+});
+describe("远程工作区自动恢复", () => {
+  it("远程条目经连接标识与远程路径恢复并进入扫描", async () => {
+    vi.mocked(commands.workspaceRegistry).mockResolvedValue({
+      entries: [
+        entry({
+          key: "r1",
+          displayPath: "dev@build-01  /srv/project",
+          connectionId: "c1",
+          remotePath: "/srv/project",
+        }),
+      ],
+    });
+    vi.mocked(commands.openRemoteWorkspace).mockResolvedValue({
+      rootPath: "/srv/project",
+      displayPath: "dev@build-01  /srv/project",
+      openedAt: 2,
+      status: "idle",
+      kind: "remote",
+    });
+
+    renderHook(() => useWorkspace());
+
+    await waitFor(() =>
+      expect(commands.openRemoteWorkspace).toHaveBeenCalledWith(
+        "c1",
+        "/srv/project",
+      ),
+    );
+    await waitFor(() => expect(commands.scanWorkspace).toHaveBeenCalled());
+    expect(commands.openWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("远程恢复失败安静回退空状态并标记条目不可用", async () => {
+    vi.mocked(commands.workspaceRegistry).mockResolvedValue({
+      entries: [
+        entry({
+          key: "r1",
+          displayPath: "dev@build-01  /srv/project",
+          connectionId: "c1",
+          remotePath: "/srv/project",
+        }),
+      ],
+    });
+    vi.mocked(commands.openRemoteWorkspace).mockRejectedValue({
+      code: "CONNECTION_FAILED",
+      message: "unreachable",
+    });
+
+    const { result } = renderHook(() => useWorkspace());
+
+    await waitFor(() =>
+      expect(commands.workspaceRegistryMarkUnavailable).toHaveBeenCalledWith("r1"),
+    );
+    expect(result.current.workspace).toBeNull();
+    expect(result.current.error).toBeNull();
+    expect(commands.scanWorkspace).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(result.current.recent[0]?.available).toBe(false),
+    );
   });
 });

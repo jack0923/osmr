@@ -19,23 +19,74 @@ export interface WorkspaceRegistryEntry {
   displayPath: string;
   lastOpenedAt: number;
   available: boolean;
+  /** 远程条目的连接标识与规范化远程路径;本地条目为 null。 */
+  connectionId?: string | null;
+  remotePath?: string | null;
 }
 
 export interface WorkspaceRegistryResponse {
   entries: WorkspaceRegistryEntry[];
 }
 
+export type WorkspaceKind = "local" | "remote";
+
 export interface WorkspaceInfo {
   rootPath: string;
   displayPath: string;
   openedAt: number;
   status: WorkspaceStatus;
+  /** 远程工作区只读,前端隐藏编辑入口。 */
+  kind: WorkspaceKind;
+}
+
+/** 连接认证方式;密码与密钥短语都只写入系统安全存储。 */
+export type ConnectionAuth = "password" | "keyFile";
+
+export interface ConnectionEntry {
+  id: string;
+  host: string;
+  port: number;
+  user: string;
+  name: string | null;
+  auth: ConnectionAuth;
+  keyPath: string | null;
+  /** TOFU 锁定值;null 表示首次连接时仍需确认。 */
+  hostKeyFingerprint: string | null;
+}
+
+export interface ConnectionInput {
+  id?: string;
+  name?: string | null;
+  host: string;
+  port?: number;
+  user: string;
+  auth?: ConnectionAuth;
+  keyPath?: string | null;
+  /** 只写不读;修改时留空表示沿用已保存的凭据。 */
+  secret?: string;
+}
+
+export type CredentialPersistence = "system" | "sessionOnly";
+
+export interface ConnectionSaveResult {
+  connection: ConnectionEntry;
+  credentialPersistence: CredentialPersistence | null;
+}
+
+export interface ProbeResult {
+  fingerprint: string;
+  matchesPinned: boolean;
 }
 
 export type Eol = "lf" | "crlf";
 
 /** Content kind derived from the file extension by the backend. */
 export type ContentKind = "markdown" | "yaml";
+
+export interface RemoteSignature {
+  mtime: number;
+  size: number;
+}
 
 export interface DocumentContent {
   path: string;
@@ -47,6 +98,8 @@ export interface DocumentContent {
   sizeBytes: number;
   modifiedAt: number;
   kind: ContentKind;
+  /** 远程文档的远端签名;本地文档为 null(design D8)。 */
+  remoteSignature: RemoteSignature | null;
 }
 
 export interface ImageData {
@@ -83,6 +136,11 @@ export type AppErrorCode =
   | "FONT_ENUMERATION_FAILED"
   | "STORE_WRITE_FAILED"
   | "STORE_VALUE_TOO_LARGE"
+  | "INVALID_CONNECTION"
+  | "AUTH_FAILED"
+  | "CONNECTION_FAILED"
+  | "HOST_KEY_CHANGED"
+  | "REMOTE_READ_ONLY"
   | "IO_ERROR";
 
 export interface AppError {
@@ -168,6 +226,14 @@ export interface WatchChangedEvent {
 
 export interface WatchRescanEvent {
   openedAt: number;
+}
+
+export type RemoteOpenStageName = "connecting" | "verifying" | "opened";
+
+/** `remote://open-stage` 事件:打开远程工作区的中间阶段。 */
+export interface RemoteOpenStage {
+  connectionId: string;
+  stage: RemoteOpenStageName;
 }
 
 export interface RenderResponse {

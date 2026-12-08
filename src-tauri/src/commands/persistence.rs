@@ -21,6 +21,9 @@ pub struct RegistryEntryResponse {
     pub display_path: String,
     pub last_opened_at: u64,
     pub available: bool,
+    /// 远程条目的连接标识与规范化远程路径;本地条目为 null。
+    pub connection_id: Option<String>,
+    pub remote_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -81,14 +84,22 @@ pub fn workspace_registry_impl(store: &PersistenceStore) -> WorkspaceRegistryRes
         .read_registry()
         .into_iter()
         .map(|entry| {
-            let available = fs::metadata(&entry.display_path)
-                .map(|metadata| metadata.is_dir())
-                .unwrap_or(false);
+            // 远程条目不做网络探测:可用性由最近一次自动恢复的持久标记决定;
+            // 本地条目沿用打开时机的磁盘探测。
+            let available = if entry.connection_id.is_some() {
+                !entry.unavailable
+            } else {
+                fs::metadata(&entry.display_path)
+                    .map(|metadata| metadata.is_dir())
+                    .unwrap_or(false)
+            };
             RegistryEntryResponse {
                 key: entry.key,
                 display_path: entry.display_path,
                 last_opened_at: entry.last_opened_at,
                 available,
+                connection_id: entry.connection_id,
+                remote_path: entry.remote_path,
             }
         })
         .collect();
@@ -109,10 +120,10 @@ pub fn workspace_data_get_impl(
     namespace: String,
 ) -> Result<Option<Value>, AppError> {
     validate_namespace(&namespace)?;
-    let root = state
-        .current_root()
+    let key = state
+        .current_workspace_key()
         .ok_or_else(|| AppError::new(ErrorCode::NoWorkspace, "尚未打开工作区"))?;
-    store.workspace_data_get(&PersistenceStore::derive_key(&root), &namespace)
+    store.workspace_data_get(&key, &namespace)
 }
 
 pub fn workspace_data_set_impl(
@@ -122,15 +133,29 @@ pub fn workspace_data_set_impl(
     value: Value,
 ) -> Result<(), AppError> {
     validate_namespace(&namespace)?;
-    let root = state
-        .current_root()
+    let key = state
+        .current_workspace_key()
         .ok_or_else(|| AppError::new(ErrorCode::NoWorkspace, "尚未打开工作区"))?;
-    store.workspace_data_set(&PersistenceStore::derive_key(&root), &namespace, value)
+    store.workspace_data_set(&key, &namespace, value)
+}
+
+/// 启动自动恢复失败后标记远程条目不可用;成功打开时由登记自动清除。
+pub fn workspace_registry_mark_unavailable_impl(
+    store: &PersistenceStore,
+    key: String,
+) -> Result<(), AppError> {
+    validate_key(&key)?;
+    store.mark_unavailable(&key)
 }
 
 #[tauri::command]
 pub fn workspace_registry(app: AppHandle) -> Result<WorkspaceRegistryResponse, AppError> {
     Ok(workspace_registry_impl(store_for(&app)))
+}
+
+#[tauri::command]
+pub fn workspace_registry_mark_unavailable(app: AppHandle, key: String) -> Result<(), AppError> {
+    workspace_registry_mark_unavailable_impl(store_for(&app), key)
 }
 
 #[tauri::command]
@@ -155,4 +180,64 @@ pub fn workspace_data_set(
     value: Value,
 ) -> Result<(), AppError> {
     workspace_data_set_impl(state.inner(), store_for(&app), namespace, value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::persistence::RegistryEntry;
+
+    #[test]
+    fn remote_registry_entries_use_persisted_availability() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let store = PersistenceStore::at(dir.path().to_path_buf());
+        store
+            .register_entry(RegistryEntry {
+                key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+                display_path: "dev@build-01  /srv".into(),
+                last_opened_at: 1,
+                connection_id: Some("conn-1".into()),
+                remote_path: Some("/srv".into()),
+                unavailable: false,
+            })
+            .expect("register remote entry");
+        // 本地条目仍按磁盘探测;不存在的路径不可用。
+        store
+            .register(
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
+                r"D:\definitely-missing-osmr".into(),
+                2,
+            )
+            .expect("register local entry");
+
+        let response = workspace_registry_impl(&store);
+        assert_eq!(response.entries.len(), 2);
+        let remote = response
+            .entries
+            .iter()
+            .find(|entry| entry.key == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+            .expect("remote entry listed");
+        let local = response
+            .entries
+            .iter()
+            .find(|entry| entry.key == "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+            .expect("local entry listed");
+        assert_eq!(remote.connection_id.as_deref(), Some("conn-1"));
+        assert_eq!(remote.remote_path.as_deref(), Some("/srv"));
+        assert!(
+            remote.available,
+            "remote availability never hits the network"
+        );
+        assert!(!local.available, "local availability probes disk");
+
+        workspace_registry_mark_unavailable_impl(&store, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into())
+            .expect("mark");
+        let response = workspace_registry_impl(&store);
+        let remote = response
+            .entries
+            .iter()
+            .find(|entry| entry.key == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+            .expect("remote entry listed");
+        assert!(!remote.available, "unavailable mark honored");
+    }
 }

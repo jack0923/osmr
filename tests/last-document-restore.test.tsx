@@ -58,6 +58,7 @@ const WORKSPACE: WorkspaceInfo = {
   displayPath: "D:\\ws",
   openedAt: 1,
   status: "idle",
+  kind: "local",
 };
 
 const DOC: DocumentContent = {
@@ -70,6 +71,7 @@ const DOC: DocumentContent = {
   sizeBytes: 4,
   modifiedAt: 0,
   kind: "markdown",
+  remoteSignature: null,
 };
 
 const FILE_ENTRY: TreeEntry = {

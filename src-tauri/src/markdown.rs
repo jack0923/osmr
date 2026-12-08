@@ -29,6 +29,40 @@ pub fn render_document(
         .map(Path::to_path_buf)
         .unwrap_or_else(|| root.clone());
 
+    Ok(render_with_image_placeholders(source, |destination| {
+        local_image_placeholder(&document_dir, &root, destination)
+    }))
+}
+
+/// 远程工作区渲染:图片占位符按远程 POSIX 路径解析,不做本地文件探测
+/// (存在性、类型与符号链接由 `read_image` 的远程通道在读取时判定)。
+pub fn render_document_remote(
+    source: &str,
+    document_path: &str,
+    workspace_root: &str,
+) -> Result<String, AppError> {
+    let root = crate::remote::path::normalize_remote_path(workspace_root)?;
+    let document = crate::remote::path::normalize_remote_path(document_path)?;
+    if !crate::remote::path::is_within_remote(&root, &document) {
+        return Err(AppError::new(
+            ErrorCode::OutsideWorkspace,
+            "路径不在当前工作区内，已拒绝访问",
+        ));
+    }
+    let document_dir = match document.rsplit_once('/') {
+        Some(("", _)) | None => "/".to_string(),
+        Some((parent, _)) => parent.to_string(),
+    };
+    Ok(render_with_image_placeholders(source, |destination| {
+        remote_image_placeholder(&document_dir, &root, destination)
+    }))
+}
+
+/// 共享的解析、图片改写与净化管线;`placeholder` 决定图片目标是否保留。
+fn render_with_image_placeholders<F>(source: &str, placeholder: F) -> String
+where
+    F: Fn(&str) -> Option<String>,
+{
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_STRIKETHROUGH);
@@ -46,7 +80,7 @@ pub fn render_document(
                 dest_url, title, ..
             }) => {
                 let (alt, next_index) = collect_image_alt(&events, index);
-                match local_image_placeholder(&document_dir, &root, dest_url.as_ref()) {
+                match placeholder(dest_url.as_ref()) {
                     Some(relative) => {
                         let mut tag = format!(
                             "<img data-local-image=\"{}\" alt=\"{}\"",
@@ -100,7 +134,7 @@ pub fn render_document(
 
     let mut html_output = String::with_capacity(source.len() * 2);
     html::push_html(&mut html_output, transformed.into_iter());
-    Ok(sanitize_html(&html_output))
+    sanitize_html(&html_output)
 }
 
 /// Apply the ammonia allow-list used for every rendered document.
@@ -202,6 +236,42 @@ fn local_image_placeholder(document_dir: &Path, root: &Path, destination: &str) 
     }
     let workspace_relative = canonical.strip_prefix(root).ok()?;
     Some(path_to_slash(workspace_relative))
+}
+
+/// 远程文档的图片目标:只接受工作区内的相对路径与白名单扩展名,产出
+/// 工作区相对斜杠路径供 `read_image` 的远程通道读取;存在性、类型与
+/// 符号链接由读取侧拒绝。
+fn remote_image_placeholder(document_dir: &str, root: &str, destination: &str) -> Option<String> {
+    let destination = destination.trim();
+    if destination.is_empty() || destination.contains(':') || destination.contains('\\') {
+        return None;
+    }
+    if destination.starts_with('/') {
+        return None;
+    }
+    for component in destination.split('/') {
+        match component {
+            "" | "." => {}
+            ".." => return None,
+            _ => {}
+        }
+    }
+    let extension = Path::new(destination)
+        .extension()
+        .and_then(|extension| extension.to_str())?;
+    crate::commands::image::image_mime_for_extension(extension)?;
+
+    let base = document_dir.trim_end_matches('/');
+    let joined = format!("{base}/{destination}");
+    let path = crate::remote::path::normalize_remote_path(&joined).ok()?;
+    if !crate::remote::path::is_within_remote(root, &path) {
+        return None;
+    }
+    if root == "/" {
+        Some(path.trim_start_matches('/').to_string())
+    } else {
+        path.strip_prefix(&format!("{root}/")).map(str::to_string)
+    }
 }
 
 fn is_http_url(url: &str) -> bool {

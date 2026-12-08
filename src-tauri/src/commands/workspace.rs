@@ -2,13 +2,18 @@
 
 use super::persistence::store_for;
 use crate::error::{AppError, ErrorCode};
-use crate::persistence::{self, PersistenceStore};
+use crate::persistence::{self, PersistenceStore, RegistryEntry};
+use crate::remote::connection::ConnectionOptions;
+use crate::remote::poll as remote_poll;
+use crate::remote::scan as remote_scan;
+use crate::remote::session::RemoteSession;
 use crate::scan::{ScanBatch, ScanObserver, ScanOptions, ScanWarning, TreeEntry, run_scan};
 use crate::security::path_guard::{canonicalize_workspace, display_path};
 use crate::state::{ActiveScan, AppState, WorkspaceRoot, WorkspaceStatus, now_millis};
 use crate::watch;
 use serde::Serialize;
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -20,6 +25,8 @@ pub struct WorkspaceResponse {
     pub display_path: String,
     pub opened_at: u64,
     pub status: WorkspaceStatus,
+    /// "local" 或 "remote";远程工作区只读。
+    pub kind: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -137,7 +144,12 @@ pub fn open_workspace_impl(
         .lock()
         .expect("scan exclude lock poisoned") = exclude_patterns;
 
-    *state.workspace.write().expect("workspace lock poisoned") = Some(WorkspaceRoot {
+    // 切换到本地工作区:关闭遗留的远程会话(连接生命周期跟随工作区)。
+    if let Ok(mut remote) = state.remote_session.try_lock() {
+        *remote = None;
+    }
+
+    *state.workspace.write().expect("workspace lock poisoned") = Some(WorkspaceRoot::Local {
         root_path: canonical.clone(),
         display_path: display.clone(),
         opened_at,
@@ -152,6 +164,7 @@ pub fn open_workspace_impl(
         display_path: display,
         opened_at,
         status: WorkspaceStatus::Idle,
+        kind: "local".into(),
     })
 }
 
@@ -291,7 +304,7 @@ pub fn cancel_scan_impl(state: &AppState, scan_id: String) -> Result<(), AppErro
 }
 
 #[tauri::command]
-pub fn open_workspace(
+pub async fn open_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
@@ -301,6 +314,8 @@ pub fn open_workspace(
     // 扫描(设计 D6);打开失败时旧工作区与旧监听保持不变。
     if result.is_ok() {
         resync_watch_session(&app, state.inner());
+        // 切换即断开旧远程会话:轮询已停,扫描/读取不再长期持有会话锁。
+        *state.remote_session.lock().await = None;
     }
     result
 }
@@ -308,6 +323,14 @@ pub fn open_workspace(
 /// 停旧监听、按当前工作区与排除规则启新监听(设计 D6/D9)。
 fn resync_watch_session(app: &AppHandle, state: &AppState) {
     if let Some(previous) = state.watch.lock().expect("watch lock poisoned").take() {
+        previous.stop();
+    }
+    if let Some(previous) = state
+        .remote_watch
+        .lock()
+        .expect("remote watch lock poisoned")
+        .take()
+    {
         previous.stop();
     }
     let workspace = state
@@ -318,6 +341,10 @@ fn resync_watch_session(app: &AppHandle, state: &AppState) {
     let Some(workspace) = workspace else {
         return;
     };
+    // 远程工作区使用轮询监听(任务 6),本地工作区沿用 notify 事件驱动。
+    let Some(root_path) = workspace.local_root().map(Path::to_path_buf) else {
+        return;
+    };
     let exclude = state
         .scan_exclude
         .lock()
@@ -325,18 +352,331 @@ fn resync_watch_session(app: &AppHandle, state: &AppState) {
         .clone();
     *state.watch.lock().expect("watch lock poisoned") = Some(watch::start_session(
         app.clone(),
-        workspace.root_path,
-        workspace.opened_at,
+        root_path,
+        workspace.opened_at(),
         exclude,
     ));
 }
 
+/// 启动远程轮询(任务 6):先建立基线(与随后首次扫描同一起点),再进入
+/// 周期循环;基线失败不阻塞打开,由首个成功周期补建并让前端刷新。
+async fn start_remote_watch(app: &AppHandle, state: &AppState) {
+    let Some((root, opened_at)) = ({
+        let workspace = state.workspace.read().expect("workspace lock poisoned");
+        workspace.as_ref().and_then(|workspace| {
+            workspace
+                .remote_ref()
+                .map(|(_, path)| (path.to_string(), workspace.opened_at()))
+        })
+    }) else {
+        return;
+    };
+    let exclude = state
+        .scan_exclude
+        .lock()
+        .expect("scan exclude lock poisoned")
+        .clone();
+    let watch = remote_poll::start_session(app.clone(), root, opened_at, exclude).await;
+    *state
+        .remote_watch
+        .lock()
+        .expect("remote watch lock poisoned") = Some(watch);
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RemoteOpenStagePayload<'a> {
+    connection_id: &'a str,
+    stage: &'a str,
+}
+
+fn emit_remote_stage(app: Option<&AppHandle>, connection_id: &str, stage: &str) {
+    if let Some(app) = app {
+        let _ = app.emit(
+            "remote://open-stage",
+            RemoteOpenStagePayload {
+                connection_id,
+                stage,
+            },
+        );
+    }
+}
+
+fn remote_display(user: &str, host: &str, port: u16, remote_path: &str) -> String {
+    if port == 22 {
+        format!("{user}@{host}  {remote_path}")
+    } else {
+        format!("{user}@{host}:{port}  {remote_path}")
+    }
+}
+
+/// 打开远程工作区:连接 → 验证远程目录 → 成功后清理旧状态并登记。
+/// 任一验证失败都不得改变当前工作区或最近记录(远程工作区规格)。
+pub async fn open_remote_workspace_impl(
+    state: &AppState,
+    store: &PersistenceStore,
+    connection_id: String,
+    remote_path: String,
+    emit_app: Option<&AppHandle>,
+) -> Result<WorkspaceResponse, AppError> {
+    let entry = store
+        .connection(&connection_id)
+        .ok_or_else(|| AppError::not_found("连接不存在"))?;
+    let remote_path = crate::remote::path::normalize_remote_path(&remote_path)?;
+
+    emit_remote_stage(emit_app, &connection_id, "connecting");
+    let options = ConnectionOptions {
+        host: entry.host.clone(),
+        port: entry.port,
+        user: entry.user.clone(),
+        auth: entry.auth,
+        key_path: entry.key_path.clone(),
+        secret: state.credentials.load(&connection_id),
+        expected_fingerprint: entry.host_key_fingerprint.clone(),
+    };
+    let session = RemoteSession::open(options).await?;
+
+    emit_remote_stage(emit_app, &connection_id, "verifying");
+    let attributes = session
+        .sftp()?
+        .symlink_metadata(&remote_path)
+        .await
+        .map_err(|error| {
+            AppError::new(
+                ErrorCode::NotADirectory,
+                format!("远程路径不存在或不是文件夹：{error}"),
+            )
+        })?;
+    if attributes.is_symlink() {
+        return Err(AppError::new(ErrorCode::NotAFile, "拒绝访问符号链接"));
+    }
+    if !attributes.is_dir() {
+        return Err(AppError::new(
+            ErrorCode::NotADirectory,
+            "远程路径不是文件夹",
+        ));
+    }
+
+    // 验证通过后才改变状态:旧扫描/编辑会话按打开语义清理。
+    if let Some(previous_scan) = state.scan.lock().expect("scan lock poisoned").take() {
+        previous_scan.cancel.store(true, Ordering::SeqCst);
+    }
+    // 新会话接管前停掉旧工作区的轮询,避免其以旧根路径继续对账。
+    if let Some(previous_watch) = state
+        .remote_watch
+        .lock()
+        .expect("remote watch lock poisoned")
+        .take()
+    {
+        previous_watch.stop();
+    }
+    *state
+        .edit_session
+        .lock()
+        .expect("edit session lock poisoned") = None;
+
+    let key = PersistenceStore::derive_remote_key(&connection_id, &remote_path);
+    let exclude = persistence::resolve_scan_exclude(store, &key);
+    *state
+        .scan_exclude
+        .lock()
+        .expect("scan exclude lock poisoned") = exclude;
+
+    let display = remote_display(&entry.user, &entry.host, entry.port, &remote_path);
+    let opened_at = now_millis();
+    {
+        let mut guard = state.remote_session.lock().await;
+        *guard = Some(session);
+    }
+    *state.workspace.write().expect("workspace lock poisoned") = Some(WorkspaceRoot::Remote {
+        connection_id: connection_id.clone(),
+        remote_path: remote_path.clone(),
+        display_path: display.clone(),
+        opened_at,
+        status: WorkspaceStatus::Idle,
+    });
+
+    // 打开成功即登记(去重置顶);登记失败降级忽略,不阻塞打开。
+    let _ = store.register_entry(RegistryEntry {
+        key,
+        display_path: display.clone(),
+        last_opened_at: opened_at,
+        connection_id: Some(connection_id.clone()),
+        remote_path: Some(remote_path.clone()),
+        unavailable: false,
+    });
+
+    emit_remote_stage(emit_app, &connection_id, "opened");
+    Ok(WorkspaceResponse {
+        root_path: remote_path,
+        display_path: display,
+        opened_at,
+        status: WorkspaceStatus::Idle,
+        kind: "remote".into(),
+    })
+}
+
 #[tauri::command]
-pub fn scan_workspace(
+pub async fn open_remote_workspace(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    connection_id: String,
+    remote_path: String,
+) -> Result<WorkspaceResponse, AppError> {
+    let result = open_remote_workspace_impl(
+        state.inner(),
+        store_for(&app),
+        connection_id,
+        remote_path,
+        Some(&app),
+    )
+    .await;
+    if result.is_ok() {
+        resync_watch_session(&app, state.inner());
+        start_remote_watch(&app, state.inner()).await;
+    }
+    result
+}
+
+/// 远程工作区扫描:在 tokio 任务中流式产出与本地相同的 scan:// 事件。
+pub async fn scan_remote_workspace_impl(
+    app: &AppHandle,
+    state: &AppState,
+) -> Result<ScanStartedResponse, AppError> {
+    let remote_root = {
+        let workspace = state.workspace.read().expect("workspace lock poisoned");
+        let workspace = workspace
+            .as_ref()
+            .ok_or_else(|| AppError::new(ErrorCode::NoWorkspace, "尚未打开工作区"))?;
+        workspace
+            .remote_ref()
+            .map(|(_, root)| root.to_string())
+            .ok_or_else(|| AppError::new(ErrorCode::NoWorkspace, "当前不是远程工作区"))?
+    };
+
+    let scan_id = uuid::Uuid::new_v4().to_string();
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut guard = state.scan.lock().expect("scan lock poisoned");
+        if let Some(previous) = guard.take() {
+            previous.cancel.store(true, Ordering::SeqCst);
+        }
+        *guard = Some(ActiveScan {
+            scan_id: scan_id.clone(),
+            root_path: PathBuf::from(&remote_root),
+            cancel: cancel.clone(),
+        });
+    }
+    state.set_workspace_status(WorkspaceStatus::Scanning);
+
+    let options = ScanOptions {
+        exclude: state
+            .scan_exclude
+            .lock()
+            .expect("scan exclude lock poisoned")
+            .clone(),
+    };
+
+    let app_handle = app.clone();
+    let task_scan_id = scan_id.clone();
+    tokio::spawn(async move {
+        let started_at = now_millis();
+        let _ = app_handle.emit(
+            "scan://started",
+            ScanStartedPayload {
+                scan_id: task_scan_id.clone(),
+                root_path: remote_root.clone(),
+                started_at,
+            },
+        );
+
+        let state = app_handle.state::<AppState>();
+        let mut observer = EventScanObserver {
+            app: app_handle.clone(),
+            scan_id: task_scan_id.clone(),
+        };
+
+        // 共享句柄:扫描期间不占用会话锁,轮询/读取不被阻塞。
+        let sftp = {
+            let guard = state.remote_session.lock().await;
+            guard.as_ref().and_then(|session| session.sftp().ok())
+        };
+        let Some(sftp) = sftp else {
+            finish_scan_state(&app_handle, &task_scan_id, WorkspaceStatus::Error);
+            let _ = app_handle.emit(
+                "scan://failed",
+                ScanFailedPayload {
+                    scan_id: task_scan_id,
+                    error: AppError::new(ErrorCode::ConnectionFailed, "远程连接已断开"),
+                },
+            );
+            return;
+        };
+        let outcome =
+            remote_scan::run_remote_scan(&sftp, &remote_root, &cancel, &mut observer, &options)
+                .await;
+
+        let elapsed_ms = now_millis().saturating_sub(started_at);
+        if let Some(error) = outcome.failure {
+            finish_scan_state(&app_handle, &task_scan_id, WorkspaceStatus::Error);
+            let _ = app_handle.emit(
+                "scan://failed",
+                ScanFailedPayload {
+                    scan_id: task_scan_id,
+                    error,
+                },
+            );
+            return;
+        }
+
+        let status = if outcome.cancelled {
+            WorkspaceStatus::Idle
+        } else {
+            WorkspaceStatus::Ready
+        };
+        finish_scan_state(&app_handle, &task_scan_id, status);
+        if outcome.cancelled {
+            let _ = app_handle.emit(
+                "scan://cancelled",
+                ScanCancelledPayload {
+                    scan_id: task_scan_id,
+                    files_found: outcome.files_found,
+                    elapsed_ms,
+                },
+            );
+        } else {
+            let _ = app_handle.emit(
+                "scan://finished",
+                ScanFinishedPayload {
+                    scan_id: task_scan_id,
+                    directories_scanned: outcome.directories_scanned,
+                    files_found: outcome.files_found,
+                    warning_count: outcome.warnings.len(),
+                    elapsed_ms,
+                },
+            );
+        }
+    });
+
+    Ok(ScanStartedResponse { scan_id })
+}
+
+#[tauri::command]
+pub async fn scan_workspace(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<ScanStartedResponse, AppError> {
-    scan_workspace_impl(&app, state.inner())
+    let is_remote = state
+        .workspace
+        .read()
+        .expect("workspace lock poisoned")
+        .as_ref()
+        .is_some_and(|workspace| workspace.remote_ref().is_some());
+    if is_remote {
+        scan_remote_workspace_impl(&app, state.inner()).await
+    } else {
+        scan_workspace_impl(&app, state.inner())
+    }
 }
 
 #[tauri::command]

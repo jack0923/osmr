@@ -2,6 +2,7 @@
 
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  RemoteOpenStage,
   ScanBatchEvent,
   ScanCancelledEvent,
   ScanFailedEvent,
@@ -59,6 +60,15 @@ export interface WatchEventHandlers {
   onRenamed?: (event: WatchRenamedEvent) => void;
   onChanged?: (event: WatchChangedEvent) => void;
   onRescan?: (event: WatchRescanEvent) => void;
+}
+
+/** 远程打开的阶段事件:连接 → 验证远程路径 → 完成。 */
+export function subscribeRemoteOpenStages(
+  handler: (event: RemoteOpenStage) => void,
+): Promise<UnlistenFn> {
+  return listen<RemoteOpenStage>("remote://open-stage", (event) =>
+    handler(event.payload),
+  );
 }
 
 /**

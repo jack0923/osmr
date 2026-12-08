@@ -4,8 +4,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   BeginEditResponse,
+  ConnectionEntry,
+  ConnectionInput,
+  ConnectionSaveResult,
+  CredentialPersistence,
   DocumentContent,
   ImageData,
+  ProbeResult,
   RenderResponse,
   SaveDocumentResponse,
   ScanIdResponse,
@@ -17,6 +22,59 @@ import type {
 /** 打开工作区;排除规则由后端从该工作区的持久化记录解析(workspace-persistence)。 */
 export function openWorkspace(path: string): Promise<WorkspaceInfo> {
   return invoke<WorkspaceInfo>("open_workspace", { path });
+}
+
+/** 打开远程工作区:后端先连接并验证远程目录,失败时当前工作区不变。 */
+export function openRemoteWorkspace(
+  connectionId: string,
+  remotePath: string,
+): Promise<WorkspaceInfo> {
+  return invoke<WorkspaceInfo>("open_remote_workspace", { connectionId, remotePath });
+}
+
+/** 标记远程条目不可用(启动自动恢复失败后的持久标记)。 */
+export function workspaceRegistryMarkUnavailable(key: string): Promise<void> {
+  return invoke<void>("workspace_registry_mark_unavailable", { key });
+}
+
+export function connectionsList(): Promise<ConnectionEntry[]> {
+  return invoke<ConnectionEntry[]>("connections_list");
+}
+
+export function connectionCreate(input: ConnectionInput): Promise<ConnectionSaveResult> {
+  return invoke<ConnectionSaveResult>("connection_create", { input });
+}
+
+export function connectionUpdate(input: ConnectionInput): Promise<ConnectionSaveResult> {
+  return invoke<ConnectionSaveResult>("connection_update", { input });
+}
+
+export function connectionDelete(id: string): Promise<boolean> {
+  return invoke<boolean>("connection_delete", { id });
+}
+
+export function connectionSetCredential(
+  id: string,
+  secret: string,
+): Promise<CredentialPersistence> {
+  return invoke<CredentialPersistence>("connection_set_credential", { id, secret });
+}
+
+/** 探针:认证并回报服务器指纹(首次连接确认用),不建立工作区。 */
+export function connectionProbe(id: string): Promise<ProbeResult> {
+  return invoke<ProbeResult>("connection_probe", { id });
+}
+
+/** 未保存连接的检测:直接使用表单输入建立一次连接,不写入注册表。 */
+export function connectionProbeInput(
+  input: ConnectionInput,
+): Promise<ProbeResult> {
+  return invoke<ProbeResult>("connection_probe_input", { input });
+}
+
+/** 用户确认后锁定主机指纹(TOFU)。 */
+export function connectionTrustHost(id: string, fingerprint: string): Promise<void> {
+  return invoke<void>("connection_trust_host", { id, fingerprint });
 }
 
 export function workspaceRegistry(): Promise<WorkspaceRegistryResponse> {

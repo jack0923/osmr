@@ -41,6 +41,7 @@ const WORKSPACE: WorkspaceInfo = {
   displayPath: "D:\\ws",
   openedAt: 42,
   status: "idle",
+  kind: "local",
 };
 
 function file(id: string, parentId: string | null = null): TreeEntry {

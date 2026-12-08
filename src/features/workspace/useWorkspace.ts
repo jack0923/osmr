@@ -49,7 +49,10 @@ export interface UseWorkspaceResult {
   /** 启动自动恢复带出的最后文档相对路径;App 消费后应立即 clear。 */
   restoredDocument: string | null;
   openFolderDialog: () => Promise<string | null>;
-  openWorkspace: (path: string) => Promise<boolean>;
+  openWorkspace: (path: string, options?: { quiet?: boolean }) => Promise<boolean>;
+  /** 打开远程工作区;失败时抛出原始 AppError(调用方按 code 分流提示)。 */
+  openRemoteWorkspace: (connectionId: string, remotePath: string) => Promise<void>;
+  refreshRegistry: () => Promise<void>;
   removeRecent: (key: string) => Promise<void>;
   clearRestoredDocument: () => void;
   refresh: () => Promise<void>;
@@ -254,29 +257,62 @@ export function useWorkspace(): UseWorkspaceResult {
     }
   }, []);
 
-  const openWorkspace = useCallback(
-    async (path: string): Promise<boolean> => {
-      setError(null);
+  // 打开成功后重置旧视图并启动扫描;失败路径不触碰当前工作区(规格:
+  // 打开失败时当前已打开的工作区不受影响)。
+  const applyOpenedWorkspace = useCallback(
+    async (info: WorkspaceInfo): Promise<boolean> => {
       setWarnings([]);
       setEntries([]);
       setProgress(EMPTY_PROGRESS);
       setIsScanning(false);
       setScanFinished(false);
       retireCurrentScan();
-      try {
-        const info = await commands.openWorkspace(path);
-        setWorkspace(info);
-        watchTokenRef.current = info.openedAt;
-        // 后端已完成登记,刷新最近列表使其顺序与内容保持最新。
-        void refreshRegistry();
-        return await startScan();
-      } catch (reason) {
-        setError(errorMessage(reason));
-        return false;
-      }
+      setWorkspace(info);
+      watchTokenRef.current = info.openedAt;
+      // 后端已完成登记,刷新最近列表使其顺序与内容保持最新;
+      // 等待刷新完成,确保选择器关闭后再次打开时条目状态已更新。
+      await refreshRegistry();
+      return await startScan();
     },
     [startScan, retireCurrentScan, refreshRegistry],
   );
+
+  const openWorkspace = useCallback(
+    async (path: string, options?: { quiet?: boolean }): Promise<boolean> => {
+      setError(null);
+      try {
+        const info = await commands.openWorkspace(path);
+        return await applyOpenedWorkspace(info);
+      } catch (reason) {
+        if (!options?.quiet) setError(errorMessage(reason));
+        return false;
+      }
+    },
+    [applyOpenedWorkspace],
+  );
+
+  const openRemoteWorkspace = useCallback(
+    async (connectionId: string, remotePath: string): Promise<void> => {
+      setError(null);
+      const info = await commands.openRemoteWorkspace(connectionId, remotePath);
+      await applyOpenedWorkspace(info);
+    },
+    [applyOpenedWorkspace],
+  );
+
+  // 启动恢复失败时持久标记远程条目不可用(规格:安静回退 + 不可用标记)。
+  const markUnavailable = useCallback(async (key: string): Promise<void> => {
+    try {
+      await commands.workspaceRegistryMarkUnavailable(key);
+    } catch {
+      // 标记失败不阻塞启动;下次读取注册表仍按持久状态展示。
+    }
+    setRecent((previous) =>
+      previous.map((entry) =>
+        entry.key === key ? { ...entry, available: false } : entry,
+      ),
+    );
+  }, []);
 
   // 启动恢复(workspace-persistence 规格):取最近且路径仍存在的一条自动
   // 打开;无记录、全部失效或注册表不可用时安静留在空状态。disposed 守卫
@@ -289,17 +325,29 @@ export function useWorkspace(): UseWorkspaceResult {
         if (disposed) return;
         setRecent(response.entries);
         const target = response.entries.find((entry) => entry.available);
-        if (target && (await openWorkspace(target.displayPath))) {
-          if (disposed) return;
-          // 连带恢复最后打开的文档(设计 D10):仅在启动自动恢复路径读取。
+        if (!target) return;
+
+        if (target.connectionId && target.remotePath) {
           try {
-            const value = await commands.workspaceDataGet(LAST_DOCUMENT_NAMESPACE);
-            if (disposed) return;
-            const relativePath = parseLastDocumentRecord(value);
-            if (relativePath) setRestoredDocument(relativePath);
-          } catch {
-            // 存储在读取时不可用:留在文档待选态,不产生报错。
+            await openRemoteWorkspace(target.connectionId, target.remotePath);
+          } catch (reason) {
+            // 远程恢复失败:安静回退空状态并标记条目不可用(规格)。
+            console.error("remote workspace restore failed", reason);
+            if (!disposed) await markUnavailable(target.key);
+            return;
           }
+        } else if (!(await openWorkspace(target.displayPath, { quiet: true }))) {
+          return;
+        }
+        if (disposed) return;
+        // 连带恢复最后打开的文档(设计 D10):仅在启动自动恢复路径读取。
+        try {
+          const value = await commands.workspaceDataGet(LAST_DOCUMENT_NAMESPACE);
+          if (disposed) return;
+          const relativePath = parseLastDocumentRecord(value);
+          if (relativePath) setRestoredDocument(relativePath);
+        } catch {
+          // 存储在读取时不可用:留在文档待选态,不产生报错。
         }
       } catch (reason) {
         // 安静回退空状态,不新增报错 UI(规格:恢复失败不阻塞启动)。
@@ -309,7 +357,7 @@ export function useWorkspace(): UseWorkspaceResult {
     return () => {
       disposed = true;
     };
-  }, [openWorkspace]);
+  }, [openWorkspace, openRemoteWorkspace, markUnavailable]);
 
   const refresh = useCallback(async (): Promise<void> => {
     if (!workspace) return;
@@ -376,6 +424,8 @@ export function useWorkspace(): UseWorkspaceResult {
     restoredDocument,
     openFolderDialog,
     openWorkspace,
+    openRemoteWorkspace,
+    refreshRegistry,
     removeRecent,
     clearRestoredDocument,
     refresh,

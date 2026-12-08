@@ -9,6 +9,8 @@ use crate::error::{AppError, ErrorCode};
 use crate::security::path_guard::{has_parent_dir, has_root_component, is_within};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
+use russh_sftp::client::error::Error as SftpError;
+use russh_sftp::protocol::StatusCode;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -133,6 +135,92 @@ pub fn read_image_relative(root: &Path, relative: &str) -> Result<ImageData, App
     })
 }
 
+fn map_remote_image_error(error: SftpError) -> AppError {
+    match &error {
+        SftpError::Status(status) if status.status_code == StatusCode::NoSuchFile => {
+            AppError::not_found("图片文件不存在")
+        }
+        SftpError::Status(status) if status.status_code == StatusCode::PermissionDenied => {
+            AppError::new(ErrorCode::IoError, "远程读取被拒绝：权限不足")
+        }
+        _ => AppError::new(
+            ErrorCode::ConnectionFailed,
+            format!("远程读取失败：{error}"),
+        ),
+    }
+}
+
+/// 远程工作区图片读取:同一约束集(相对路径、拒链、类型白名单、32 MiB)。
+pub async fn read_image_remote_impl(
+    state: &AppState,
+    relative: String,
+) -> Result<ImageData, AppError> {
+    let remote_root = {
+        let workspace = state.workspace.read().expect("workspace lock poisoned");
+        let workspace = workspace
+            .as_ref()
+            .ok_or_else(|| AppError::new(ErrorCode::NoWorkspace, "尚未打开工作区"))?;
+        workspace
+            .remote_ref()
+            .map(|(_, root)| root.to_string())
+            .ok_or_else(|| AppError::new(ErrorCode::NoWorkspace, "当前不是远程工作区"))?
+    };
+    let remote_path = crate::remote::path::resolve_relative_in_remote(&remote_root, &relative)?;
+    let extension = Path::new(&remote_path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default();
+    let mime = image_mime_for_extension(extension).ok_or_else(|| {
+        AppError::new(
+            ErrorCode::UnsupportedMediaType,
+            "不支持的图片类型（仅允许 png/jpg/jpeg/gif/webp/bmp/ico/avif/svg）",
+        )
+    })?;
+
+    // 取得共享句柄后立即释放会话锁:读取期间不阻塞轮询/扫描。
+    let sftp = {
+        let guard = state.remote_session.lock().await;
+        guard
+            .as_ref()
+            .and_then(|session| session.sftp().ok())
+            .ok_or_else(|| AppError::new(ErrorCode::ConnectionFailed, "远程连接已断开"))?
+    };
+
+    let attributes = sftp
+        .symlink_metadata(&remote_path)
+        .await
+        .map_err(map_remote_image_error)?;
+    if attributes.is_symlink() || !attributes.is_regular() {
+        return Err(AppError::new(
+            ErrorCode::NotAFile,
+            "图片目标不是普通文件（可能是目录或符号链接）",
+        ));
+    }
+    if attributes.size.unwrap_or(0) > MAX_IMAGE_BYTES {
+        return Err(AppError::new(
+            ErrorCode::FileTooLarge,
+            format!("图片超过 {} MiB 上限", MAX_IMAGE_BYTES / (1024 * 1024)),
+        ));
+    }
+
+    let bytes = sftp
+        .read(&remote_path)
+        .await
+        .map_err(map_remote_image_error)?;
+    if bytes.len() as u64 > MAX_IMAGE_BYTES {
+        return Err(AppError::new(
+            ErrorCode::FileTooLarge,
+            "图片超过 32 MiB 上限",
+        ));
+    }
+
+    Ok(ImageData {
+        mime: mime.to_string(),
+        size_bytes: bytes.len() as u64,
+        data_base64: BASE64.encode(bytes),
+    })
+}
+
 pub fn read_image_impl(state: &AppState, path: String) -> Result<ImageData, AppError> {
     let root = state
         .current_root()
@@ -141,6 +229,16 @@ pub fn read_image_impl(state: &AppState, path: String) -> Result<ImageData, AppE
 }
 
 #[tauri::command]
-pub fn read_image(state: State<'_, AppState>, path: String) -> Result<ImageData, AppError> {
-    read_image_impl(state.inner(), path)
+pub async fn read_image(state: State<'_, AppState>, path: String) -> Result<ImageData, AppError> {
+    let is_remote = state
+        .workspace
+        .read()
+        .expect("workspace lock poisoned")
+        .as_ref()
+        .is_some_and(|workspace| workspace.remote_ref().is_some());
+    if is_remote {
+        read_image_remote_impl(state.inner(), path).await
+    } else {
+        read_image_impl(state.inner(), path)
+    }
 }

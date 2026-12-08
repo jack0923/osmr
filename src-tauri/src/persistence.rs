@@ -25,6 +25,7 @@ pub const SCAN_EXCLUDE_NAMESPACE: &str = "scan-exclude";
 pub const KEY_HEX_LENGTH: usize = 32;
 
 const REGISTRY_FILE_NAME: &str = "registry.json";
+const CONNECTIONS_FILE_NAME: &str = "connections.json";
 const WORKSPACES_DIR_NAME: &str = "workspaces";
 const DATA_FILE_NAME: &str = "data.json";
 const STORE_VERSION: u32 = 1;
@@ -54,6 +55,16 @@ pub struct RegistryEntry {
     pub key: String,
     pub display_path: String,
     pub last_opened_at: u64,
+    /// 远程条目所属连接;本地条目为 None(旧数据可缺省)。
+    #[serde(default)]
+    pub connection_id: Option<String>,
+    /// 远程条目的规范化远程路径;本地条目为 None(旧数据可缺省)。
+    #[serde(default)]
+    pub remote_path: Option<String>,
+    /// 远程条目在最近一次自动恢复中不可达的标记;成功打开即清除。
+    /// 本地条目的可用性由读取时的磁盘探测决定,不使用此标记。
+    #[serde(default)]
+    pub unavailable: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -61,6 +72,48 @@ struct RegistryFile {
     version: u32,
     #[serde(default)]
     entries: Vec<RegistryEntry>,
+}
+
+/// 连接认证方式;新增方式时旧数据按默认(密码)读取。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum ConnectionAuth {
+    #[default]
+    Password,
+    KeyFile,
+}
+
+/// 远程连接条目:只含非敏感元数据,凭据由系统安全存储另行保管。
+/// 新增字段一律带 `serde(default)`,旧版本数据可被新版本读取。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionEntry {
+    pub id: String,
+    pub host: String,
+    #[serde(default = "default_ssh_port")]
+    pub port: u16,
+    pub user: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub auth: ConnectionAuth,
+    /// 密钥文件认证时本机私钥路径(不落凭据)。
+    #[serde(default)]
+    pub key_path: Option<String>,
+    /// TOFU 主机指纹:首次连接确认后锁定,之后变更一律拒绝。
+    #[serde(default)]
+    pub host_key_fingerprint: Option<String>,
+}
+
+fn default_ssh_port() -> u16 {
+    22
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct ConnectionsFile {
+    version: u32,
+    #[serde(default)]
+    entries: Vec<ConnectionEntry>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -97,7 +150,17 @@ impl PersistenceStore {
     /// 文件名不泄露路径,key 本身不含任何文件名字符;路径写法差异由
     /// canonicalize 归一,同一工作区永远派生同一 key。
     pub fn derive_key(canonical: &Path) -> String {
-        let digest = Sha256::digest(canonical.as_os_str().as_encoded_bytes());
+        Self::derive_identity_key(canonical.as_os_str().as_encoded_bytes())
+    }
+
+    /// 远程工作区身份键:由"连接标识 + 规范化远程路径"经同一派生管线生成。
+    /// 连接或路径任一不同即为不同工作区;同一组合永远派生同一 key。
+    pub fn derive_remote_key(connection_id: &str, remote_path: &str) -> String {
+        Self::derive_identity_key(format!("remote:{connection_id}:{remote_path}").as_bytes())
+    }
+
+    fn derive_identity_key(identity: &[u8]) -> String {
+        let digest = Sha256::digest(identity);
         let mut key = String::with_capacity(KEY_HEX_LENGTH);
         for byte in digest.iter().take(KEY_HEX_LENGTH / 2) {
             write!(&mut key, "{byte:02x}").expect("writing into a String cannot fail");
@@ -116,6 +179,65 @@ impl PersistenceStore {
             .join(DATA_FILE_NAME)
     }
 
+    fn connections_path(&self) -> PathBuf {
+        self.root.join(CONNECTIONS_FILE_NAME)
+    }
+
+    /// 全部连接条目(按创建顺序);文件缺失或损坏时为空。
+    pub fn read_connections(&self) -> Vec<ConnectionEntry> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        match read_envelope::<ConnectionsFile>(&self.connections_path()) {
+            Ok(Some(file)) => file.entries,
+            _ => Vec::new(),
+        }
+    }
+
+    pub fn connection(&self, id: &str) -> Option<ConnectionEntry> {
+        self.read_connections()
+            .into_iter()
+            .find(|entry| entry.id == id)
+    }
+
+    /// 新增连接;id 重复视为编程错误并拒绝。
+    pub fn insert_connection(&self, entry: ConnectionEntry) -> Result<(), AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let mut file =
+            read_envelope::<ConnectionsFile>(&self.connections_path())?.unwrap_or_default();
+        if file.entries.iter().any(|existing| existing.id == entry.id) {
+            return Err(AppError::new(
+                ErrorCode::StoreWriteFailed,
+                "连接已存在，无法重复创建",
+            ));
+        }
+        file.entries.push(entry);
+        write_envelope(&self.connections_path(), &mut file)
+    }
+
+    /// 按 id 整体替换连接;不存在时返回 NOT_FOUND。
+    pub fn update_connection(&self, entry: ConnectionEntry) -> Result<(), AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let mut file =
+            read_envelope::<ConnectionsFile>(&self.connections_path())?.unwrap_or_default();
+        let Some(existing) = file.entries.iter_mut().find(|item| item.id == entry.id) else {
+            return Err(AppError::not_found("连接不存在"));
+        };
+        *existing = entry;
+        write_envelope(&self.connections_path(), &mut file)
+    }
+
+    /// 删除连接并返回被删除的条目;不存在视为成功(幂等)。
+    pub fn remove_connection(&self, id: &str) -> Result<Option<ConnectionEntry>, AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let mut file =
+            read_envelope::<ConnectionsFile>(&self.connections_path())?.unwrap_or_default();
+        let Some(index) = file.entries.iter().position(|entry| entry.id == id) else {
+            return Ok(None);
+        };
+        let removed = file.entries.remove(index);
+        write_envelope(&self.connections_path(), &mut file)?;
+        Ok(Some(removed))
+    }
+
     /// 最近工作区列表(数组首项为最近);文件缺失、损坏或版本不符时为空。
     pub fn read_registry(&self) -> Vec<RegistryEntry> {
         let _guard = self.guard.lock().expect("persistence lock poisoned");
@@ -125,27 +247,80 @@ impl PersistenceStore {
         }
     }
 
-    /// 登记一次打开:同 key 去重置顶,超出上限淘汰最旧,原子写。
+    /// 登记一次本地打开:同 key 去重置顶,超出上限淘汰最旧,原子写。
     pub fn register(
         &self,
         key: String,
         display_path: String,
         last_opened_at: u64,
     ) -> Result<(), AppError> {
+        self.register_entry(RegistryEntry {
+            key,
+            display_path,
+            last_opened_at,
+            connection_id: None,
+            remote_path: None,
+            unavailable: false,
+        })
+    }
+
+    /// 登记任意形态条目(本地或远程):同 key 去重置顶,超出上限淘汰最旧。
+    /// 成功打开即清除该条目的不可用标记。
+    pub fn register_entry(&self, mut entry: RegistryEntry) -> Result<(), AppError> {
+        entry.unavailable = false;
         let _guard = self.guard.lock().expect("persistence lock poisoned");
         let mut registry =
             read_envelope::<RegistryFile>(&self.registry_path())?.unwrap_or_default();
-        registry.entries.retain(|entry| entry.key != key);
-        registry.entries.insert(
-            0,
-            RegistryEntry {
-                key,
-                display_path,
-                last_opened_at,
-            },
-        );
+        registry
+            .entries
+            .retain(|existing| existing.key != entry.key);
+        registry.entries.insert(0, entry);
         registry.entries.truncate(MAX_REGISTRY_ENTRIES);
         write_envelope(&self.registry_path(), &mut registry)
+    }
+
+    /// 标记某条目的自动恢复不可用(远程连接失败);未知 key 视为成功。
+    pub fn mark_unavailable(&self, key: &str) -> Result<(), AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let mut registry =
+            read_envelope::<RegistryFile>(&self.registry_path())?.unwrap_or_default();
+        let Some(entry) = registry.entries.iter_mut().find(|entry| entry.key == key) else {
+            return Ok(());
+        };
+        entry.unavailable = true;
+        write_envelope(&self.registry_path(), &mut registry)
+    }
+
+    /// 删除属于某连接的全部工作区条目及其私有数据,返回被删除条目的 key。
+    /// 与"移除条目"语义一致:条目消失,其私有数据一并删除。
+    pub fn remove_entries_for_connection(
+        &self,
+        connection_id: &str,
+    ) -> Result<Vec<String>, AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let mut registry =
+            read_envelope::<RegistryFile>(&self.registry_path())?.unwrap_or_default();
+        let removed: Vec<String> = registry
+            .entries
+            .iter()
+            .filter(|entry| entry.connection_id.as_deref() == Some(connection_id))
+            .map(|entry| entry.key.clone())
+            .collect();
+        if removed.is_empty() {
+            return Ok(Vec::new());
+        }
+        registry
+            .entries
+            .retain(|entry| entry.connection_id.as_deref() != Some(connection_id));
+        write_envelope(&self.registry_path(), &mut registry)?;
+        for key in &removed {
+            match fs::remove_file(self.workspace_path(key)) {
+                Ok(()) => {}
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+                Err(err) => return Err(AppError::io(&err)),
+            }
+        }
+        Ok(removed)
     }
 
     /// 移除条目连同其数据文件;条目或数据文件不存在同样视为成功(幂等)。
@@ -298,6 +473,15 @@ impl EnvelopeVersion for WorkspaceDataFile {
     }
 }
 
+impl EnvelopeVersion for ConnectionsFile {
+    fn version(&self) -> u32 {
+        self.version
+    }
+    fn set_version(&mut self, version: u32) {
+        self.version = version;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,6 +505,26 @@ mod tests {
             key,
             PersistenceStore::derive_key(Path::new(r"D:\projects\other"))
         );
+    }
+
+    #[test]
+    fn remote_identity_keys_are_stable_and_distinct() {
+        let key = PersistenceStore::derive_remote_key("conn-1", "/srv/project");
+        assert_eq!(key.len(), KEY_HEX_LENGTH);
+        assert!(key.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        assert_eq!(
+            key,
+            PersistenceStore::derive_remote_key("conn-1", "/srv/project")
+        );
+        assert_ne!(
+            key,
+            PersistenceStore::derive_remote_key("conn-2", "/srv/project")
+        );
+        assert_ne!(
+            key,
+            PersistenceStore::derive_remote_key("conn-1", "/srv/other")
+        );
+        assert_ne!(key, PersistenceStore::derive_key(Path::new("/srv/project")));
     }
 
     #[test]
@@ -461,6 +665,191 @@ mod tests {
             reopened.workspace_data_get("k1", "note").unwrap(),
             Some(json!({"v": 1}))
         );
+    }
+
+    fn sample_connection(id: &str) -> ConnectionEntry {
+        ConnectionEntry {
+            id: id.into(),
+            host: "build-01".into(),
+            port: 22,
+            user: "dev".into(),
+            name: None,
+            auth: ConnectionAuth::Password,
+            key_path: None,
+            host_key_fingerprint: None,
+        }
+    }
+
+    #[test]
+    fn connections_crud_roundtrip_and_persist() {
+        let (dir, store) = temp_store();
+        let mut entry = sample_connection("c1");
+        entry.name = Some("构建机".into());
+        entry.host_key_fingerprint = Some("SHA256:abc".into());
+        store.insert_connection(entry.clone()).unwrap();
+        store.insert_connection(sample_connection("c2")).unwrap();
+
+        assert_eq!(store.read_connections().len(), 2);
+        assert_eq!(store.connection("c1"), Some(entry.clone()));
+
+        let mut updated = entry.clone();
+        updated.host = "build-02".into();
+        updated.port = 2222;
+        store.update_connection(updated.clone()).unwrap();
+
+        let reopened = PersistenceStore::at(dir.path().to_path_buf());
+        assert_eq!(reopened.connection("c1"), Some(updated));
+
+        let removed = store.remove_connection("c1").unwrap();
+        assert!(removed.is_some());
+        assert_eq!(store.connection("c1"), None);
+        assert_eq!(store.remove_connection("c1").unwrap(), None);
+    }
+
+    #[test]
+    fn removing_a_connection_cascades_entries_and_data() {
+        let (dir, store) = temp_store();
+        store
+            .register_entry(RegistryEntry {
+                key: "r1".into(),
+                display_path: "dev@build-01  /srv/project".into(),
+                last_opened_at: 1,
+                connection_id: Some("conn-1".into()),
+                remote_path: Some("/srv/project".into()),
+                unavailable: false,
+            })
+            .unwrap();
+        store.register("l1".into(), "D:\\local".into(), 2).unwrap();
+        store
+            .register_entry(RegistryEntry {
+                key: "r2".into(),
+                display_path: "dev@build-02  /srv/other".into(),
+                last_opened_at: 3,
+                connection_id: Some("conn-2".into()),
+                remote_path: Some("/srv/other".into()),
+                unavailable: false,
+            })
+            .unwrap();
+        store
+            .workspace_data_set("r1", "note", json!("remote data"))
+            .unwrap();
+
+        let removed = store.remove_entries_for_connection("conn-1").unwrap();
+        assert_eq!(removed, vec!["r1"]);
+
+        let entries = store.read_registry();
+        assert_eq!(entries.len(), 2, "other entries survive");
+        assert!(entries.iter().all(|entry| entry.key != "r1"));
+        assert_eq!(
+            store.workspace_data_get("r1", "note").unwrap(),
+            None,
+            "private data deleted with the entry"
+        );
+        assert!(
+            !dir.path()
+                .join(WORKSPACES_DIR_NAME)
+                .join("r1")
+                .join(DATA_FILE_NAME)
+                .exists()
+        );
+        assert!(
+            store
+                .remove_entries_for_connection("conn-1")
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn unavailable_mark_roundtrips_and_register_clears_it() {
+        let (_, store) = temp_store();
+        let entry = RegistryEntry {
+            key: "r1".into(),
+            display_path: "dev@build-01  /srv".into(),
+            last_opened_at: 1,
+            connection_id: Some("conn-1".into()),
+            remote_path: Some("/srv".into()),
+            unavailable: false,
+        };
+        store.register_entry(entry.clone()).unwrap();
+        store.mark_unavailable("r1").unwrap();
+        assert!(store.read_registry()[0].unavailable);
+        store.mark_unavailable("unknown-key").unwrap();
+
+        // 成功打开(重新登记)即清除不可用标记。
+        store.register_entry(entry).unwrap();
+        assert!(!store.read_registry()[0].unavailable);
+    }
+
+    #[test]
+    fn legacy_registry_without_new_fields_reads_with_defaults() {
+        let (dir, store) = temp_store();
+        fs::write(
+            dir.path().join(REGISTRY_FILE_NAME),
+            serde_json::to_vec(&json!({
+                "version": 1,
+                "entries": [{
+                    "key": "legacy-key",
+                    "displayPath": "D:\\old",
+                    "lastOpenedAt": 1
+                }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let entries = store.read_registry();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].key, "legacy-key");
+        assert_eq!(entries[0].connection_id, None);
+        assert_eq!(entries[0].remote_path, None);
+        assert!(!entries[0].unavailable);
+    }
+
+    #[test]
+    fn duplicate_connection_id_is_rejected() {
+        let (_, store) = temp_store();
+        store.insert_connection(sample_connection("c1")).unwrap();
+        let err = store
+            .insert_connection(sample_connection("c1"))
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::StoreWriteFailed);
+        assert_eq!(store.read_connections().len(), 1);
+    }
+
+    #[test]
+    fn update_unknown_connection_reports_not_found() {
+        let (_, store) = temp_store();
+        let err = store
+            .update_connection(sample_connection("missing"))
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::NotFound);
+    }
+
+    #[test]
+    fn connections_file_tolerates_corruption_and_legacy_fields() {
+        let (dir, store) = temp_store();
+        fs::write(dir.path().join(CONNECTIONS_FILE_NAME), "{bad json").unwrap();
+        assert!(store.read_connections().is_empty());
+
+        store.insert_connection(sample_connection("c1")).unwrap();
+        assert_eq!(store.read_connections().len(), 1);
+
+        // 旧数据缺少可选字段与 port 时按默认读取。
+        fs::write(
+            dir.path().join(CONNECTIONS_FILE_NAME),
+            serde_json::to_vec(&json!({
+                "version": 1,
+                "entries": [{ "id": "legacy", "host": "h", "user": "u" }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let entries = store.read_connections();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].port, 22);
+        assert_eq!(entries[0].auth, ConnectionAuth::Password);
+        assert_eq!(entries[0].name, None);
+        assert_eq!(entries[0].host_key_fingerprint, None);
     }
 
     #[test]

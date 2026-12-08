@@ -1598,56 +1598,311 @@ textarea {
   white-space: pre-wrap;
 }
 
-/* ---- Recent workspaces (workspace-persistence) ---- */
+/* ---- Workspace picker (remote-workspace D9) ---- */
 
-.recent-workspaces {
-  width: 100%;
-  max-width: 460px;
-  margin: 20px auto 0;
+.workspace-picker {
+  width: min(560px, 100%);
+  max-height: min(76vh, 680px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
 }
 
-.recent-workspaces-title {
-  margin: 0 0 6px;
+/* 标题与底部操作固定,仅中部内容滚动。 */
+.picker-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.picker-actions,
+.picker-remote-actions {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+.picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.picker-title-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.picker-title-group h2 {
+  margin: 0;
+}
+
+.picker-section-title {
+  margin: 0;
   color: var(--role-text-muted);
   font-size: 12px;
 }
 
-.recent-workspaces-list {
+.picker-welcome,
+.picker-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--role-text-soft);
+}
+
+.picker-recent-list,
+.picker-connections {
   margin: 0;
   padding: 0;
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.recent-workspace-item {
+.picker-recent-item,
+.picker-connection-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
+  gap: 2px;
   border-radius: 6px;
 }
 
-.recent-workspace-item:hover {
+.picker-recent-item:hover,
+.picker-connection-item:hover {
   background: var(--role-surface-muted);
 }
 
-.recent-workspace-name {
+.picker-recent-row,
+.picker-connection-select {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
+  cursor: pointer;
+}
+
+.picker-recent-row:focus-visible,
+.picker-connection-select:focus-visible {
+  outline: 2px solid var(--role-primary-soft);
+  outline-offset: -2px;
+}
+
+.picker-recent-item[data-active="true"] {
+  background: var(--role-surface-muted);
+  box-shadow: inset 2px 0 var(--role-primary);
+}
+
+.picker-recent-row:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.picker-row-icon {
+  display: grid;
+  place-items: center;
+  color: var(--role-text-muted);
+}
+
+.picker-row-text,
+.picker-connection-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.picker-row-name,
+.picker-connection-name {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 13.5px;
 }
 
-.recent-workspace-name:disabled {
-  color: var(--role-text-muted);
-  cursor: default;
-}
-
-.recent-workspace-meta {
+.picker-row-meta,
+.picker-connection-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--role-text-muted);
   font-size: 12px;
-  white-space: nowrap;
+}
+
+.picker-row-error {
+  color: var(--role-danger);
+  font-size: 12px;
+  white-space: normal;
+}
+
+.picker-row-remove {
+  opacity: 0;
+}
+
+.picker-recent-item:hover .picker-row-remove,
+.picker-row-remove:focus-visible {
+  opacity: 1;
+}
+
+.picker-connection-item[data-selected="true"],
+.picker-connection-item[data-selected="true"]:hover {
+  background: var(--role-primary-soft);
+}
+
+.picker-lock {
+  flex-shrink: 0;
+  color: var(--role-text-muted);
+}
+
+.picker-add-connection {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.picker-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.picker-remote-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.picker-remote-actions .picker-field {
+  flex: 1;
+}
+
+.picker-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--role-text-muted);
+}
+
+.picker-field input,
+.picker-field select {
+  padding: 7px 9px;
+  border: 1px solid var(--role-line);
+  border-radius: var(--radius);
+  background: var(--role-surface);
+  color: var(--role-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.picker-field input:focus,
+.picker-field select:focus {
+  outline: none;
+  border-color: var(--role-line-strong);
+  box-shadow: 0 0 0 2px var(--role-primary-soft);
+}
+
+.picker-field-narrow {
+  max-width: 96px;
+}
+
+.picker-field-wide {
+  grid-column: 1 / -1;
+}
+
+.picker-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--role-line);
+  border-radius: var(--radius);
+  background: var(--role-surface-muted);
+}
+
+.picker-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+
+.picker-inline-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.picker-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--role-line);
+  border-radius: var(--radius);
+  background: var(--role-surface-muted);
+}
+
+.picker-confirm p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--role-text-soft);
+}
+
+.picker-fingerprint {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--role-surface);
+  color: var(--role-text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.picker-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--role-danger-soft);
+  color: var(--role-danger);
+  font-size: 12.5px;
+}
+
+.picker-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--role-notice-soft);
+  color: var(--role-notice-strong);
+  font-size: 12.5px;
+}
+
+.picker-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--role-text-muted);
+  font-size: 12.5px;
 }
 
 /* ---- Toast (ui-component-baseline) ---- */

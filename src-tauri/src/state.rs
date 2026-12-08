@@ -2,10 +2,11 @@
 //! scan control handle, and the at-most-one edit session.
 
 use crate::fonts::SystemFontFamily;
+use crate::remote::credentials::Credentials;
 use crate::security::edit_session::EditSession;
 use crate::watch::ActiveWatch;
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -20,14 +21,95 @@ pub enum WorkspaceStatus {
 }
 
 /// The user-authorized workspace root; the permission boundary for all IO.
+/// 二态:本地(规范化路径)或远程(连接标识 + 规范化远程路径)。
 #[derive(Debug, Clone)]
-pub struct WorkspaceRoot {
-    /// Canonicalized absolute root used for every containment check.
-    pub root_path: PathBuf,
-    /// Original path as chosen by the user (for display).
-    pub display_path: String,
-    pub opened_at: u64,
-    pub status: WorkspaceStatus,
+pub enum WorkspaceRoot {
+    Local {
+        /// Canonicalized absolute root used for every containment check.
+        root_path: PathBuf,
+        /// Original path as chosen by the user (for display).
+        display_path: String,
+        opened_at: u64,
+        status: WorkspaceStatus,
+    },
+    Remote {
+        /// 连接注册表中的连接标识。
+        connection_id: String,
+        /// 规范化 POSIX 远程根路径。
+        remote_path: String,
+        /// 展示用 `user@host  /path`。
+        display_path: String,
+        opened_at: u64,
+        status: WorkspaceStatus,
+    },
+}
+
+impl WorkspaceRoot {
+    pub fn display_path(&self) -> &str {
+        match self {
+            WorkspaceRoot::Local { display_path, .. }
+            | WorkspaceRoot::Remote { display_path, .. } => display_path,
+        }
+    }
+
+    pub fn opened_at(&self) -> u64 {
+        match self {
+            WorkspaceRoot::Local { opened_at, .. } | WorkspaceRoot::Remote { opened_at, .. } => {
+                *opened_at
+            }
+        }
+    }
+
+    pub fn status(&self) -> WorkspaceStatus {
+        match self {
+            WorkspaceRoot::Local { status, .. } | WorkspaceRoot::Remote { status, .. } => *status,
+        }
+    }
+
+    pub fn set_status(&mut self, next: WorkspaceStatus) {
+        match self {
+            WorkspaceRoot::Local { status, .. } | WorkspaceRoot::Remote { status, .. } => {
+                *status = next;
+            }
+        }
+    }
+
+    /// 本地工作区根(远程工作区返回 None)。
+    pub fn local_root(&self) -> Option<&Path> {
+        match self {
+            WorkspaceRoot::Local { root_path, .. } => Some(root_path),
+            WorkspaceRoot::Remote { .. } => None,
+        }
+    }
+
+    /// 远程工作区身份(连接标识, 规范化远程路径);本地返回 None。
+    pub fn remote_ref(&self) -> Option<(&str, &str)> {
+        match self {
+            WorkspaceRoot::Remote {
+                connection_id,
+                remote_path,
+                ..
+            } => Some((connection_id, remote_path)),
+            WorkspaceRoot::Local { .. } => None,
+        }
+    }
+
+    /// 工作区身份键:本地由规范化路径派生,远程由连接 + 远程路径派生,
+    /// 共用 `PersistenceStore` 的同一 SHA-256 管线。
+    pub fn identity_key(&self) -> String {
+        match self {
+            WorkspaceRoot::Local { root_path, .. } => {
+                crate::persistence::PersistenceStore::derive_key(root_path)
+            }
+            WorkspaceRoot::Remote {
+                connection_id,
+                remote_path,
+                ..
+            } => {
+                crate::persistence::PersistenceStore::derive_remote_key(connection_id, remote_path)
+            }
+        }
+    }
 }
 
 /// Handle to the currently running scan.
@@ -51,6 +133,15 @@ pub struct AppState {
     /// the workspace's persisted scan-exclude record (presets when absent)
     /// and applied by the next scan (project-level policy).
     pub scan_exclude: Mutex<Vec<String>>,
+    /// 远程连接凭据(系统凭据管理器 + 会话缓存回退)。
+    pub credentials: Credentials,
+    /// 当前远程工作区的会话(本地工作区时为 None);关闭/切换即丢弃断开。
+    pub remote_session: tokio::sync::Mutex<Option<crate::remote::session::RemoteSession>>,
+    /// 当前远程工作区的轮询监听;本地工作区或未打开时为 None。
+    pub remote_watch: Mutex<Option<crate::remote::poll::RemoteWatch>>,
+    /// 主窗口是否失焦:失焦时远程轮询降频(workspace-watching 规格)。
+    /// 取反存储使 `Default` 即"聚焦"。
+    pub window_blurred: AtomicBool,
 }
 
 impl AppState {
@@ -59,12 +150,22 @@ impl AppState {
         self.scan.lock().expect("scan lock poisoned").is_some()
     }
 
+    /// 当前本地工作区根;远程工作区或未打开时返回 None。
     pub fn current_root(&self) -> Option<PathBuf> {
         self.workspace
             .read()
             .expect("workspace lock poisoned")
             .as_ref()
-            .map(|workspace| workspace.root_path.clone())
+            .and_then(|workspace| workspace.local_root().map(Path::to_path_buf))
+    }
+
+    /// 当前工作区的身份键(本地/远程二态,共用派生管线)。
+    pub fn current_workspace_key(&self) -> Option<String> {
+        self.workspace
+            .read()
+            .expect("workspace lock poisoned")
+            .as_ref()
+            .map(WorkspaceRoot::identity_key)
     }
 
     pub fn set_workspace_status(&self, status: WorkspaceStatus) {
@@ -74,7 +175,7 @@ impl AppState {
             .expect("workspace lock poisoned")
             .as_mut()
         {
-            workspace.status = status;
+            workspace.set_status(status);
         }
     }
 }
@@ -85,4 +186,58 @@ pub fn now_millis() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as u64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::persistence::PersistenceStore;
+
+    #[test]
+    fn workspace_identity_keys_are_two_state() {
+        let local = WorkspaceRoot::Local {
+            root_path: PathBuf::from(r"D:\projects\osmr"),
+            display_path: r"D:\projects\osmr".into(),
+            opened_at: 1,
+            status: WorkspaceStatus::Ready,
+        };
+        assert_eq!(
+            local.identity_key(),
+            PersistenceStore::derive_key(&PathBuf::from(r"D:\projects\osmr")),
+            "local identity keeps the existing derivation"
+        );
+        assert!(local.local_root().is_some());
+        assert_eq!(local.remote_ref(), None);
+
+        let remote = WorkspaceRoot::Remote {
+            connection_id: "conn-1".into(),
+            remote_path: "/srv/project".into(),
+            display_path: "dev@build-01  /srv/project".into(),
+            opened_at: 2,
+            status: WorkspaceStatus::Idle,
+        };
+        assert_eq!(
+            remote.identity_key(),
+            PersistenceStore::derive_remote_key("conn-1", "/srv/project")
+        );
+        assert_ne!(remote.identity_key(), local.identity_key());
+        assert_eq!(remote.remote_ref(), Some(("conn-1", "/srv/project")));
+        assert!(remote.local_root().is_none());
+    }
+
+    #[test]
+    fn status_and_opened_at_follow_the_workspace() {
+        let mut remote = WorkspaceRoot::Remote {
+            connection_id: "conn-1".into(),
+            remote_path: "/srv/project".into(),
+            display_path: "dev@build-01  /srv/project".into(),
+            opened_at: 7,
+            status: WorkspaceStatus::Idle,
+        };
+        assert_eq!(remote.status(), WorkspaceStatus::Idle);
+        remote.set_status(WorkspaceStatus::Ready);
+        assert_eq!(remote.status(), WorkspaceStatus::Ready);
+        assert_eq!(remote.opened_at(), 7);
+        assert_eq!(remote.display_path(), "dev@build-01  /srv/project");
+    }
 }

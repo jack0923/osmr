@@ -15,11 +15,11 @@ import {
 } from "./api/commands";
 import { DocumentView } from "./components/DocumentView";
 import { EmptyState } from "./components/EmptyState";
-import { RecentWorkspaces } from "./components/RecentWorkspaces";
 import { FindBar } from "./components/FindBar";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastHost } from "./components/ToastHost";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
+import { WorkspacePicker } from "./components/WorkspacePicker";
 import { WorkspaceTree } from "./components/WorkspaceTree";
 import { useDocument } from "./features/document/useDocument";
 import { useFind } from "./features/find/useFind";
@@ -76,12 +76,15 @@ export function App() {
   const {
     openFolderDialog,
     openWorkspace,
+    openRemoteWorkspace,
+    refreshRegistry,
     restoredDocument,
     clearRestoredDocument,
     clearError: clearWorkspaceError,
   } = workspace;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [pendingBusy, setPendingBusy] = useState(false);
@@ -150,7 +153,27 @@ export function App() {
     });
   }, []);
 
-  const handleOpenFolder = useCallback(async () => {
+  /** 关闭当前文档并打开本地工作区;有未保存修改时先走既有守卫。 */
+  const runLocalOpen = useCallback(
+    async (path: string) => {
+      const run = async () => {
+        await closeDocument();
+        find.reset();
+        setExpanded(new Set());
+        await openWorkspace(path);
+      };
+      if (documentRef.current.isDirty) {
+        setClosePending(false);
+        setPending(() => run);
+        return;
+      }
+      await run();
+    },
+    [openWorkspace, closeDocument, find],
+  );
+
+  const handleOpenLocalFolder = useCallback(async () => {
+    setPickerOpen(false);
     let selected: string | null = null;
     try {
       selected = await openFolderDialog();
@@ -159,21 +182,50 @@ export function App() {
       return;
     }
     if (!selected) return;
+    await runLocalOpen(selected);
+  }, [openFolderDialog, runLocalOpen]);
 
-    const run = async () => {
-      await closeDocument();
-      find.reset();
-      setExpanded(new Set());
-      await openWorkspace(selected as string);
-    };
+  const handleOpenLocalEntry = useCallback(
+    (path: string) => {
+      setPickerOpen(false);
+      void runLocalOpen(path);
+    },
+    [runLocalOpen],
+  );
 
-    if (documentRef.current.isDirty) {
-      setClosePending(false);
-      setPending(() => run);
-    } else {
-      await run();
-    }
-  }, [openFolderDialog, openWorkspace, closeDocument, find]);
+  /**
+   * 选择器发起的远程打开:成功由选择器关闭;脏文档守卫接管时返回
+   * "deferred"(关闭选择器,保存/丢弃后继续);失败抛出给选择器内联呈现。
+   */
+  const requestRemoteOpen = useCallback(
+    async (
+      connectionId: string,
+      remotePath: string,
+    ): Promise<"opened" | "deferred"> => {
+      const finishSwitch = async () => {
+        await closeDocument();
+        find.reset();
+        setExpanded(new Set());
+      };
+      if (documentRef.current.isDirty) {
+        setPickerOpen(false);
+        setPending(() => async () => {
+          try {
+            await openRemoteWorkspace(connectionId, remotePath);
+            await finishSwitch();
+          } catch (reason) {
+            setUiError(errorMessage(reason));
+          }
+        });
+        return "deferred";
+      }
+      // 先完成连接与验证:失败时当前工作区与已打开文档保持原样。
+      await openRemoteWorkspace(connectionId, remotePath);
+      await finishSwitch();
+      return "opened";
+    },
+    [openRemoteWorkspace, closeDocument, find],
+  );
 
   const handlePendingSave = useCallback(async () => {
     setPendingBusy(true);
@@ -309,27 +361,20 @@ export function App() {
   let content: ReactNode;
   if (!workspace.workspace) {
     content = (
-      <>
-        <EmptyState
-          kind="welcome"
-          title="打开一个文件夹开始阅读"
-          description="选择一个包含 Markdown 文件的本地文件夹。扫描与渲染全部在本机离线完成，不会上传任何内容。"
-          action={
-            <button
-              type="button"
-              className="button primary"
-              onClick={() => void handleOpenFolder()}
-            >
-              打开文件夹
-            </button>
-          }
-        />
-        <RecentWorkspaces
-          entries={workspace.recent}
-          onOpen={(path) => void openWorkspace(path)}
-          onRemove={(key) => void workspace.removeRecent(key)}
-        />
-      </>
+      <EmptyState
+        kind="welcome"
+        title="打开一个工作区开始阅读"
+        description="选择一个本地文件夹，或连接远程服务器。扫描与渲染在应用内完成，不上传任何内容。"
+        action={
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => setPickerOpen(true)}
+          >
+            打开工作区
+          </button>
+        }
+      />
     );
   } else if (documentState.document) {
     content = (
@@ -345,7 +390,11 @@ export function App() {
         findQuery={find.query}
         findActiveIndex={find.activeIndex}
         onFindResults={find.reportResults}
-        onEdit={() => void handleEnterEdit()}
+        onEdit={
+          workspace.workspace?.kind === "remote"
+            ? undefined
+            : () => void handleEnterEdit()
+        }
         onExitEdit={handleExitEdit}
         onSave={() => void documentState.save()}
         onEditorChange={documentState.changeText}
@@ -366,9 +415,9 @@ export function App() {
           <button
             type="button"
             className="button"
-            onClick={() => void handleOpenFolder()}
+            onClick={() => setPickerOpen(true)}
           >
-            重新选择文件夹
+            重新选择工作区
           </button>
         }
       />
@@ -455,9 +504,9 @@ export function App() {
           <button
             type="button"
             className="button"
-            onClick={() => void handleOpenFolder()}
+            onClick={() => setPickerOpen(true)}
           >
-            打开文件夹
+            打开工作区
           </button>
           {workspace.workspace ? (
             <button
@@ -585,6 +634,18 @@ export function App() {
 
       {settingsOpen ? (
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      ) : null}
+
+      {pickerOpen ? (
+        <WorkspacePicker
+          recent={workspace.recent}
+          onClose={() => setPickerOpen(false)}
+          onOpenLocalFolder={() => void handleOpenLocalFolder()}
+          onOpenLocalEntry={handleOpenLocalEntry}
+          requestRemoteOpen={requestRemoteOpen}
+          onRemoveRecent={(key) => void workspace.removeRecent(key)}
+          onRegistryChanged={() => void refreshRegistry()}
+        />
       ) : null}
 
       {pending ? (

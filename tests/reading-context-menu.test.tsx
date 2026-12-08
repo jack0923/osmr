@@ -46,6 +46,7 @@ const DOC: DocumentContent = {
   sizeBytes: 4,
   modifiedAt: 0,
   kind: "markdown",
+  remoteSignature: null,
 };
 
 const noop = () => {};

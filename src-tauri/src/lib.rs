@@ -9,15 +9,17 @@ pub mod error;
 pub mod fonts;
 pub mod markdown;
 pub mod persistence;
+pub mod remote;
 pub mod scan;
 pub mod security;
 pub mod state;
 pub mod watch;
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use state::AppState;
-use tauri::WindowEvent;
+use tauri::{Manager, WindowEvent};
 
 /// How long the frontend has to acknowledge a close request before the
 /// watchdog assumes the webview is gone and closes the window itself.
@@ -35,8 +37,18 @@ pub fn run() {
             commands::workspace::cancel_scan,
             commands::persistence::workspace_registry,
             commands::persistence::workspace_registry_remove,
+            commands::persistence::workspace_registry_mark_unavailable,
             commands::persistence::workspace_data_get,
             commands::persistence::workspace_data_set,
+            commands::remote::connections_list,
+            commands::remote::connection_create,
+            commands::remote::connection_update,
+            commands::remote::connection_delete,
+            commands::remote::connection_set_credential,
+            commands::remote::connection_probe,
+            commands::remote::connection_probe_input,
+            commands::remote::connection_trust_host,
+            commands::workspace::open_remote_workspace,
             commands::document::read_document,
             commands::document::begin_edit,
             commands::document::save_document,
@@ -47,6 +59,13 @@ pub fn run() {
             commands::window::acknowledge_close_request,
         ])
         .on_window_event(|window, event| {
+            // 远程轮询按窗口焦点降频(workspace-watching 规格:聚焦 ≤5s、
+            // 失焦 ≤30s)。取反存储,未收到任何焦点事件时按聚焦处理。
+            if let WindowEvent::Focused(focused) = event {
+                let state = window.state::<AppState>();
+                state.window_blurred.store(!focused, Ordering::Relaxed);
+                return;
+            }
             if !matches!(event, WindowEvent::CloseRequested { .. }) {
                 return;
             }

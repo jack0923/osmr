@@ -24,6 +24,7 @@ const DOC_A: DocumentContent = {
   sizeBytes: 3,
   modifiedAt: 0,
   kind: "markdown",
+  remoteSignature: null,
 };
 
 const DOC_B: DocumentContent = {
@@ -36,6 +37,7 @@ const DOC_B: DocumentContent = {
   sizeBytes: 3,
   modifiedAt: 0,
   kind: "markdown",
+  remoteSignature: null,
 };
 
 function deferred<T>() {

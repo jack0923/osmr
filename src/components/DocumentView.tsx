@@ -28,7 +28,8 @@ interface DocumentViewProps {
   findQuery: string;
   findActiveIndex: number;
   onFindResults: (matchCount: number, highlightedCount: number) => void;
-  onEdit: () => void;
+  /** 远程工作区只读,不传该回调即隐藏编辑入口。 */
+  onEdit?: () => void;
   onExitEdit: () => void;
   onSave: () => void;
   onEditorChange: (text: string) => void;
@@ -309,7 +310,7 @@ export function DocumentView({
               已保存
             </span>
           ) : null}
-          {mode === "readonly" && doc.kind !== "yaml" ? (
+          {mode === "readonly" && doc.kind !== "yaml" && onEdit ? (
             <button type="button" className="button primary" onClick={onEdit}>
               编辑
             </button>

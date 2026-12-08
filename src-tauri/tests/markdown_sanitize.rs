@@ -124,3 +124,49 @@ fn drops_absolute_and_parent_traversal_images() {
     assert!(html.contains("绝对"));
     assert!(html.contains("穿越"));
 }
+
+#[test]
+fn remote_render_emits_workspace_relative_image_placeholders() {
+    use osmr_lib::markdown::render_document_remote;
+
+    let source = r#"![本地](assets/a.png)
+![点段](./assets/./a.png)
+![上级](../outside.png)
+![绝对](/etc/a.png)
+![反斜杠](assets\a.png)
+![远程](https://example.com/b.png)
+![数据](data:image/png;base64,AAAA)
+![非图片](assets/a.txt)
+"#;
+    let html = render_document_remote(source, "/srv/proj/docs/guide.md", "/srv/proj")
+        .expect("remote render");
+
+    assert_eq!(
+        html.matches("data-local-image").count(),
+        2,
+        "only in-workspace relative images survive: {html}"
+    );
+    assert!(
+        html.contains("data-local-image=\"docs/assets/a.png\""),
+        "workspace-relative placeholder: {html}"
+    );
+    assert!(html.contains("上级"));
+    assert!(html.contains("远程"));
+}
+
+#[test]
+fn remote_render_rejects_documents_outside_the_workspace() {
+    use osmr_lib::error::ErrorCode;
+    use osmr_lib::markdown::render_document_remote;
+
+    let error = render_document_remote("", "/srv/other/a.md", "/srv/proj").unwrap_err();
+    assert_eq!(error.code, ErrorCode::OutsideWorkspace);
+}
+
+#[test]
+fn remote_render_at_root_keeps_root_relative_paths() {
+    use osmr_lib::markdown::render_document_remote;
+
+    let html = render_document_remote("![x](img/a.png)", "/note.md", "/").expect("render");
+    assert!(html.contains("data-local-image=\"img/a.png\""), "{html}");
+}
