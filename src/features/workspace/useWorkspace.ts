@@ -20,6 +20,12 @@ import {
   parseLastDocumentRecord,
 } from "./lastDocument";
 import {
+  READING_SESSION_NAMESPACE,
+  activeReadingDocument,
+  parseReadingSession,
+  type ReadingRestore,
+} from "./readingSession";
+import {
   applyRenames,
   mergeEntries,
   pruneEmptyAncestors,
@@ -46,15 +52,15 @@ export interface UseWorkspaceResult {
   error: string | null;
   fileCount: number;
   recent: WorkspaceRegistryEntry[];
-  /** 启动自动恢复带出的最后文档相对路径;App 消费后应立即 clear。 */
-  restoredDocument: string | null;
+  /** 本次打开工作区的待恢复现场;App 消费后应立即 clear。 */
+  restoredReading: ReadingRestore | null;
   openFolderDialog: () => Promise<string | null>;
   openWorkspace: (path: string, options?: { quiet?: boolean }) => Promise<boolean>;
   /** 打开远程工作区;失败时抛出原始 AppError(调用方按 code 分流提示)。 */
   openRemoteWorkspace: (connectionId: string, remotePath: string) => Promise<void>;
   refreshRegistry: () => Promise<void>;
   removeRecent: (key: string) => Promise<void>;
-  clearRestoredDocument: () => void;
+  clearRestoredReading: () => void;
   refresh: () => Promise<void>;
   cancel: () => Promise<void>;
   clearError: () => void;
@@ -71,7 +77,7 @@ export function useWorkspace(): UseWorkspaceResult {
   const [warnings, setWarnings] = useState<ScanWarningInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState<WorkspaceRegistryEntry[]>([]);
-  const [restoredDocument, setRestoredDocument] = useState<string | null>(null);
+  const [restoredReading, setRestoredReading] = useState<ReadingRestore | null>(null);
   const scanIdRef = useRef<string | null>(null);
   const ignoredScanIdsRef = useRef<Set<string>>(new Set());
   const settledScanIdsRef = useRef<Set<string>>(new Set());
@@ -257,6 +263,29 @@ export function useWorkspace(): UseWorkspaceResult {
     }
   }, []);
 
+  // 打开成功后读取该工作区的现场(设计 D4):优先 reading-session 的活动文档,
+  // 无有效快照时回退 last-document 末项(仅打开文档、不还原位置)。
+  // 读取失败一律静默,停在文档待选态。
+  const readRestoreTarget = useCallback(async (): Promise<ReadingRestore | null> => {
+    try {
+      const value = await commands.workspaceDataGet(READING_SESSION_NAMESPACE);
+      const active = activeReadingDocument(parseReadingSession(value));
+      if (active) {
+        return { relativePath: active.relativePath, session: active };
+      }
+    } catch {
+      // 现场读取失败:按无现场处理,继续回退。
+    }
+    try {
+      const value = await commands.workspaceDataGet(LAST_DOCUMENT_NAMESPACE);
+      const relativePath = parseLastDocumentRecord(value);
+      if (relativePath) return { relativePath, session: null };
+    } catch {
+      // 存储不可用:安静停在文档待选态。
+    }
+    return null;
+  }, []);
+
   // 打开成功后重置旧视图并启动扫描;失败路径不触碰当前工作区(规格:
   // 打开失败时当前已打开的工作区不受影响)。
   const applyOpenedWorkspace = useCallback(
@@ -266,15 +295,19 @@ export function useWorkspace(): UseWorkspaceResult {
       setProgress(EMPTY_PROGRESS);
       setIsScanning(false);
       setScanFinished(false);
+      setRestoredReading(null);
       retireCurrentScan();
       setWorkspace(info);
       watchTokenRef.current = info.openedAt;
       // 后端已完成登记,刷新最近列表使其顺序与内容保持最新;
       // 等待刷新完成,确保选择器关闭后再次打开时条目状态已更新。
       await refreshRegistry();
-      return await startScan();
+      const started = await startScan();
+      // 启动、切换与手动打开共享同一恢复读取路径;失败安静降级。
+      setRestoredReading(await readRestoreTarget());
+      return started;
     },
-    [startScan, retireCurrentScan, refreshRegistry],
+    [startScan, retireCurrentScan, refreshRegistry, readRestoreTarget],
   );
 
   const openWorkspace = useCallback(
@@ -315,8 +348,9 @@ export function useWorkspace(): UseWorkspaceResult {
   }, []);
 
   // 启动恢复(workspace-persistence 规格):取最近且路径仍存在的一条自动
-  // 打开;无记录、全部失效或注册表不可用时安静留在空状态。disposed 守卫
-  // 兼容 StrictMode 的双重挂载,确保只恢复一次。
+  // 打开;无记录、全部失效或注册表不可用时安静留在空状态。打开本身复用
+  // openWorkspace / openRemoteWorkspace,现场恢复由同一路径完成(设计 D4)。
+  // disposed 守卫兼容 StrictMode 的双重挂载,确保只恢复一次。
   useEffect(() => {
     let disposed = false;
     void (async () => {
@@ -334,20 +368,9 @@ export function useWorkspace(): UseWorkspaceResult {
             // 远程恢复失败:安静回退空状态并标记条目不可用(规格)。
             console.error("remote workspace restore failed", reason);
             if (!disposed) await markUnavailable(target.key);
-            return;
           }
-        } else if (!(await openWorkspace(target.displayPath, { quiet: true }))) {
-          return;
-        }
-        if (disposed) return;
-        // 连带恢复最后打开的文档(设计 D10):仅在启动自动恢复路径读取。
-        try {
-          const value = await commands.workspaceDataGet(LAST_DOCUMENT_NAMESPACE);
-          if (disposed) return;
-          const relativePath = parseLastDocumentRecord(value);
-          if (relativePath) setRestoredDocument(relativePath);
-        } catch {
-          // 存储在读取时不可用:留在文档待选态,不产生报错。
+        } else {
+          await openWorkspace(target.displayPath, { quiet: true });
         }
       } catch (reason) {
         // 安静回退空状态,不新增报错 UI(规格:恢复失败不阻塞启动)。
@@ -393,8 +416,8 @@ export function useWorkspace(): UseWorkspaceResult {
 
   const clearError = useCallback(() => setError(null), []);
 
-  // 消费方打开文档后调用,防止旧相对路径被误套到下一工作区(设计 D10)。
-  const clearRestoredDocument = useCallback(() => setRestoredDocument(null), []);
+  // 消费方处理完恢复项后调用,避免旧现场被误套到下一工作区(设计 D4)。
+  const clearRestoredReading = useCallback(() => setRestoredReading(null), []);
 
   // 移除最近工作区条目:后端删除记录与数据后,本地列表即时刷新。
   const removeRecent = useCallback(async (key: string): Promise<void> => {
@@ -421,13 +444,13 @@ export function useWorkspace(): UseWorkspaceResult {
     error,
     fileCount,
     recent,
-    restoredDocument,
+    restoredReading,
     openFolderDialog,
     openWorkspace,
     openRemoteWorkspace,
     refreshRegistry,
     removeRecent,
-    clearRestoredDocument,
+    clearRestoredReading,
     refresh,
     cancel,
     clearError,

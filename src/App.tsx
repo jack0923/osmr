@@ -31,6 +31,14 @@ import {
   isSafeRelativePath,
   pushLastDocument,
 } from "./features/workspace/lastDocument";
+import {
+  buildReadingSession,
+  READING_SESSION_NAMESPACE,
+  type ReadingDocumentSnapshot,
+  type ReadingPosition,
+  type ReadingRestore,
+  type ReadingSessionSnapshot,
+} from "./features/workspace/readingSession";
 import { errorMessage } from "./lib/errors";
 import { notify } from "./lib/toast";
 import { ancestorsOf, buildTree, visibleRows, type TreeNode } from "./lib/tree";
@@ -81,8 +89,8 @@ export function App() {
     openWorkspace,
     openRemoteWorkspace,
     refreshRegistry,
-    restoredDocument,
-    clearRestoredDocument,
+    restoredReading,
+    clearRestoredReading,
     clearError: clearWorkspaceError,
   } = workspace;
   const { install: installUpdate } = update;
@@ -95,19 +103,93 @@ export function App() {
   const [closePending, setClosePending] = useState(false);
   const [installPending, setInstallPending] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
+  // 本次打开的待还原现场(设计 D4):打开前设置,DocumentView 应用后保持原样,
+  // 按对象身份只应用一次;下一次打开时替换。
+  const [pendingReading, setPendingReading] =
+    useState<ReadingDocumentSnapshot | null>(null);
 
   const documentRef = useRef(documentState);
   documentRef.current = documentState;
   const findRef = useRef(find);
   findRef.current = find;
+  // 只读正文的同步捕获入口(DocumentView 注册),切换工作区前取现场。
+  const readingCaptureRef = useRef<(() => ReadingPosition | null) | null>(null);
+  // 现场写入串行化并按序列化内容去重,避免滚动期间的无效 IPC(设计 D2)。
+  const readingWriteChainRef = useRef<Promise<void>>(Promise.resolve());
+  const lastReadingJsonRef = useRef<string | null>(null);
 
   const tree = useMemo(() => buildTree(workspace.entries), [workspace.entries]);
   const rows = useMemo(() => visibleRows(tree, expanded), [tree, expanded]);
 
+  // 工作区切换后按新容器的内容重新去重,避免旧工作区的写入记录误跳过。
+  useEffect(() => {
+    lastReadingJsonRef.current = null;
+  }, [workspace.workspace?.rootPath, workspace.workspace?.openedAt]);
+
+  /** 写入现场快照:串行、按序列化内容去重,失败静默不阻塞。 */
+  const writeReadingSession = useCallback(
+    (snapshot: ReadingSessionSnapshot): Promise<void> => {
+      const serialized = JSON.stringify(snapshot);
+      if (serialized === lastReadingJsonRef.current) {
+        return readingWriteChainRef.current;
+      }
+      const run = readingWriteChainRef.current.then(async () => {
+        try {
+          await workspaceDataSet(READING_SESSION_NAMESPACE, snapshot);
+          lastReadingJsonRef.current = serialized;
+        } catch {
+          // 静默:保存失败不打断阅读或工作区切换。
+        }
+      });
+      readingWriteChainRef.current = run;
+      return run;
+    },
+    [],
+  );
+
+  /** 只读正文的现场上报入口(DocumentView 防抖后调用)。 */
+  const handleReadingProgress = useCallback(
+    (position: ReadingPosition) => {
+      const openDocument = documentRef.current.document;
+      if (!openDocument) return;
+      void writeReadingSession(
+        buildReadingSession({
+          relativePath: openDocument.relativePath,
+          contentHash: openDocument.hash,
+          scrollTop: position.scrollTop,
+          selection: position.selection,
+        }),
+      );
+    },
+    [writeReadingSession],
+  );
+
+  /** 切换工作区前强制捕获现场并 await 落盘;无现场或失败时安静继续。 */
+  const flushReadingSession = useCallback(async (): Promise<void> => {
+    const openDocument = documentRef.current.document;
+    if (!openDocument) return;
+    const position = readingCaptureRef.current?.() ?? null;
+    if (!position) return;
+    await writeReadingSession(
+      buildReadingSession({
+        relativePath: openDocument.relativePath,
+        contentHash: openDocument.hash,
+        scrollTop: position.scrollTop,
+        selection: position.selection,
+      }),
+    );
+  }, [writeReadingSession]);
+
   const doOpenFile = useCallback(
-    async (relativePath: string): Promise<boolean> => {
+    async (
+      relativePath: string,
+      options?: { restore?: ReadingDocumentSnapshot | null },
+    ): Promise<boolean> => {
       const root = workspace.workspace?.rootPath;
       if (!root) return false;
+      // 待还原现场须先于文档渲染设置,DocumentView 首次绘制即得到它;
+      // 恢复期间由 DocumentView 暂停自动上报,防止 0 位置回写覆盖快照。
+      setPendingReading(options?.restore ?? null);
       setExpanded((previous) => {
         const next = new Set(previous);
         for (const ancestor of ancestorsOf(relativePath)) next.add(ancestor);
@@ -115,6 +197,17 @@ export function App() {
       });
       find.reset();
       const opened = await openDocument(toAbsolutePath(root, relativePath));
+      // 成功打开即记录现场;有待还原现场时跳过,由应用后的上报写入正确值。
+      if (opened && !options?.restore) {
+        void writeReadingSession(
+          buildReadingSession({
+            relativePath,
+            contentHash: opened.hash,
+            scrollTop: 0,
+            selection: null,
+          }),
+        );
+      }
       // 成功打开即合并进最后打开文档列表(设计 D10:去重置顶、上限 16);
       // 存储不可用时静默,不影响阅读。
       if (opened && isSafeRelativePath(relativePath)) {
@@ -130,9 +223,9 @@ export function App() {
           }
         })();
       }
-      return opened;
+      return opened !== null;
     },
-    [workspace.workspace, openDocument, find],
+    [workspace.workspace, openDocument, find, writeReadingSession],
   );
 
   const handleSelectFile = useCallback(
@@ -163,6 +256,9 @@ export function App() {
   const runLocalOpen = useCallback(
     async (path: string) => {
       const run = async () => {
+        // 离开工作区前落盘现场(写入仍落在旧工作区容器),失败不阻塞切换。
+        await flushReadingSession();
+        setPendingReading(null);
         await closeDocument();
         find.reset();
         setExpanded(new Set());
@@ -176,7 +272,7 @@ export function App() {
       }
       await run();
     },
-    [openWorkspace, closeDocument, find],
+    [openWorkspace, closeDocument, find, flushReadingSession],
   );
 
   const handleOpenLocalFolder = useCallback(async () => {
@@ -210,6 +306,7 @@ export function App() {
       remotePath: string,
     ): Promise<"opened" | "deferred"> => {
       const finishSwitch = async () => {
+        setPendingReading(null);
         await closeDocument();
         find.reset();
         setExpanded(new Set());
@@ -219,6 +316,8 @@ export function App() {
         setInstallPending(false);
         setPending(() => async () => {
           try {
+            // 切换前落盘现场(仍写入旧工作区容器),失败不阻塞切换。
+            await flushReadingSession();
             await openRemoteWorkspace(connectionId, remotePath);
             await finishSwitch();
           } catch (reason) {
@@ -227,12 +326,13 @@ export function App() {
         });
         return "deferred";
       }
-      // 先完成连接与验证:失败时当前工作区与已打开文档保持原样。
+      // 先落盘现场,再完成连接与验证:失败时当前工作区与已打开文档保持原样。
+      await flushReadingSession();
       await openRemoteWorkspace(connectionId, remotePath);
       await finishSwitch();
       return "opened";
     },
-    [openRemoteWorkspace, closeDocument, find],
+    [openRemoteWorkspace, closeDocument, find, flushReadingSession],
   );
 
   const handlePendingSave = useCallback(async () => {
@@ -362,18 +462,24 @@ export function App() {
     });
   }, [update.snapshot, requestInstall, settingsOpen]);
 
-  // 启动恢复连带的最后文档(设计 D10):打开它,失败(文件已不在等)时安静
-  // 清除错误并回到文档待选页。ref 守卫兼容 StrictMode 双重挂载,只消费一次。
-  const consumedRestoreRef = useRef(false);
+  // 一次性消费待恢复现场(设计 D4):经普通打开流程打开文档,并把位置数据
+  // 交给 DocumentView;文档不在或读取失败时清错并安静停在待选态。按对象
+  // 身份守卫兼容 StrictMode 双重挂载,同时允许之后每次打开工作区各自恢复。
+  const consumedRestoreRef = useRef<ReadingRestore | null>(null);
   useEffect(() => {
-    if (!restoredDocument || consumedRestoreRef.current) return;
-    consumedRestoreRef.current = true;
+    if (!restoredReading || consumedRestoreRef.current === restoredReading) return;
+    consumedRestoreRef.current = restoredReading;
     void (async () => {
-      const opened = await doOpenFile(restoredDocument);
-      clearRestoredDocument();
-      if (!opened) clearDocumentError();
+      const opened = await doOpenFile(restoredReading.relativePath, {
+        restore: restoredReading.session,
+      });
+      clearRestoredReading();
+      if (!opened) {
+        setPendingReading(null);
+        clearDocumentError();
+      }
     })();
-  }, [restoredDocument, doOpenFile, clearRestoredDocument, clearDocumentError]);
+  }, [restoredReading, doOpenFile, clearRestoredReading, clearDocumentError]);
 
   // Keyboard shortcuts: Ctrl/Cmd+F find, Ctrl/Cmd+S save, Esc close find.
   useEffect(() => {
@@ -448,6 +554,9 @@ export function App() {
         onReloadConflict={() => void documentState.reloadFromDisk()}
         onDismissConflict={documentState.dismissConflict}
         onOpenExternal={handleOpenExternal}
+        restore={pendingReading}
+        onReadingProgress={handleReadingProgress}
+        captureRef={readingCaptureRef}
       />
     );
   } else if (showDocumentLoading) {

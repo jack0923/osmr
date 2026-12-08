@@ -1,7 +1,23 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { readImage } from "../api/commands";
 import type { ConflictInfo, DocumentMode } from "../features/document/useDocument";
+import {
+  applySelectionOffsets,
+  captureSelectionOffsets,
+} from "../features/workspace/readingSelection";
+import type {
+  ReadingDocumentSnapshot,
+  ReadingPosition,
+} from "../features/workspace/readingSession";
 import { copyText } from "../lib/clipboard";
 import {
   MAX_STATIC_HIGHLIGHTS,
@@ -36,7 +52,19 @@ interface DocumentViewProps {
   onReloadConflict: () => void;
   onDismissConflict: () => void;
   onOpenExternal: (url: string) => void;
+  /** 待还原的阅读现场;按对象身份只应用一次。 */
+  restore?: ReadingDocumentSnapshot | null;
+  /** 只读正文现场(滚动/选区,已防抖上报);编辑模式下不触发。 */
+  onReadingProgress?: (position: ReadingPosition) => void;
+  /** 切换工作区前的同步捕获入口;只读阅读态之外返回 null。 */
+  captureRef?: { current: (() => ReadingPosition | null) | null };
 }
+
+/** 阅读现场上报的尾部防抖窗口(设计 D2)。 */
+const READING_CAPTURE_DEBOUNCE_MS = 400;
+
+/** 恢复后图片加载锚定期的上限(设计 D5)。 */
+const READING_ANCHOR_TIMEOUT_MS = 2000;
 
 function fileNameOf(relativePath: string): string {
   const parts = relativePath.split("/");
@@ -166,6 +194,9 @@ export function DocumentView({
   onReloadConflict,
   onDismissConflict,
   onOpenExternal,
+  restore = null,
+  onReadingProgress,
+  captureRef,
 }: DocumentViewProps) {
   const readonlyRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -176,6 +207,17 @@ export function DocumentView({
   const [readingSelection, setReadingSelection] = useState("");
   const [editorHasSelection, setEditorHasSelection] = useState(false);
   const editorActionsRef = useRef<EditorActions | null>(null);
+
+  // 现场上报与还原共用最新回调,避免重订阅监听。
+  const onReadingProgressRef = useRef(onReadingProgress);
+  onReadingProgressRef.current = onReadingProgress;
+  // 已应用的现场(按对象身份只应用一次)与尚未应用的现场;
+  // 后者非空时暂停一切自动写入,防止恢复前的 0 位置回写覆盖快照(设计 D4)。
+  const appliedRestoreRef = useRef<ReadingDocumentSnapshot | null>(null);
+  const pendingRestoreRef = useRef<ReadingDocumentSnapshot | null>(null);
+  pendingRestoreRef.current =
+    restore && appliedRestoreRef.current !== restore ? restore : null;
+  const anchorStopRef = useRef<(() => void) | null>(null);
 
   const handleCopyPath = async () => {
     const copied = await copyText(doc.relativePath);
@@ -276,6 +318,119 @@ export function DocumentView({
       }
     }
   }, [html, doc.content, mode, findQuery, findActiveIndex, onFindResults]);
+
+  // 现场还原(设计 D4/D5):布局完成后应用滚动与选区,先于任何自动上报;
+  // 哈希一致才重建选区,偏移越界由编解码静默放弃,不聚焦、不抢焦点。
+  useLayoutEffect(() => {
+    if (mode !== "readonly") return;
+    const container = readonlyRef.current;
+    if (!container || !restore || appliedRestoreRef.current === restore) return;
+    appliedRestoreRef.current = restore;
+    pendingRestoreRef.current = null;
+
+    const clampScrollTop = () =>
+      Math.max(0, container.scrollHeight - container.clientHeight);
+    const target = Math.min(
+      Math.max(0, Math.round(restore.scrollTop)),
+      clampScrollTop(),
+    );
+    container.scrollTop = target;
+    if (restore.selection && restore.contentHash === doc.hash) {
+      applySelectionOffsets(container, restore.selection);
+    }
+
+    // 本地图片异步解析后可能改变文档高度;锚定期内图片加载重复应用目标偏移,
+    // 首次用户滚动输入或超时后停止,避免恢复位置被顶走。
+    anchorStopRef.current?.();
+    let anchorTimer: number | null = null;
+    const reapply = () => {
+      container.scrollTop = Math.min(target, clampScrollTop());
+    };
+    const onImageLoad = (event: Event) => {
+      const image = event.target as Element | null;
+      if (image?.tagName === "IMG") reapply();
+    };
+    const stopAnchoring = () => {
+      container.removeEventListener("load", onImageLoad, true);
+      container.removeEventListener("wheel", stopAnchoring);
+      container.removeEventListener("touchmove", stopAnchoring);
+      container.removeEventListener("keydown", stopAnchoring);
+      if (anchorTimer !== null) window.clearTimeout(anchorTimer);
+      anchorTimer = null;
+      if (anchorStopRef.current === stopAnchoring) anchorStopRef.current = null;
+    };
+    container.addEventListener("load", onImageLoad, true);
+    container.addEventListener("wheel", stopAnchoring, { passive: true });
+    container.addEventListener("touchmove", stopAnchoring, { passive: true });
+    container.addEventListener("keydown", stopAnchoring);
+    anchorTimer = window.setTimeout(stopAnchoring, READING_ANCHOR_TIMEOUT_MS);
+    anchorStopRef.current = stopAnchoring;
+
+    return () => {
+      anchorStopRef.current?.();
+    };
+  }, [restore, mode, doc.path, doc.hash]);
+
+  // 现场捕获(设计 D2):只读正文的 scroll 与选区变化按约 400 ms 尾部防抖
+  // 上报,文档打开时立即上报;编辑模式不挂监听;恢复应用前不产生任何上报。
+  useEffect(() => {
+    if (mode !== "readonly") return;
+    const container = readonlyRef.current;
+    if (!container) return;
+
+    let timer: number | null = null;
+    const clear = () => {
+      if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+    };
+    const report = () => {
+      clear();
+      if (pendingRestoreRef.current) return;
+      onReadingProgressRef.current?.({
+        scrollTop: Math.round(container.scrollTop),
+        selection: captureSelectionOffsets(container, window.getSelection()),
+      });
+    };
+    const schedule = () => {
+      if (pendingRestoreRef.current) return;
+      clear();
+      timer = window.setTimeout(report, READING_CAPTURE_DEBOUNCE_MS);
+    };
+    const onScroll = () => schedule();
+    const onSelectionChange = () => schedule();
+
+    container.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("selectionchange", onSelectionChange);
+    if (!pendingRestoreRef.current) report();
+
+    return () => {
+      clear();
+      container.removeEventListener("scroll", onScroll);
+      document.removeEventListener("selectionchange", onSelectionChange);
+    };
+  }, [doc.path, mode]);
+
+  // 切换工作区前的同步捕获入口:此刻的 DOM 即离开时的现场。
+  const captureReading = useCallback((): ReadingPosition | null => {
+    const container = readonlyRef.current;
+    if (mode !== "readonly" || !container || pendingRestoreRef.current) {
+      return null;
+    }
+    return {
+      scrollTop: Math.round(container.scrollTop),
+      selection: captureSelectionOffsets(container, window.getSelection()),
+    };
+  }, [mode]);
+
+  useEffect(() => {
+    if (!captureRef) return;
+    captureRef.current = captureReading;
+    return () => {
+      if (captureRef.current === captureReading) captureRef.current = null;
+    };
+  }, [captureRef, captureReading]);
 
   const handleContentClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;

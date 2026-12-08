@@ -160,37 +160,92 @@ describe("最近列表移除", () => {
   });
 });
 
-describe("最后文档连带恢复", () => {
-  it("自动恢复成功后读取记录并暴露 restoredDocument", async () => {
+describe("工作现场恢复", () => {
+  const SESSION = {
+    version: 1,
+    documents: [
+      {
+        relativePath: "docs/a.md",
+        contentHash: "hash-a",
+        scrollTop: 1234,
+        selection: { anchor: 3, focus: 9 },
+      },
+    ],
+    activeIndex: 0,
+  };
+  const LAST_DOCUMENT = { version: 1, relativePaths: ["other.md", "docs/b.md"] };
+
+  it("打开工作区后读取现场快照并暴露活动文档位置", async () => {
     vi.mocked(commands.workspaceRegistry).mockResolvedValue({
       entries: [entry({ key: "k1", displayPath: "D:\\ws" })],
     });
-    vi.mocked(commands.workspaceDataGet).mockResolvedValue({
-      version: 1,
-      relativePaths: ["docs/a.md"],
-    });
+    vi.mocked(commands.workspaceDataGet).mockImplementation(async (namespace) =>
+      namespace === "reading-session" ? SESSION : null,
+    );
 
     const { result } = renderHook(() => useWorkspace());
 
     await waitFor(() =>
-      expect(result.current.restoredDocument).toBe("docs/a.md"),
+      expect(result.current.restoredReading).toEqual({
+        relativePath: "docs/a.md",
+        session: SESSION.documents[0],
+      }),
     );
-    expect(commands.workspaceDataGet).toHaveBeenCalledWith("last-document");
+    expect(commands.workspaceDataGet).toHaveBeenCalledWith("reading-session");
+    // 有有效快照时不读取 last-document 回退。
+    expect(commands.workspaceDataGet).not.toHaveBeenCalledWith("last-document");
 
     act(() => {
-      result.current.clearRestoredDocument();
+      result.current.clearRestoredReading();
     });
-    expect(result.current.restoredDocument).toBeNull();
+    expect(result.current.restoredReading).toBeNull();
   });
 
-  it("记录形状非法时不暴露", async () => {
+  it("无现场快照时回退 last-document 末项且不还原位置", async () => {
+    vi.mocked(commands.workspaceRegistry).mockResolvedValue({
+      entries: [entry({ key: "k1", displayPath: "D:\\ws" })],
+    });
+    vi.mocked(commands.workspaceDataGet).mockImplementation(async (namespace) =>
+      namespace === "last-document" ? LAST_DOCUMENT : null,
+    );
+
+    const { result } = renderHook(() => useWorkspace());
+
+    await waitFor(() =>
+      expect(result.current.restoredReading).toEqual({
+        relativePath: "docs/b.md",
+        session: null,
+      }),
+    );
+    expect(commands.workspaceDataGet).toHaveBeenCalledWith("reading-session");
+    expect(commands.workspaceDataGet).toHaveBeenCalledWith("last-document");
+  });
+
+  it("快照损坏时安静回退到最后文档", async () => {
     vi.mocked(commands.workspaceRegistry).mockResolvedValue({
       entries: [entry({ key: "k1" })],
     });
-    vi.mocked(commands.workspaceDataGet).mockResolvedValue({
-      version: 2,
-      relativePaths: ["docs/a.md"],
+    vi.mocked(commands.workspaceDataGet).mockImplementation(async (namespace) =>
+      namespace === "reading-session"
+        ? { ...SESSION, version: 2 }
+        : LAST_DOCUMENT,
+    );
+
+    const { result } = renderHook(() => useWorkspace());
+
+    await waitFor(() =>
+      expect(result.current.restoredReading).toEqual({
+        relativePath: "docs/b.md",
+        session: null,
+      }),
+    );
+  });
+
+  it("快照与最后文档都无时保持待选态", async () => {
+    vi.mocked(commands.workspaceRegistry).mockResolvedValue({
+      entries: [entry({ key: "k1" })],
     });
+    vi.mocked(commands.workspaceDataGet).mockResolvedValue(null);
 
     const { result } = renderHook(() => useWorkspace());
 
@@ -198,10 +253,11 @@ describe("最后文档连带恢复", () => {
       expect(commands.workspaceDataGet).toHaveBeenCalledWith("last-document"),
     );
     await act(async () => {});
-    expect(result.current.restoredDocument).toBeNull();
+    expect(result.current.restoredReading).toBeNull();
+    expect(result.current.error).toBeNull();
   });
 
-  it("读取最后文档失败时静默不报错", async () => {
+  it("读取现场失败时静默不报错", async () => {
     vi.mocked(commands.workspaceRegistry).mockResolvedValue({
       entries: [entry({ key: "k1" })],
     });
@@ -213,20 +269,24 @@ describe("最后文档连带恢复", () => {
       expect(commands.workspaceDataGet).toHaveBeenCalledWith("last-document"),
     );
     await act(async () => {});
-    expect(result.current.restoredDocument).toBeNull();
+    expect(result.current.restoredReading).toBeNull();
     expect(result.current.error).toBeNull();
   });
 
-  it("无可用条目时不读取最后文档", async () => {
+  it("无可用条目时不读取现场", async () => {
     vi.mocked(commands.workspaceRegistry).mockResolvedValue({ entries: [] });
 
     renderHook(() => useWorkspace());
 
+    await act(async () => {});
     expect(commands.workspaceDataGet).not.toHaveBeenCalled();
   });
 
-  it("手动打开工作区不读取最后文档", async () => {
+  it("手动打开工作区同样读取现场并衔接", async () => {
     vi.mocked(commands.workspaceRegistry).mockResolvedValue({ entries: [] });
+    vi.mocked(commands.workspaceDataGet).mockImplementation(async (namespace) =>
+      namespace === "reading-session" ? SESSION : null,
+    );
 
     const { result } = renderHook(() => useWorkspace());
     await waitFor(() => expect(result.current.recent).toHaveLength(0));
@@ -235,7 +295,11 @@ describe("最后文档连带恢复", () => {
       await result.current.openWorkspace("D:\\manual");
     });
 
-    expect(commands.workspaceDataGet).not.toHaveBeenCalled();
+    expect(commands.workspaceDataGet).toHaveBeenCalledWith("reading-session");
+    expect(result.current.restoredReading).toEqual({
+      relativePath: "docs/a.md",
+      session: SESSION.documents[0],
+    });
   });
 });
 describe("远程工作区自动恢复", () => {

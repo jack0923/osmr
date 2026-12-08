@@ -29,7 +29,8 @@ export interface DocumentState {
 export interface UseDocumentResult extends DocumentState {
   isDirty: boolean;
   previewDegraded: boolean;
-  openFile: (path: string) => Promise<boolean>;
+  /** 成功时返回打开的文档(供现场快照记录哈希),失败返回 null。 */
+  openFile: (path: string) => Promise<DocumentContent | null>;
   enterEdit: () => Promise<boolean>;
   changeText: (text: string) => void;
   save: () => Promise<boolean>;
@@ -71,7 +72,7 @@ export function useDocument(): UseDocumentResult {
   }, []);
 
   const openFile = useCallback(
-    async (path: string): Promise<boolean> => {
+    async (path: string): Promise<DocumentContent | null> => {
       const previous = stateRef.current;
       await endSession(previous.sessionId);
       setState((prev) => ({
@@ -100,14 +101,14 @@ export function useDocument(): UseDocumentResult {
           loading: false,
           error: null,
         });
-        return true;
+        return doc;
       } catch (reason) {
         setState((prev) => ({
           ...prev,
           loading: false,
           error: errorMessage(reason),
         }));
-        return false;
+        return null;
       }
     },
     [endSession],
