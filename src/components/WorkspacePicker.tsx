@@ -552,7 +552,7 @@ export function WorkspacePicker({
     <div className="modal-backdrop" role="presentation">
       <div
         ref={dialogRef}
-        className="modal workspace-picker"
+        className="modal workspace-picker modal--stable"
         role="dialog"
         aria-modal="true"
         aria-labelledby="workspace-picker-title"
@@ -583,7 +583,7 @@ export function WorkspacePicker({
           </button>
         </div>
 
-        <div className="picker-body">
+        <div className="picker-body modal-body">
         {view === "recent" ? (
           <>
             {recent.length === 0 ? (

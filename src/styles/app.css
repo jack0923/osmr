@@ -1214,6 +1214,22 @@ textarea {
   box-shadow: var(--shadow-modal);
 }
 
+/* 多视图弹窗稳定高度：默认 520px，弹窗可用复合选择器覆盖为其他固定值；不得退回内容自适应。 */
+.modal--stable {
+  height: min(520px, calc(100vh - 96px)); /* 兜底 */
+  height: min(520px, calc(100dvh - 96px));
+  display: flex;
+  flex-direction: column;
+  scrollbar-gutter: stable;
+}
+
+.modal--stable > .modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
 .modal h2 {
   margin: 0 0 10px;
   font-family: var(--font-reading);
