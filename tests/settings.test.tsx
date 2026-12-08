@@ -50,6 +50,14 @@ function renderSettings() {
   );
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+async function showTab(user: User, group: string) {
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("tab", { name: group }));
+  return dialog;
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   vi.mocked(commands.listSystemFonts).mockResolvedValue(SYSTEMS);
@@ -231,44 +239,10 @@ describe("settings panel — user story 2", () => {
 });
 
 describe("settings panel — user story 3", () => {
-  it("previews with the selected stacks and updates immediately", async () => {
+  it("displays the required HarmonyOS Sans notice and license texts", async () => {
     const user = userEvent.setup();
     renderSettings();
-    const dialog = await screen.findByRole("dialog");
-
-    const chineseSample = within(dialog).getByText(
-      "春风又绿江南岸，明月何时照我还。",
-    );
-    expect(chineseSample.style.fontFamily).toContain(
-      "OSMR HarmonyOS Sans SC",
-    );
-    const code = within(dialog).getByText(
-      'const greeting = "你好，OpenSpecMarkdownReader";',
-    );
-    expect(code.style.fontFamily).toContain("OSMR JetBrains Mono");
-
-    await user.click(
-      within(dialog).getByRole("button", { name: "中文字体" }),
-    );
-    const options = await screen.findByRole("listbox", {
-      name: "中文字体列表",
-    });
-    await user.click(
-      within(options).getByRole("option", { name: /Microsoft YaHei/ }),
-    );
-
-    await waitFor(() => {
-      expect(
-        within(dialog).getByText(
-          "春风又绿江南岸，明月何时照我还。",
-        ).style.fontFamily,
-      ).toContain('"Microsoft YaHei"');
-    });
-  });
-
-  it("displays the required HarmonyOS Sans notice and license texts", async () => {
-    renderSettings();
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await showTab(user, "关于");
 
     expect(
       within(dialog).getByText(
@@ -278,6 +252,11 @@ describe("settings panel — user story 3", () => {
     expect(
       within(dialog).getByText(/JetBrains Mono ©/),
     ).toBeInTheDocument();
+
+    const details = dialog.querySelector("details");
+    expect(details).not.toBeNull();
+    await user.click(within(dialog).getByText("查看字体许可全文"));
+    expect(details?.open).toBe(true);
   });
 
   it("restores both embedded defaults with one action", async () => {
@@ -310,5 +289,86 @@ describe("settings panel — user story 3", () => {
       chinese: { source: "bundled", id: "harmonyos-sans-sc" },
       latin: { source: "bundled", id: "jetbrains-mono" },
     });
+  });
+});
+
+describe("settings panel — grouped layout", () => {
+  it("shows a single 设置 title and defaults to the appearance group", async () => {
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+
+    expect(dialog).toHaveAccessibleName("设置");
+    expect(within(dialog).queryByText("偏好与更新")).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("tab", { name: "外观" }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      within(dialog).getByRole("tab", { name: "关于" }),
+    ).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("does not show an update group when no update state is available", async () => {
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      within(dialog).queryByRole("tab", { name: /^更新/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("switches groups and resets the content scroll position", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const body = dialog.querySelector<HTMLElement>(".modal-body");
+    expect(body).not.toBeNull();
+    if (body) body.scrollTop = 220;
+
+    await user.click(within(dialog).getByRole("tab", { name: "关于" }));
+
+    expect(within(dialog).getByRole("tabpanel")).toHaveTextContent(
+      "查看字体许可全文",
+    );
+    expect(
+      within(dialog).queryByRole("button", { name: "中文字体" }),
+    ).not.toBeInTheDocument();
+    expect(body?.scrollTop).toBe(0);
+  });
+
+  it("shows 恢复默认 only in the appearance group", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      within(dialog).getByRole("button", { name: "恢复默认" }),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: "关于" }));
+    expect(
+      within(dialog).queryByRole("button", { name: "恢复默认" }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).getByText("更改即时生效")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: "外观" }));
+    expect(
+      within(dialog).getByRole("button", { name: "恢复默认" }),
+    ).toBeInTheDocument();
+  });
+
+  it("focuses the active tab on open and skips inactive tabs with Tab", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const appearanceTab = within(dialog).getByRole("tab", { name: "外观" });
+
+    await waitFor(() => expect(appearanceTab).toHaveFocus());
+    expect(within(dialog).getByRole("tab", { name: "关于" })).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
+
+    await user.tab();
+    expect(
+      within(dialog).getByRole("button", { name: "中文字体" }),
+    ).toHaveFocus();
   });
 });

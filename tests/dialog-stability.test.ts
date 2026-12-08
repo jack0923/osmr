@@ -125,3 +125,21 @@ describe("dialog-stability stable height contract", () => {
     }
   });
 });
+
+describe("settings grouped layout contract", () => {
+  it("caps the settings dialog width", () => {
+    const settings = findBlock(css, /(?:^|\n)\.settings-dialog\s*\{/);
+    expect(settings.body).toMatch(/width\s*:\s*min\(760px,\s*100%\)/);
+  });
+
+  it("keeps a fixed rail and flexible content column", () => {
+    const tabs = findBlock(css, /(?:^|\n)\.tabs\s*\{/);
+    expect(tabs.body).toMatch(
+      /grid-template-columns\s*:\s*var\(--tabs-rail-width,\s*148px\)\s+minmax\(0,\s*1fr\)/,
+    );
+
+    const rail = findBlock(css, /(?:^|\n)\.tabs-list\s*\{/);
+    expect(rail.body).toMatch(/position\s*:\s*sticky/);
+    expect(rail.body).toMatch(/top\s*:\s*0/);
+  });
+});

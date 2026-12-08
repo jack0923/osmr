@@ -58,8 +58,10 @@ beforeEach(() => {
 });
 
 async function findUpdateRegion() {
+  const user = userEvent.setup();
   const dialog = await screen.findByRole("dialog");
-  return within(dialog).getByRole("region", { name: "关于与更新" });
+  await user.click(within(dialog).getByRole("tab", { name: /^更新/ }));
+  return within(dialog).getByRole("region", { name: "更新" });
 }
 
 describe("settings panel — about/update section", () => {
@@ -151,5 +153,37 @@ describe("settings panel — about/update section", () => {
     expect(
       within(region).queryByRole("button", { name: "检查更新" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("marks the update group when a new version is ready without switching groups", async () => {
+    renderPanel(
+      panel({
+        outcome: "ready",
+        snapshot: {
+          ...SNAPSHOT,
+          phase: "ready",
+          version: "0.2.0",
+          notes: null,
+        },
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+
+    const updatesTab = within(dialog).getByRole("tab", {
+      name: "更新，有新版本就绪",
+    });
+    expect(updatesTab.querySelector(".tabs-badge")).not.toBeNull();
+    expect(within(dialog).getByRole("tab", { name: "外观" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("does not mark the update group when no update is ready", async () => {
+    renderPanel(panel());
+    const dialog = await screen.findByRole("dialog");
+
+    expect(within(dialog).getByRole("tab", { name: "更新" })).toBeInTheDocument();
+    expect(dialog.querySelector(".tabs-badge")).toBeNull();
   });
 });

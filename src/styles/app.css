@@ -1351,8 +1351,66 @@ textarea {
   flex: 0 0 auto;
 }
 
+/* ---------- Grouped tabs ---------- */
+
+.tabs {
+  display: grid;
+  grid-template-columns: var(--tabs-rail-width, 148px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.tabs-list {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.tabs-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--role-text-soft);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tabs-tab:hover {
+  background: var(--role-surface-raised);
+}
+
+.tabs-tab[aria-selected="true"] {
+  background: var(--role-primary-soft);
+  color: var(--role-primary-strong);
+  box-shadow: inset 2px 0 0 var(--role-primary);
+  font-weight: 600;
+}
+
+.tabs-badge {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--role-primary);
+}
+
+.tabs-panel {
+  min-width: 0;
+}
+
 .settings-dialog {
-  width: min(660px, 100%);
+  width: min(760px, 100%);
   font-family: var(--font-ui-safe);
 }
 
@@ -1372,16 +1430,7 @@ textarea {
 }
 
 .settings-header h2 {
-  margin: 2px 0 0;
-}
-
-.settings-eyebrow {
   margin: 0;
-  color: var(--role-primary-strong);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .settings-section {
@@ -1423,8 +1472,7 @@ textarea {
 }
 
 .settings-update {
-  padding-top: 14px;
-  border-top: 1px solid var(--role-line);
+  margin-top: 12px;
 }
 
 .settings-update-row {
@@ -1562,52 +1610,23 @@ textarea {
   font-size: 12.5px;
 }
 
-.font-preview {
-  margin: 18px 0 10px;
-  padding: 14px 16px;
-  background: var(--role-surface-muted);
-  border: 1px solid var(--role-line);
-  border-radius: var(--radius);
-}
-
-.font-preview-heading {
-  margin: 0 0 8px;
-  color: var(--role-text-muted);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.font-preview-line {
-  margin: 0 0 7px;
-  color: var(--role-text);
-  font-size: 15px;
-  line-height: 1.7;
-}
-
-.font-preview-code {
-  margin: 10px 0 0;
-  padding: 9px 11px;
-  overflow-x: auto;
-  background: var(--role-surface);
-  border: 1px solid var(--role-line);
-  border-radius: 5px;
-  color: var(--role-text-soft);
-  font-size: 12.5px;
-}
-
 .settings-footer {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  min-height: 32px;
   margin-top: 10px;
 }
 
+.settings-footer .settings-footer-hint {
+  margin: 0;
+  color: var(--role-text-muted);
+  font-size: 12px;
+}
+
 .settings-licenses {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--role-line);
+  margin-top: 12px;
   font-size: 11.5px;
   color: var(--role-text-muted);
 }
