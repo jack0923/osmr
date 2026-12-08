@@ -34,9 +34,10 @@ use crate::scan::{
 };
 use crate::security::path_guard::{is_content_extension, relative_slash};
 use crate::state::AppState;
+use file_id::{FileId, get_file_id};
 use notify::event::{ModifyKind, RenameMode};
-use notify::{Event, EventKind, RecursiveMode};
-use notify_debouncer_full::{DebounceEventResult, DebouncedEvent, new_debouncer};
+use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_full::{DebounceEventResult, DebouncedEvent, FileIdCache, new_debouncer_opt};
 use regex::Regex;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap, VecDeque};
@@ -47,6 +48,7 @@ use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
+use walkdir::WalkDir;
 
 /// 防抖/沉降窗口(设计 D5):deleted 事件最迟两个窗口内交付。
 pub const SETTLE_WINDOW: Duration = Duration::from_millis(200);
@@ -485,6 +487,152 @@ impl WatchEngine {
 }
 
 // ---------------------------------------------------------------------------
+// 排除规则感知的文件 ID 缓存
+// ---------------------------------------------------------------------------
+
+/// debouncer 的默认缓存(`FileIdMap`)在 `watch()` 时对整棵子树做一次
+/// WalkDir 并逐文件读取 file id;对含 `node_modules` / `.git` 等工作区,
+/// 这一步实测可达数十秒且不可取消——切换工作区时 `stop()` 的 join 会被
+/// 它拖住,导致窗口长时间无响应。这里用与扫描/监听同一份排除规则剪枝:
+/// 被排除的子树本就不会产生任何被采纳的事件,无需为其付出遍历代价;
+/// 非排除部分保持与 `FileIdMap` 一致的语义,供 debouncer 做改名缝合。
+struct WorkspaceIdCache {
+    root: PathBuf,
+    exclude: Vec<Regex>,
+    ids: HashMap<PathBuf, FileId>,
+}
+
+impl WorkspaceIdCache {
+    fn new(root: PathBuf, exclude: Vec<Regex>) -> Self {
+        Self {
+            root,
+            exclude,
+            ids: HashMap::new(),
+        }
+    }
+
+    /// 路径是否落在工作区的非排除区域(根目录本身恒允许)。
+    fn allows(&self, path: &Path) -> bool {
+        match relative_slash(&self.root, path) {
+            Some(rel) if !rel.is_empty() => {
+                !self.exclude.iter().any(|pattern| pattern.is_match(&rel))
+            }
+            _ => true,
+        }
+    }
+
+    fn insert(&mut self, path: &Path) {
+        if !self.allows(path) {
+            return;
+        }
+        if let Ok(id) = get_file_id(path) {
+            self.ids.insert(path.to_path_buf(), id);
+        }
+    }
+}
+
+impl FileIdCache for WorkspaceIdCache {
+    fn cached_file_id(&self, path: &Path) -> Option<&FileId> {
+        self.ids.get(path)
+    }
+
+    fn add_path(&mut self, path: &Path, recursive_mode: RecursiveMode) {
+        // 直接落在排除子树里的新建路径(如 node_modules/new-pkg)不遍历。
+        if !self.allows(path) {
+            return;
+        }
+        if recursive_mode == RecursiveMode::NonRecursive {
+            self.insert(path);
+            return;
+        }
+
+        let mut found: Vec<(PathBuf, FileId)> = Vec::new();
+        let walker = WalkDir::new(path)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(|entry| self.allows(entry.path()));
+        for entry in walker {
+            let Ok(entry) = entry else { continue };
+            if let Ok(id) = get_file_id(entry.path()) {
+                found.push((entry.into_path(), id));
+            }
+        }
+        for (path, id) in found {
+            self.ids.insert(path, id);
+        }
+    }
+
+    fn remove_path(&mut self, path: &Path) {
+        self.ids.retain(|p, _| !p.starts_with(path));
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::{WorkspaceIdCache, compile_exclude_patterns};
+    use crate::persistence::preset_exclude_patterns;
+    use notify::RecursiveMode;
+    use notify_debouncer_full::FileIdCache;
+    use std::fs;
+
+    fn seeded_cache() -> (tempfile::TempDir, std::path::PathBuf, WorkspaceIdCache) {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let root = temp.path().join("ws");
+        fs::create_dir_all(root.join("node_modules/pkg")).unwrap();
+        fs::create_dir_all(root.join(".git/objects")).unwrap();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("guide.md"), "# g").unwrap();
+        fs::write(root.join("node_modules/pkg/readme.md"), "# r").unwrap();
+        fs::write(root.join(".git/objects/ab"), "x").unwrap();
+        fs::write(root.join("src/more.md"), "# m").unwrap();
+
+        let mut cache = WorkspaceIdCache::new(
+            root.clone(),
+            compile_exclude_patterns(&preset_exclude_patterns()),
+        );
+        cache.add_path(&root, RecursiveMode::Recursive);
+        (temp, root, cache)
+    }
+
+    #[test]
+    fn cache_prunes_excluded_subtrees() {
+        let (_temp, root, cache) = seeded_cache();
+
+        assert!(cache.cached_file_id(&root.join("guide.md")).is_some());
+        assert!(cache.cached_file_id(&root.join("src/more.md")).is_some());
+        assert!(cache.cached_file_id(&root.join("node_modules")).is_none());
+        assert!(
+            cache
+                .cached_file_id(&root.join("node_modules/pkg/readme.md"))
+                .is_none()
+        );
+        assert!(
+            cache
+                .cached_file_id(&root.join(".git/objects/ab"))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn cache_ignores_new_paths_under_excluded_dirs() {
+        let (_temp, root, mut cache) = seeded_cache();
+        let excluded_dir = root.join("node_modules/new-pkg");
+        fs::create_dir_all(&excluded_dir).unwrap();
+        fs::write(excluded_dir.join("x.md"), "# x").unwrap();
+
+        cache.add_path(&excluded_dir, RecursiveMode::Recursive);
+
+        assert!(cache.cached_file_id(&excluded_dir).is_none());
+        assert!(cache.cached_file_id(&excluded_dir.join("x.md")).is_none());
+        // 非排除区域的新路径正常入缓存。
+        let inside = root.join("src/new.md");
+        fs::write(&inside, "# n").unwrap();
+        cache.add_path(&inside, RecursiveMode::NonRecursive);
+        assert!(cache.cached_file_id(&inside).is_some());
+    }
+}
+
+// ---------------------------------------------------------------------------
 // 监听会话:专用线程 + 事件发射 + 扫描期缓冲(设计 D6/D9)
 // ---------------------------------------------------------------------------
 
@@ -495,14 +643,16 @@ pub struct ActiveWatch {
 }
 
 impl ActiveWatch {
-    /// 停止监听线程并等待其结束(最坏阻塞一个防抖窗口)。
+    /// 请求停止监听,**不等待线程结束**(不 join)。
+    ///
+    /// 监听线程可能正阻塞在 debouncer 初始化遍历等不可取消的工作里
+    /// (历史事故:大工作区首次 `watch()` 全树收集 file id,耗时数十秒),
+    /// join 会把工作区切换拖入长时间停顿乃至窗口假死。所有 watch 事件
+    /// 携带 `opened_at` 世代令牌,旧线程的残余事件会被前端拒绝;线程在
+    /// 当前工作结束后检查 stop 标志自行退出。
     pub fn stop(mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(handle) = self.handle.take()
-            && handle.join().is_err()
-        {
-            eprintln!("[watch] listener thread panicked during stop");
-        }
+        let _ = self.handle.take();
     }
 }
 
@@ -545,7 +695,14 @@ fn run_listener(
     });
 
     let (debounce_tx, debounce_rx) = std::sync::mpsc::channel::<DebounceEventResult>();
-    let Ok(mut debouncer) = new_debouncer(SETTLE_WINDOW, None, debounce_tx) else {
+    let cache = WorkspaceIdCache::new(root.clone(), compile_exclude_patterns(&exclude_patterns));
+    let Ok(mut debouncer) = new_debouncer_opt::<_, RecommendedWatcher, _>(
+        SETTLE_WINDOW,
+        None,
+        debounce_tx,
+        cache,
+        Config::default(),
+    ) else {
         eprintln!("[watch] failed to start listener for {}", root.display());
         return;
     };
@@ -594,10 +751,8 @@ fn run_listener(
                 // 溢出/rescan 类错误 → 防抖全量重扫兜底(设计 D7)。
                 eprintln!("[watch] listener errors: {errors:?}; fall back to full rescan");
                 let now = Instant::now();
-                if !scan_busy {
-                    if let Some(action) = engine.request_rescan(now) {
-                        emitter.dispatch(action, &mut engine, now);
-                    }
+                if !scan_busy && let Some(action) = engine.request_rescan(now) {
+                    emitter.dispatch(action, &mut engine, now);
                 }
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
