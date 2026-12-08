@@ -47,7 +47,7 @@ npm run bench:build -- -Label optimized -Scenarios no-change,frontend,rust
 
 ## 本地门禁
 
-两级门禁与单切片命令均由 `scripts/verify.ps1` 提供：
+两级门禁与单切片命令均由 `scripts/verify.mjs` 提供（Node 实现，Linux 与 Windows 通用）：
 
 | 命令 | 时机 | 内容 |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ npm run bench:build -- -Label optimized -Scenarios no-change,frontend,rust
 
 - 改动含 `src/`、`tests/` 或前端配置 → `npm run typecheck` → `npm test`（Vitest）→ `npm run lint`（eslint）；改动含 `vite.config.*` / `index.html` 时追加 `npm run build`（Vite 生产构建）。
 - 改动含 `src-tauri/` 的 Rust 代码、集成测试或 Cargo 配置 → `cargo fmt --check` → `cargo clippy --all-targets -- -D warnings` → `cargo test`。
-- 改动命中扫描/渲染热路径（`src-tauri/src/scan.rs`、`markdown.rs`、`tests/perf_*.rs`）→ 自动追加 `cargo test --release --test perf_render --test perf_scan`（SC-001/SC-002 性能预算，按发布构建度量）；其他 Rust 改动必要时用 `npm run verify:quick -- -WithPerf` 强制。
+- 改动命中扫描/渲染热路径（`src-tauri/src/scan.rs`、`markdown.rs`、`tests/perf_*.rs`）→ 自动追加 `cargo test --release --test perf_render --test perf_scan`（SC-001/SC-002 性能预算，按发布构建度量）；其他 Rust 改动必要时用 `npm run verify:quick -- --with-perf` 强制。
 - 仅文档 / OpenSpec / 脚本改动 → 全部跳过（打印改动清单）。`tauri.conf.json`、capabilities 等配置不在 quick 覆盖内，由发布门禁与 `build:app` 兜底。
 - 任一步失败即返回非零状态；测试全部离线可运行。
 
@@ -131,7 +131,7 @@ cargo run --example fixture_sftp_server -- 127.0.0.1:2222 D:\path\to\workspace
 ## 目录索引
 
 - `src/assets/fonts/`：内嵌默认字体、许可全文与来源/SHA-256 记录。
-- `scripts/verify.ps1`：本地门禁。
+- `scripts/verify.mjs`：本地门禁（跨平台 Node 实现）。
 - `scripts/build.ps1`、`scripts/build-frontend.mjs`、`scripts/bench-build.ps1`、`build.cmd`：
   构建入口、前端内容哈希门控与构建耗时基准。
 

@@ -30,7 +30,7 @@ agent 启动方式：用 Bash `run_in_background` 运行并重定向日志，监
 
 - 改动含 `src/`、`tests/` 或前端配置 → 前端切片（typecheck → 前端测试 → eslint）；含 `vite.config.*`/`index.html` 时追加 Vite 生产构建。
 - 改动含 `src-tauri/` 的 Rust 代码/集成测试/Cargo 配置 → Rust 切片（fmt → clippy → cargo test）。
-- 改动命中扫描/渲染热路径（`src-tauri/src/scan.rs`、`markdown.rs`、`perf_*.rs` 测试）→ 自动追加 release 性能测试（SC-001/SC-002，按 release 度量）；其他 Rust 改动必要时用 `npm run verify:quick -- -WithPerf` 强制。
+- 改动命中扫描/渲染热路径（`src-tauri/src/scan.rs`、`markdown.rs`、`perf_*.rs` 测试）→ 自动追加 release 性能测试（SC-001/SC-002，按 release 度量）；其他 Rust 改动必要时用 `npm run verify:quick -- --with-perf` 强制。
 - 仅文档/OpenSpec/脚本改动 → 自动跳过（打印改动清单）。
 
 发布前（构建 release / 打安装包 / 性能基准前）运行 `npm run verify`：无条件全量验证（typecheck → 前端测试 → eslint → Vite 生产构建 → cargo fmt/clippy/test → release 性能测试）。
