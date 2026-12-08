@@ -1220,7 +1220,13 @@ textarea {
   height: min(520px, calc(100dvh - 96px));
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   scrollbar-gutter: stable;
+}
+
+.modal--stable > .modal-header,
+.modal--stable > .modal-footer {
+  flex-shrink: 0;
 }
 
 .modal--stable > .modal-body {

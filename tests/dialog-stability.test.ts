@@ -48,6 +48,13 @@ function scrollRegionBlock(): Block {
   return findBlock(css, /\.modal--stable\s*>\s*\.modal-body\s*\{/);
 }
 
+function headerFooterBlock(): Block {
+  return findBlock(
+    css,
+    /\.modal--stable\s*>\s*\.modal-header\s*,\s*\.modal--stable\s*>\s*\.modal-footer\s*\{/,
+  );
+}
+
 function heightDeclarations(block: Block): string[] {
   return [...block.body.matchAll(/(?:^|[;\n])\s*height\s*:\s*([^;]+);/g)].map((match) =>
     match[1].trim(),
@@ -85,5 +92,23 @@ describe("dialog-stability stable height contract", () => {
 
   it("keeps the base modal content-sized for single-view dialogs", () => {
     expect(heightDeclarations(baseBlock())).toEqual([]);
+  });
+
+  it("prevents the stable modal itself from scrolling", () => {
+    expect(stableBlock().body).toMatch(/overflow\s*:\s*hidden/);
+  });
+
+  it("pins the header and footer outside the scroll area", () => {
+    expect(headerFooterBlock().body).toMatch(/flex-shrink\s*:\s*0/);
+  });
+
+  it("wires the workspace picker with header, body and footer", () => {
+    const picker = readFileSync(
+      join(ROOT, "src", "components", "WorkspacePicker.tsx"),
+      "utf8",
+    );
+    for (const token of ["modal-header", "modal-body", "modal-footer"]) {
+      expect(picker).toContain(token);
+    }
   });
 });

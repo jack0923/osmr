@@ -29,15 +29,23 @@
 
 ### D2：稳定高度取"设计定值 + 视口钳制"，内容区内部滚动
 
+弹窗采用主流三段式结构：标题区（标题、关闭等）与底栏（footer，操作按钮）为弹窗直接子元素，固定不参与滚动；只有内容区作为内部滚动区。
+
 ```css
 .modal--stable {
   height: min(520px, calc(100vh - 96px)); /* 兜底 */
   height: min(520px, calc(100dvh - 96px)); /* dvh 稳定视口高 */
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
+.modal--stable > .modal-header,
+.modal--stable > .modal-footer { flex-shrink: 0; }
 .modal--stable > .modal-body { flex: 1; min-height: 0; overflow-y: auto; }
 ```
+
+- `.modal--stable` 自身 `overflow: hidden`，杜绝整个弹窗出现滚动条；header/footer `flex-shrink: 0`，内容超高时不会被压缩；滚动只发生在 `.modal-body`。
+- 标题区与底栏位于滚动区之外，滚动内容时保持固定，符合主流对话框结构。
 
 - 规范允许"既定设计高度"，CSS 定值正是其实现：高度只声明一次，各视图共用，切换时无任何测量与回流动作。
 - 具体弹窗若设计稿给出不同高度，用复合选择器覆盖（如 `.workspace-picker.modal--stable { height: … }`）；覆盖仍须是固定值，不得退回自适应。
@@ -53,7 +61,9 @@
 jsdom 不做真实布局，像素级"切换后高度相等"测试不可行。守卫测试（`tests/dialog-stability.test.ts`）按 `visual-style.test.ts` 先例做 CSS 静态断言：
 
 - `.modal--stable` 块存在，且其 `height` 声明为含 `min()` 的固定钳制值（不得只有 `auto`）；
+- 三段式结构契约：`.modal--stable` 声明 `overflow: hidden`，`> .modal-header` 与 `> .modal-footer` 声明 `flex-shrink: 0`，只有 `.modal-body` 承担内部滚动；
 - 其内部滚动区与槽位声明（`overflow-y: auto`、`min-height: 0`、`scrollbar-gutter: stable`）存在；
+- 接入的多视图弹窗（WorkspacePicker）组件须挂接 `modal-header` / `modal-body` / `modal-footer` 类；
 - 测试对 `.modal` 基础块做反向断言：不得出现固定 `height`（防止有人把死高度误加到单视图弹窗上）。
 
 真实视觉连续由 dev 模式逐弹窗目测确认（见 tasks）。

@@ -557,7 +557,7 @@ export function WorkspacePicker({
         aria-modal="true"
         aria-labelledby="workspace-picker-title"
       >
-        <div className="picker-header">
+        <div className="picker-header modal-header">
           <div className="picker-title-group">
             {view === "remote" ? (
               <button
@@ -935,7 +935,7 @@ export function WorkspacePicker({
         </div>
 
         {view === "recent" ? (
-          <div className="picker-actions">
+          <div className="picker-actions modal-footer">
             <button
               type="button"
               ref={localButtonRef}
@@ -957,7 +957,7 @@ export function WorkspacePicker({
             </button>
           </div>
         ) : (
-          <div className="picker-remote-actions">
+          <div className="picker-remote-actions modal-footer">
             <label className="picker-field picker-field-wide">
               <span>远程路径</span>
               <input
