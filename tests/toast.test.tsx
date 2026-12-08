@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastHost } from "../src/components/ToastHost";
 import { dismissToast, notify } from "../src/lib/toast";
@@ -62,5 +62,23 @@ describe("toast service", () => {
     });
 
     expect(screen.queryByText("已复制")).not.toBeInTheDocument();
+  });
+
+  it("renders an optional action and invokes it on click", () => {
+    const onClick = vi.fn();
+    render(<ToastHost />);
+    act(() => {
+      notify({
+        kind: "success",
+        message: "新版本 0.2.0 已就绪",
+        durationMs: 8000,
+        action: { label: "重启更新", onClick },
+      });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "重启更新" }));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("新版本 0.2.0 已就绪")).not.toBeInTheDocument();
   });
 });

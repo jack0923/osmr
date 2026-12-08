@@ -28,6 +28,30 @@ if ($null -ne $running) {
     exit 2
 }
 
+# ---- 更新通道与签名(构建期注入) ----
+# OSMR_CHANNEL / OSMR_UPDATE_BASE 由 Rust 的 option_env! 在编译期读取；
+# TAURI_SIGNING_PRIVATE_KEY 由 Tauri 打包器读取并生成 .sig。
+$channel = if ($env:OSMR_CHANNEL) { $env:OSMR_CHANNEL.Trim() } else { "stable" }
+if ($channel -notin @("stable", "dev")) {
+    Write-Host "OSMR_CHANNEL 不合法：$channel（只支持 stable / dev）。" -ForegroundColor Red
+    exit 2
+}
+$base = $env:OSMR_UPDATE_BASE
+if ($base -and $base -notmatch '^https?://') {
+    Write-Host "OSMR_UPDATE_BASE 不合法：$base（需以 http:// 或 https:// 开头）。" -ForegroundColor Red
+    exit 2
+}
+if ($Target -eq "installer" -and -not $env:TAURI_SIGNING_PRIVATE_KEY) {
+    Write-Host "缺少 TAURI_SIGNING_PRIVATE_KEY：安装包必须签名，客户端才能验证更新。" -ForegroundColor Red
+    Write-Host "请在构建机设置对应通道的私钥环境变量（stable / dev 各一套）后重试。" -ForegroundColor Red
+    exit 2
+}
+$env:OSMR_CHANNEL = $channel
+if ($base) { $env:OSMR_UPDATE_BASE = $base }
+
+Write-Host "更新通道: $channel$(if ($channel -eq 'dev') { '（开发版）' } else { '' })"
+Write-Host "更新端点: $(if ($base) { $base } else { '未设置（客户端将静默禁用更新）' })"
+
 $exePath = Join-Path $root "src-tauri/target/release/osmr.exe"
 $started = Get-Date
 
@@ -83,6 +107,18 @@ if ($Target -eq "installer") {
     if ($null -ne $installer) {
         Write-Host "安装包: $($installer.FullName)"
         Write-Host "大小: $([Math]::Round($installer.Length / 1MB, 2)) MB"
+
+        $signature = Get-ChildItem $bundleDir -Filter "$($installer.Name).sig" -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($null -ne $signature) {
+            Write-Host "更新签名: $($signature.FullName)"
+        } else {
+            Write-Host "未找到更新签名（$($installer.Name).sig）：请确认 createUpdaterArtifacts 与签名私钥。" -ForegroundColor Red
+            exit 1
+        }
+        Write-Host ""
+        Write-Host "发布示例（在仓库根目录）:" -ForegroundColor Cyan
+        Write-Host "  node scripts/publish-update.mjs --artifact `"$($installer.FullName)`" --channel $channel --base <更新端点前缀> --out <目标目录>"
     } else {
         Write-Host "未找到 NSIS 安装包（$bundleDir）。" -ForegroundColor Yellow
     }

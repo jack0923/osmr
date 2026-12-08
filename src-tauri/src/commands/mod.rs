@@ -4,5 +4,6 @@ pub mod image;
 pub mod persistence;
 pub mod remote;
 pub mod render;
+pub mod update;
 pub mod window;
 pub mod workspace;

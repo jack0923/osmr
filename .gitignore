@@ -13,6 +13,13 @@ benchmarks/
 .env.*
 !.env.example
 
+# Updater signing keys (never commit; private keys live outside the repo)
+*.key
+*.key.pub
+
+# Local update server tree (`npm run updater`)
+.update-server/
+
 # Local Claude Code state
 .claude/settings.local.json
 

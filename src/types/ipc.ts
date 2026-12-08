@@ -141,6 +141,11 @@ export type AppErrorCode =
   | "CONNECTION_FAILED"
   | "HOST_KEY_CHANGED"
   | "REMOTE_READ_ONLY"
+  | "UPDATE_DISABLED"
+  | "UPDATE_CHECK_FAILED"
+  | "UPDATE_DOWNLOAD_FAILED"
+  | "UPDATE_INSTALL_FAILED"
+  | "UPDATE_NOT_READY"
   | "IO_ERROR";
 
 export interface AppError {
@@ -251,3 +256,26 @@ export interface SaveDocumentResponse {
   sizeBytes: number;
   savedAt: number;
 }
+
+/** 更新通道:构建期固定,不可在运行时切换。 */
+export type UpdateChannel = "stable" | "dev";
+
+export type UpdatePhase = "idle" | "checking" | "downloading" | "ready" | "installing";
+
+/** `update_status` 返回值,也是 `update://state` 事件 payload(design D2)。 */
+export interface UpdateSnapshot {
+  /** debug 构建或未注入更新端点时为 false(不展示检查入口)。 */
+  enabled: boolean;
+  channel: UpdateChannel | null;
+  currentVersion: string;
+  /** dev 通道构建在版本展示中标识为开发版。 */
+  devBuild: boolean;
+  phase: UpdatePhase;
+  version: string | null;
+  notes: string | null;
+  /** 手动检查或安装的简明失败文案;自动检查失败恒为 null。 */
+  error: string | null;
+}
+
+/** 手动检查结果:已是最新,或发现新版本且已下载验签完成。 */
+export type UpdateCheckOutcome = "upToDate" | "ready";

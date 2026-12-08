@@ -3,19 +3,126 @@ import { X } from "lucide-react";
 import harmonyLicense from "../assets/fonts/LICENSES/HarmonyOS_Sans_LICENSE.txt?raw";
 import jetbrainsLicense from "../assets/fonts/LICENSES/JetBrainsMono_OFL.txt?raw";
 import { useAppearance } from "../features/settings/useAppearance";
+import type { UpdateCheckOutcome, UpdateSnapshot } from "../types/ipc";
 import { FontPicker } from "./FontPicker";
 import { FontPreview } from "./FontPreview";
+
+/** 设置面板"关于/更新"区所需的状态与动作(由 App 的 useUpdate 提供)。 */
+export interface UpdatePanelState {
+  snapshot: UpdateSnapshot | null;
+  outcome: UpdateCheckOutcome | null;
+  error: string | null;
+  onCheck: () => void;
+  onInstall: () => void;
+}
 
 interface SettingsDialogProps {
   open: boolean;
   onClose: () => void;
+  update?: UpdatePanelState;
+}
+
+/** 关于/更新区:当前版本、通道、检查与就绪后的重启更新。 */
+function UpdatePanel({ update }: { update: UpdatePanelState }) {
+  const { snapshot, outcome, error } = update;
+  if (!snapshot) return null;
+
+  const busy =
+    snapshot.phase === "checking" ||
+    snapshot.phase === "downloading" ||
+    snapshot.phase === "installing";
+  const ready =
+    (snapshot.phase === "ready" || snapshot.phase === "installing") &&
+    snapshot.version !== null;
+  const message = error ?? snapshot.error;
+  const channel = snapshot.enabled
+    ? snapshot.devBuild
+      ? " · 开发版"
+      : " · 稳定版"
+    : "";
+
+  let status: string | null = null;
+  if (snapshot.phase === "checking") {
+    status = "正在检查更新…";
+  } else if (snapshot.phase === "downloading") {
+    status = snapshot.version
+      ? `正在下载新版本 ${snapshot.version}…`
+      : "正在下载新版本…";
+  } else if (snapshot.phase === "installing") {
+    status = "正在安装并重启…";
+  } else if (ready) {
+    status = `新版本 ${snapshot.version} 已就绪`;
+  } else if (!message && outcome === "upToDate") {
+    status = "已是最新版本";
+  }
+
+  return (
+    <section className="settings-section settings-update" aria-label="关于与更新">
+      <div className="settings-update-row">
+        <div>
+          <p className="settings-update-title">关于与更新</p>
+          <p className="settings-hint">
+            当前版本 {snapshot.currentVersion}
+            {channel}
+          </p>
+        </div>
+        {snapshot.enabled ? (
+          ready ? (
+            <button
+              type="button"
+              className="button primary"
+              onClick={update.onInstall}
+              disabled={busy}
+            >
+              重启更新
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button"
+              onClick={update.onCheck}
+              disabled={busy}
+            >
+              检查更新
+            </button>
+          )
+        ) : null}
+      </div>
+
+      {status ? (
+        <p className="settings-status" role="status">
+          {status}
+        </p>
+      ) : null}
+
+      {ready && snapshot.notes ? (
+        <p className="settings-update-notes">{snapshot.notes}</p>
+      ) : null}
+
+      {message ? (
+        <div className="settings-error" role="alert">
+          <span>{message}</span>
+          <button
+            type="button"
+            className="link-button"
+            onClick={update.onCheck}
+            disabled={busy}
+          >
+            重试
+          </button>
+        </div>
+      ) : null}
+
+      {snapshot.enabled ? null : <p className="settings-hint">此构建不参与更新。</p>}
+    </section>
+  );
 }
 
 /**
  * App-level appearance settings. The panel itself uses the fixed, readable
  * `--font-ui-safe` stack so a bad font choice can always be undone.
  */
-export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
   const {
     settings,
     options,
@@ -90,8 +197,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
       >
         <div className="settings-header modal-header">
           <div>
-            <p className="settings-eyebrow">个性化</p>
-            <h2 id="settings-title">字体设置</h2>
+            <p className="settings-eyebrow">偏好与更新</p>
+            <h2 id="settings-title">设置</h2>
           </div>
           <button
             type="button"
@@ -154,6 +261,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
             <FontPreview />
           </div>
+
+          {update ? <UpdatePanel update={update} /> : null}
 
           <section className="settings-licenses" aria-label="字体许可">
             <p className="settings-license-notice">

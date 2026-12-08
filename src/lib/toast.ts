@@ -7,15 +7,26 @@ import { useSyncExternalStore } from "react";
 
 export type ToastKind = "success" | "danger";
 
+/** 轻提示上的可选动作(如更新就绪后的"重启更新")。 */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastMessage {
   id: number;
   kind: ToastKind;
   message: string;
+  action?: ToastAction;
+  /** 单条提示的展示时长;缺省用全局 2 秒。 */
+  durationMs?: number;
 }
 
 export interface ToastInput {
   kind: ToastKind;
   message: string;
+  action?: ToastAction;
+  durationMs?: number;
 }
 
 type Listener = () => void;
@@ -30,7 +41,13 @@ function emit(): void {
 
 /** 显示一条瞬态提示;新的提示替换仍在显示的旧提示。 */
 export function notify(input: ToastInput): void {
-  current = { id: nextId, kind: input.kind, message: input.message };
+  current = {
+    id: nextId,
+    kind: input.kind,
+    message: input.message,
+    action: input.action,
+    durationMs: input.durationMs,
+  };
   nextId += 1;
   emit();
 }

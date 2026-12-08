@@ -34,6 +34,11 @@ pub enum ErrorCode {
     ConnectionFailed,
     HostKeyChanged,
     RemoteReadOnly,
+    UpdateDisabled,
+    UpdateCheckFailed,
+    UpdateDownloadFailed,
+    UpdateInstallFailed,
+    UpdateNotReady,
     IoError,
 }
 
@@ -63,6 +68,11 @@ impl ErrorCode {
             ErrorCode::ConnectionFailed => "CONNECTION_FAILED",
             ErrorCode::HostKeyChanged => "HOST_KEY_CHANGED",
             ErrorCode::RemoteReadOnly => "REMOTE_READ_ONLY",
+            ErrorCode::UpdateDisabled => "UPDATE_DISABLED",
+            ErrorCode::UpdateCheckFailed => "UPDATE_CHECK_FAILED",
+            ErrorCode::UpdateDownloadFailed => "UPDATE_DOWNLOAD_FAILED",
+            ErrorCode::UpdateInstallFailed => "UPDATE_INSTALL_FAILED",
+            ErrorCode::UpdateNotReady => "UPDATE_NOT_READY",
             ErrorCode::IoError => "IO_ERROR",
         }
     }

@@ -13,6 +13,7 @@ pub mod remote;
 pub mod scan;
 pub mod security;
 pub mod state;
+pub mod update;
 pub mod watch;
 
 use std::sync::atomic::Ordering;
@@ -30,6 +31,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Rust-side updater: the plugin's JS commands are never permitted in
+        // capabilities/default.json; updates go through the update commands.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::workspace::open_workspace,
@@ -57,7 +61,19 @@ pub fn run() {
             commands::image::read_image,
             commands::fonts::list_system_fonts,
             commands::window::acknowledge_close_request,
+            commands::update::update_status,
+            commands::update::update_check,
+            commands::update::update_install,
         ])
+        .setup(|app| {
+            // 更新模块:release 构建按构建期通道启用;debug 构建不初始化任何检查。
+            let gate_path = commands::persistence::store_for(app.handle())
+                .root()
+                .join(update::gate::STATE_FILE_NAME);
+            app.manage(update::UpdateService::new(app.handle().clone(), gate_path));
+            update::spawn_startup_check(app.handle());
+            Ok(())
+        })
         .on_window_event(|window, event| {
             // 远程轮询按窗口焦点降频(workspace-watching 规格:聚焦 ≤5s、
             // 失焦 ≤30s)。取反存储,未收到任何焦点事件时按聚焦处理。

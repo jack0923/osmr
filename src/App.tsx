@@ -24,6 +24,7 @@ import { WorkspaceTree } from "./components/WorkspaceTree";
 import { useDocument } from "./features/document/useDocument";
 import { useFind } from "./features/find/useFind";
 import { useAppearance } from "./features/settings/useAppearance";
+import { useUpdate } from "./features/update/useUpdate";
 import { useWorkspace } from "./features/workspace/useWorkspace";
 import {
   LAST_DOCUMENT_NAMESPACE,
@@ -31,6 +32,7 @@ import {
   pushLastDocument,
 } from "./features/workspace/lastDocument";
 import { errorMessage } from "./lib/errors";
+import { notify } from "./lib/toast";
 import { ancestorsOf, buildTree, visibleRows, type TreeNode } from "./lib/tree";
 import { useDelayedBusy } from "./lib/useDelayedBusy";
 
@@ -57,6 +59,7 @@ export function App() {
   const documentState = useDocument();
   const find = useFind();
   const appearance = useAppearance();
+  const update = useUpdate();
   const showDocumentLoading = useDelayedBusy(
     documentState.loading && documentState.document === null,
   );
@@ -82,6 +85,7 @@ export function App() {
     clearRestoredDocument,
     clearError: clearWorkspaceError,
   } = workspace;
+  const { install: installUpdate } = update;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -89,6 +93,7 @@ export function App() {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [pendingBusy, setPendingBusy] = useState(false);
   const [closePending, setClosePending] = useState(false);
+  const [installPending, setInstallPending] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
 
   const documentRef = useRef(documentState);
@@ -134,6 +139,7 @@ export function App() {
     (node: TreeNode) => {
       if (node.kind !== "file") return;
       if (isDirty) {
+        setInstallPending(false);
         setPending(() => async () => {
           await doOpenFile(node.relativePath);
         });
@@ -164,6 +170,7 @@ export function App() {
       };
       if (documentRef.current.isDirty) {
         setClosePending(false);
+        setInstallPending(false);
         setPending(() => run);
         return;
       }
@@ -209,6 +216,7 @@ export function App() {
       };
       if (documentRef.current.isDirty) {
         setPickerOpen(false);
+        setInstallPending(false);
         setPending(() => async () => {
           try {
             await openRemoteWorkspace(connectionId, remotePath);
@@ -235,6 +243,7 @@ export function App() {
     const action = pending;
     setPending(null);
     setClosePending(false);
+    setInstallPending(false);
     if (action) await action();
   }, [saveDocument, pending]);
 
@@ -245,17 +254,37 @@ export function App() {
     const action = pending;
     setPending(null);
     setClosePending(false);
+    setInstallPending(false);
     if (action) await action();
   }, [exitEdit, pending]);
 
   const handleCancelPending = useCallback(() => {
     setPending(null);
     setClosePending(false);
+    setInstallPending(false);
   }, []);
+
+  /** 安装并重启更新;失败文案经轻提示告知(设置面板同样可见)。 */
+  const runInstall = useCallback(async () => {
+    const message = await installUpdate();
+    if (message) notify({ kind: "danger", message });
+  }, [installUpdate]);
+
+  /** 重启更新入口:先走与关闭窗口一致的未保存编辑确认。 */
+  const requestInstall = useCallback(() => {
+    if (documentRef.current.isDirty) {
+      setClosePending(false);
+      setInstallPending(true);
+      setPending(() => runInstall);
+      return;
+    }
+    void runInstall();
+  }, [runInstall]);
 
   const handleExitEdit = useCallback(() => {
     if (isDirty) {
       setClosePending(false);
+      setInstallPending(false);
       setPending(() => async () => {
         await exitEdit(false);
       });
@@ -301,6 +330,7 @@ export function App() {
           void currentWindow.unminimize().catch(() => {});
           void currentWindow.setFocus().catch(() => {});
           setClosePending(true);
+          setInstallPending(false);
           setPending(() => async () => {
             await currentWindow.destroy();
           });
@@ -314,6 +344,23 @@ export function App() {
       unlisten?.();
     };
   }, []);
+
+  // 更新就绪轻提示(design D5):每个版本只提示一次;设置面板打开时由面板
+  // 呈现就绪状态,忽略提示后仍可在设置面板安装。
+  const notifiedUpdateRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (settingsOpen) return;
+    const snapshot = update.snapshot;
+    if (!snapshot || snapshot.phase !== "ready" || !snapshot.version) return;
+    if (notifiedUpdateRef.current === snapshot.version) return;
+    notifiedUpdateRef.current = snapshot.version;
+    notify({
+      kind: "success",
+      message: `新版本 ${snapshot.version} 已就绪`,
+      durationMs: 8000,
+      action: { label: "重启更新", onClick: requestInstall },
+    });
+  }, [update.snapshot, requestInstall, settingsOpen]);
 
   // 启动恢复连带的最后文档(设计 D10):打开它,失败(文件已不在等)时安静
   // 清除错误并回到文档待选页。ref 守卫兼容 StrictMode 双重挂载,只消费一次。
@@ -633,7 +680,17 @@ export function App() {
       </div>
 
       {settingsOpen ? (
-        <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <SettingsDialog
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          update={{
+            snapshot: update.snapshot,
+            outcome: update.outcome,
+            error: update.error,
+            onCheck: () => void update.check(),
+            onInstall: requestInstall,
+          }}
+        />
       ) : null}
 
       {pickerOpen ? (
@@ -654,7 +711,9 @@ export function App() {
           message={
             closePending
               ? "关闭应用前，当前文档有未保存的修改。要保存吗？"
-              : "当前操作会离开当前文档，未保存的修改将丢失。要保存吗？"
+              : installPending
+                ? "更新会重启应用，当前文档有未保存的修改。要保存吗？"
+                : "当前操作会离开当前文档，未保存的修改将丢失。要保存吗？"
           }
           error={documentState.conflict?.message ?? documentState.error ?? null}
           onSave={() => void handlePendingSave()}

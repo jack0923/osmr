@@ -19,6 +19,11 @@ const MESSAGES: Record<string, string> = {
   SCAN_CANCELLED: "扫描已取消。",
   SCAN_IN_PROGRESS: "已有扫描正在进行。",
   FONT_ENUMERATION_FAILED: "无法读取系统字体列表，已仅显示内置字体。",
+  UPDATE_DISABLED: "当前构建不参与更新。",
+  UPDATE_CHECK_FAILED: "无法连接更新服务，请稍后重试。",
+  UPDATE_DOWNLOAD_FAILED: "更新包下载或签名校验失败，请稍后重试。",
+  UPDATE_INSTALL_FAILED: "安装更新失败，请稍后重试。",
+  UPDATE_NOT_READY: "没有已就绪的更新。",
   IO_ERROR: "文件系统操作失败，请稍后重试。",
 };
 

@@ -20,6 +20,7 @@ export function ToastHost() {
           key={message.id}
           type="background"
           open={open}
+          duration={message.durationMs ?? TOAST_DURATION}
           className={`toast toast-${message.kind}`}
           onOpenChange={(next) => {
             if (!next) dismissToast();
@@ -28,6 +29,19 @@ export function ToastHost() {
           <Toast.Description className="toast-message">
             {message.message}
           </Toast.Description>
+          {message.action ? (
+            <Toast.Action
+              className="link-button"
+              altText={message.action.label}
+              onClick={() => {
+                const action = message.action;
+                dismissToast();
+                action?.onClick();
+              }}
+            >
+              {message.action.label}
+            </Toast.Action>
+          ) : null}
         </Toast.Root>
       ) : null}
       <Toast.Viewport className="toast-viewport" aria-label="通知" />

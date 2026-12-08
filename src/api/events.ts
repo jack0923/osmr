@@ -9,6 +9,7 @@ import type {
   ScanFinishedEvent,
   ScanStartedEvent,
   ScanWarningEvent,
+  UpdateSnapshot,
   WatchChangedEvent,
   WatchDeletedEvent,
   WatchEntriesEvent,
@@ -69,6 +70,13 @@ export function subscribeRemoteOpenStages(
   return listen<RemoteOpenStage>("remote://open-stage", (event) =>
     handler(event.payload),
   );
+}
+
+/** 更新状态机每次迁移推送一次完整快照(design D2)。 */
+export function subscribeUpdateState(
+  handler: (snapshot: UpdateSnapshot) => void,
+): Promise<UnlistenFn> {
+  return listen<UpdateSnapshot>("update://state", (event) => handler(event.payload));
 }
 
 /**

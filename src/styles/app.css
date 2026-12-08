@@ -1422,6 +1422,35 @@ textarea {
   font-size: 12px;
 }
 
+.settings-update {
+  padding-top: 14px;
+  border-top: 1px solid var(--role-line);
+}
+
+.settings-update-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-update-title {
+  margin: 0 0 4px;
+  color: var(--role-text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settings-update-notes {
+  margin: 8px 0 0;
+  max-height: 120px;
+  overflow: auto;
+  color: var(--role-text-muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
 .font-picker {
   position: relative;
   display: grid;

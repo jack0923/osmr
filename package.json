@@ -1,7 +1,7 @@
 {
   "name": "osmr",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "专注 OpenSpec/SDD 文档审阅（Tauri 2 + React）",
   "license": "MIT",
   "repository": {
@@ -20,6 +20,7 @@
     "build:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Target installer",
     "bench:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bench-build.ps1",
     "tauri": "tauri",
+    "updater": "node scripts/update-server.mjs",
     "verify": "node scripts/verify.mjs",
     "verify:quick": "node scripts/verify.mjs --mode quick",
     "verify:frontend": "node scripts/verify.mjs --mode frontend",

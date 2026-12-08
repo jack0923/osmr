@@ -15,6 +15,8 @@ import type {
   SaveDocumentResponse,
   ScanIdResponse,
   SystemFontFamily,
+  UpdateCheckOutcome,
+  UpdateSnapshot,
   WorkspaceInfo,
   WorkspaceRegistryResponse,
 } from "../types/ipc";
@@ -133,6 +135,21 @@ export function endEdit(sessionId: string): Promise<void> {
 
 export function listSystemFonts(): Promise<SystemFontFamily[]> {
   return invoke<SystemFontFamily[]>("list_system_fonts");
+}
+
+/** 更新状态快照:当前版本、通道与状态机阶段(自动/手动检查共用)。 */
+export function updateStatus(): Promise<UpdateSnapshot> {
+  return invoke<UpdateSnapshot>("update_status");
+}
+
+/** 手动检查更新:发现新版本会完成下载与验签后返回 ready。 */
+export function updateCheck(): Promise<UpdateCheckOutcome> {
+  return invoke<UpdateCheckOutcome>("update_check");
+}
+
+/** 用户确认后安装并重启;Windows 下进程随安装器启动而退出。 */
+export function updateInstall(): Promise<void> {
+  return invoke<void>("update_install");
 }
 
 /**
