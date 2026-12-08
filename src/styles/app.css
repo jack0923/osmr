@@ -1353,8 +1353,6 @@ textarea {
 
 .settings-dialog {
   width: min(660px, 100%);
-  max-height: min(82vh, 780px);
-  overflow: auto;
   font-family: var(--font-ui-safe);
 }
 
@@ -1570,10 +1568,11 @@ textarea {
   font-size: 12.5px;
 }
 
-.settings-actions {
+.settings-footer {
   display: flex;
   justify-content: flex-end;
-  margin-top: 12px;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .settings-licenses {
@@ -1624,7 +1623,6 @@ textarea {
 
 .workspace-picker {
   width: min(560px, 100%);
-  max-height: min(76vh, 680px);
   display: flex;
   flex-direction: column;
   gap: 10px;

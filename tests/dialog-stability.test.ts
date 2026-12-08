@@ -102,13 +102,26 @@ describe("dialog-stability stable height contract", () => {
     expect(headerFooterBlock().body).toMatch(/flex-shrink\s*:\s*0/);
   });
 
-  it("wires the workspace picker with header, body and footer", () => {
-    const picker = readFileSync(
-      join(ROOT, "src", "components", "WorkspacePicker.tsx"),
-      "utf8",
-    );
-    for (const token of ["modal-header", "modal-body", "modal-footer"]) {
-      expect(picker).toContain(token);
+  it("wires the app dialogs with header, body and footer", () => {
+    for (const file of ["SettingsDialog.tsx", "WorkspacePicker.tsx"]) {
+      const source = readFileSync(join(ROOT, "src", "components", file), "utf8");
+      for (const token of [
+        "modal--stable",
+        "modal-header",
+        "modal-body",
+        "modal-footer",
+      ]) {
+        expect(source).toContain(token);
+      }
+    }
+  });
+
+  it("does not reintroduce whole-dialog scrolling", () => {
+    for (const opener of [
+      /(?:^|\n)\.settings-dialog\s*\{/,
+      /(?:^|\n)\.workspace-picker\s*\{/,
+    ]) {
+      expect(findBlock(css, opener).body).not.toMatch(/overflow(?:-y)?\s*:\s*auto/);
     }
   });
 });

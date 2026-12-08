@@ -10,6 +10,7 @@
 - [x] 2.1 盘点主分支全部弹窗（`SettingsDialog`、`UnsavedChangesDialog`、`ConflictDialog` 等）的视图形态：单视图者保持不动；若发现多视图弹窗（tab/分页/列表↔表单），按 design D2 为其接入 `.modal--stable` 并保证结构为 header/滚动 body/actions 纵向布局。验证：盘点结论逐一列在任务勾选说明中；接入者（若有）通过守卫测试且 `npm run verify:quick` 全绿。→ 盘点结论：`SettingsDialog`、`UnsavedChangesDialog`、`ConflictDialog` 均为单视图，保持不动；`WorkspacePicker`（最近↔远程、连接表单、删除/指纹确认）为唯一多视图弹窗，已接入 `.modal--stable`，复用 `.picker-body` 叠加 `.modal-body` 作为内部滚动区，header/滚动 body/actions 结构齐备。
 - [x] 2.2 给 `src/styles/app.css` 中 `.modal--stable` 加一行注释说明用途与设计档位（默认 520px，弹窗可用复合选择器覆盖为其他固定值），避免后人误删或退回自适应。验证：注释与 design D2 一致，改动的只有注释（守卫测试仍绿）。
 - [x] 2.3 补充主流三段式结构：`.modal--stable` 声明 `overflow: hidden`，`> .modal-header` 与 `> .modal-footer` 声明 `flex-shrink: 0`，仅 `.modal-body` 参与内部滚动；`WorkspacePicker` 的标题区与底部操作叠加 `modal-header` / `modal-footer` 类；守卫测试补充对应断言（含组件挂接检查）。验证：守卫测试全绿；`npm run verify:quick` 前端切片全绿；dev 目测滚动内容时标题与底栏不动。
+- [x] 2.4 统一设置与工作区选择器：`SettingsDialog` 接入 `.modal--stable` 与 `modal-header` / `modal-body` / `modal-footer` 三段式，内容包裹为 `.settings-body`，`恢复默认` 移入底栏；移除 `.settings-dialog` 的整窗滚动与 `.workspace-picker` 的遗留 `max-height`；守卫测试覆盖两个弹窗。验证：设置与 picker 测试全绿；前端切片全绿；dev 目测两弹窗标题区/底栏固定、仅内容区滚动。→ 前端切片全绿（243 tests）；守卫测试覆盖两弹窗挂接与整窗滚动反向断言。
 
 ## 3. 跨 change 协调与集成验证
 

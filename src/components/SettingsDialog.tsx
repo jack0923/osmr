@@ -83,12 +83,12 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     <div className="modal-backdrop" role="presentation">
       <div
         ref={dialogRef}
-        className="modal settings-dialog"
+        className="modal settings-dialog modal--stable"
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
       >
-        <div className="settings-header">
+        <div className="settings-header modal-header">
           <div>
             <p className="settings-eyebrow">个性化</p>
             <h2 id="settings-title">字体设置</h2>
@@ -103,83 +103,81 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           </button>
         </div>
 
-        {notice ? (
-          <div className="settings-notice" role="status">
-            <span>{notice}</span>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="关闭提示"
-              onClick={clearNotice}
-            >
-              <X size={16} strokeWidth={1.5} aria-hidden="true" />
-            </button>
-          </div>
-        ) : null}
-
-        <div className="settings-section">
-          <p className="settings-hint">
-            默认字体随应用提供，无需安装；字体切换只影响显示，不会修改文档。
-          </p>
-
-          <FontPicker
-            label="中文字体"
-            value={settings.chinese}
-            options={options}
-            onChange={setChinese}
-            showCjkWarning
-          />
-          <FontPicker
-            label="英文字体"
-            value={settings.latin}
-            options={options}
-            onChange={setLatin}
-          />
-
-          {status === "loading" ? (
-            <p className="settings-status" role="status">
-              正在加载系统字体…
-            </p>
-          ) : null}
-
-          {status === "error" ? (
-            <div className="settings-error" role="alert">
-              <span>{error ?? "无法读取系统字体列表。"}</span>
+        <div className="settings-body modal-body">
+          {notice ? (
+            <div className="settings-notice" role="status">
+              <span>{notice}</span>
               <button
                 type="button"
-                className="link-button"
-                onClick={retryFonts}
+                className="icon-button"
+                aria-label="关闭提示"
+                onClick={clearNotice}
               >
-                重试
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
           ) : null}
 
-          <FontPreview />
+          <div className="settings-section">
+            <p className="settings-hint">
+              默认字体随应用提供，无需安装；字体切换只影响显示，不会修改文档。
+            </p>
 
-          <div className="settings-actions">
-            <button type="button" className="button" onClick={reset}>
-              恢复默认
-            </button>
+            <FontPicker
+              label="中文字体"
+              value={settings.chinese}
+              options={options}
+              onChange={setChinese}
+              showCjkWarning
+            />
+            <FontPicker
+              label="英文字体"
+              value={settings.latin}
+              options={options}
+              onChange={setLatin}
+            />
+
+            {status === "loading" ? (
+              <p className="settings-status" role="status">
+                正在加载系统字体…
+              </p>
+            ) : null}
+
+            {status === "error" ? (
+              <div className="settings-error" role="alert">
+                <span>{error ?? "无法读取系统字体列表。"}</span>
+                <button type="button" className="link-button" onClick={retryFonts}>
+                  重试
+                </button>
+              </div>
+            ) : null}
+
+            <FontPreview />
           </div>
+
+          <section className="settings-licenses" aria-label="字体许可">
+            <p className="settings-license-notice">
+              本应用使用 HarmonyOS Sans 字体（© Huawei Device Co., Ltd.）。
+            </p>
+            <p className="settings-license-note">
+              JetBrains Mono © The JetBrains Mono Project Authors，SIL Open Font License
+              1.1。
+            </p>
+            <details>
+              <summary>查看字体许可全文</summary>
+              <h3>HarmonyOS Sans Fonts License Agreement</h3>
+              <pre>{harmonyLicense}</pre>
+              <h3>SIL Open Font License 1.1 — JetBrains Mono</h3>
+              <pre>{jetbrainsLicense}</pre>
+            </details>
+          </section>
         </div>
 
-        <section className="settings-licenses" aria-label="字体许可">
-          <p className="settings-license-notice">
-            本应用使用 HarmonyOS Sans 字体（© Huawei Device Co., Ltd.）。
-          </p>
-          <p className="settings-license-note">
-            JetBrains Mono © The JetBrains Mono Project Authors，SIL Open Font
-            License 1.1。
-          </p>
-          <details>
-            <summary>查看字体许可全文</summary>
-            <h3>HarmonyOS Sans Fonts License Agreement</h3>
-            <pre>{harmonyLicense}</pre>
-            <h3>SIL Open Font License 1.1 — JetBrains Mono</h3>
-            <pre>{jetbrainsLicense}</pre>
-          </details>
-        </section>
+        <div className="settings-footer modal-footer">
+          <button type="button" className="button" onClick={reset}>
+            恢复默认
+          </button>
+        </div>
       </div>
     </div>
   );
