@@ -35,6 +35,7 @@ vi.mock("../src/components/MarkdownEditor", async () => {
 });
 
 import { DocumentView } from "../src/components/DocumentView";
+import { ReadingWidthProvider } from "../src/features/settings/useReadingWidth";
 
 const DOC: DocumentContent = {
   path: "D:\\ws\\doc.md",
@@ -53,7 +54,7 @@ const noop = () => {};
 
 function renderDocument(mode: "readonly" | "editing") {
   return render(
-    <>
+    <ReadingWidthProvider>
       <ToastHost />
       <DocumentView
         document={DOC}
@@ -75,7 +76,7 @@ function renderDocument(mode: "readonly" | "editing") {
         onDismissConflict={noop}
         onOpenExternal={noop}
       />
-    </>,
+    </ReadingWidthProvider>,
   );
 }
 

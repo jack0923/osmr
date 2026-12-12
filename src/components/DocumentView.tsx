@@ -10,6 +10,8 @@ import {
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { readImage } from "../api/commands";
 import type { ConflictInfo, DocumentMode } from "../features/document/useDocument";
+import type { ReadingWidth } from "../features/settings/readingWidth";
+import { useReadingWidth } from "../features/settings/useReadingWidth";
 import {
   applySelectionOffsets,
   captureSelectionOffsets,
@@ -30,6 +32,7 @@ import type { DocumentContent } from "../types/ipc";
 import { ConflictDialog } from "./ConflictDialog";
 import { MarkdownEditor, type EditorActions } from "./MarkdownEditor";
 import { ModeBadge } from "./ModeBadge";
+import { ReadingWidthControl } from "./ReadingWidthControl";
 import { YamlView } from "./YamlView";
 
 interface DocumentViewProps {
@@ -65,6 +68,12 @@ const READING_CAPTURE_DEBOUNCE_MS = 400;
 
 /** 恢复后图片加载锚定期的上限(设计 D5)。 */
 const READING_ANCHOR_TIMEOUT_MS = 2000;
+
+/** 宽度切换前后的阅读锚点:首块元素与它相对滚动容器顶边的偏移。 */
+interface WidthAnchor {
+  element: Element;
+  offset: number;
+}
 
 function fileNameOf(relativePath: string): string {
   const parts = relativePath.split("/");
@@ -207,6 +216,8 @@ export function DocumentView({
   const [readingSelection, setReadingSelection] = useState("");
   const [editorHasSelection, setEditorHasSelection] = useState(false);
   const editorActionsRef = useRef<EditorActions | null>(null);
+  const { width: readingWidth, setWidth: setReadingWidth } = useReadingWidth();
+  const widthAnchorRef = useRef<WidthAnchor | null>(null);
 
   // 现场上报与还原共用最新回调,避免重订阅监听。
   const onReadingProgressRef = useRef(onReadingProgress);
@@ -371,6 +382,22 @@ export function DocumentView({
     };
   }, [restore, mode, doc.path, doc.hash]);
 
+  // 宽度切换的阅读锚点(设计 D4):新宽度布局完成后按首块偏移差修正滚动
+  // 位置,在绘制前完成,避免视口跳走或回到文档开头。
+  useLayoutEffect(() => {
+    const pending = widthAnchorRef.current;
+    if (!pending) return;
+    widthAnchorRef.current = null;
+    const container = readonlyRef.current;
+    if (!container || !pending.element.isConnected) return;
+    const containerTop = container.getBoundingClientRect().top;
+    const delta =
+      pending.element.getBoundingClientRect().top -
+      containerTop -
+      pending.offset;
+    if (delta !== 0) container.scrollTop += delta;
+  }, [readingWidth]);
+
   // 现场捕获(设计 D2):只读正文的 scroll 与选区变化按约 400 ms 尾部防抖
   // 上报,文档打开时立即上报;编辑模式不挂监听;恢复应用前不产生任何上报。
   useEffect(() => {
@@ -442,8 +469,27 @@ export function DocumentView({
     if (/^https?:\/\//i.test(href)) onOpenExternal(href);
   };
 
+  /** 切换阅读宽度:先记录首块锚点,再由布局效应修正滚动位置。 */
+  const handleReadingWidthChange = (next: ReadingWidth) => {
+    if (next === readingWidth) return;
+    const container = readonlyRef.current;
+    if (container) {
+      const containerTop = container.getBoundingClientRect().top;
+      const anchor = Array.from(container.children).find(
+        (child) => child.getBoundingClientRect().bottom > containerTop,
+      );
+      if (anchor) {
+        widthAnchorRef.current = {
+          element: anchor,
+          offset: anchor.getBoundingClientRect().top - containerTop,
+        };
+      }
+    }
+    setReadingWidth(next);
+  };
+
   return (
-    <div className="document-view">
+    <div className="document-view" data-reading-width={readingWidth}>
       <header className="document-header">
         <div className="document-heading">
           <h1 className="document-title">{fileNameOf(doc.relativePath)}</h1>
@@ -458,6 +504,12 @@ export function DocumentView({
           </button>
         </div>
         <div className="document-actions">
+          {mode === "readonly" && doc.kind === "markdown" ? (
+            <ReadingWidthControl
+              value={readingWidth}
+              onChange={handleReadingWidthChange}
+            />
+          ) : null}
           <ModeBadge mode={mode} />
           {isDirty ? <span className="dirty-badge">未保存</span> : null}
           {showSaved && mode === "editing" ? (

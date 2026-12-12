@@ -558,6 +558,16 @@ textarea {
   flex: 1;
   min-height: 0;
   min-width: 0;
+  /* 阅读宽度三档（reading-width D3）：默认保持既有 820px 行宽上限。 */
+  --reading-width: min(820px, calc(100% - 56px));
+}
+
+.document-view[data-reading-width="wide"] {
+  --reading-width: min(1120px, calc(100% - 56px));
+}
+
+.document-view[data-reading-width="full"] {
+  --reading-width: calc(100% - 56px);
 }
 
 .document-header {
@@ -612,6 +622,37 @@ textarea {
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+}
+
+/* 阅读宽度三档控件：紧凑分段按钮，选中态使用主色角色。 */
+.reading-width-control {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--role-line);
+  border-radius: 999px;
+  background: var(--role-surface-muted);
+}
+
+.reading-width-option {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--role-text-soft);
+  cursor: pointer;
+}
+
+.reading-width-option:hover {
+  color: var(--role-text);
+}
+
+.reading-width-option[aria-pressed="true"] {
+  color: var(--role-primary-strong);
+  background: var(--role-primary-soft);
 }
 
 .mode-badge {
@@ -677,7 +718,7 @@ textarea {
 .document-view > .markdown-body {
   flex: 1;
   min-height: 0;
-  width: min(820px, calc(100% - 56px));
+  width: var(--reading-width);
   margin: 22px auto;
   padding: 44px 58px 64px;
   background: var(--role-surface);
@@ -688,13 +729,14 @@ textarea {
   overflow: auto;
 }
 
-/* YAML read-only view: same paper card as the Markdown body, but rendered
-   as plain text with a leading line-number gutter backed by a CSS counter.
-   The counter lives in a pseudo-element, so find and copy never see it. */
+/* YAML read-only view: same paper card as the Markdown body, fixed to full
+   width (reading-width D6), with a leading line-number gutter backed by a
+   CSS counter. The counter lives in a pseudo-element, so find and copy never
+   see it. */
 .document-view > .yaml-view-body {
   flex: 1;
   min-height: 0;
-  width: min(820px, calc(100% - 56px));
+  width: calc(100% - 56px);
   margin: 22px auto;
   background: var(--role-surface);
   border: 1px solid var(--role-line);
@@ -1282,6 +1324,12 @@ textarea {
   .editor-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* 窄窗下三档统一收缩；带 [data-reading-width] 的选择器压过预设具体度。 */
+  .document-view,
+  .document-view[data-reading-width] {
+    --reading-width: calc(100% - 36px);
   }
 
   .document-view > .markdown-body,

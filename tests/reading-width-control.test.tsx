@@ -1,0 +1,47 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ReadingWidthControl } from "../src/components/ReadingWidthControl";
+
+describe("reading width control", () => {
+  it("renders the three presets with the current one pressed", () => {
+    render(<ReadingWidthControl value="comfortable" onChange={() => {}} />);
+
+    const group = screen.getByRole("group", { name: "阅读宽度" });
+    expect(within(group).getByRole("button", { name: "舒适" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(group).getByRole("button", { name: "较宽" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(within(group).getByRole("button", { name: "全宽" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("reports the clicked preset", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ReadingWidthControl value="comfortable" onChange={onChange} />);
+
+    await user.click(screen.getByRole("button", { name: "全宽" }));
+
+    expect(onChange).toHaveBeenCalledWith("full");
+  });
+
+  it("keeps native keyboard focus and activation", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ReadingWidthControl value="comfortable" onChange={onChange} />);
+
+    await user.tab();
+    const first = screen.getByRole("button", { name: "舒适" });
+    expect(first).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledWith("comfortable");
+  });
+});

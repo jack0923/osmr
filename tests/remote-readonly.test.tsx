@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DocumentView } from "../src/components/DocumentView";
+import { ReadingWidthProvider } from "../src/features/settings/useReadingWidth";
 import type { DocumentContent } from "../src/types/ipc";
 
 vi.mock("../src/api/commands", () => ({
@@ -24,26 +25,28 @@ const noop = () => {};
 
 function renderDocument(onEdit?: () => void) {
   render(
-    <DocumentView
-      document={DOC}
-      mode="readonly"
-      html="<h1>guide</h1>"
-      editorText=""
-      isDirty={false}
-      isSaving={false}
-      conflict={null}
-      previewDegraded={false}
-      findQuery=""
-      findActiveIndex={-1}
-      onFindResults={noop}
-      onEdit={onEdit}
-      onExitEdit={noop}
-      onSave={noop}
-      onEditorChange={noop}
-      onReloadConflict={noop}
-      onDismissConflict={noop}
-      onOpenExternal={noop}
-    />,
+    <ReadingWidthProvider>
+      <DocumentView
+        document={DOC}
+        mode="readonly"
+        html="<h1>guide</h1>"
+        editorText=""
+        isDirty={false}
+        isSaving={false}
+        conflict={null}
+        previewDegraded={false}
+        findQuery=""
+        findActiveIndex={-1}
+        onFindResults={noop}
+        onEdit={onEdit}
+        onExitEdit={noop}
+        onSave={noop}
+        onEditorChange={noop}
+        onReloadConflict={noop}
+        onDismissConflict={noop}
+        onOpenExternal={noop}
+      />
+    </ReadingWidthProvider>,
   );
 }
 

@@ -34,6 +34,7 @@ vi.mock("../src/components/MarkdownEditor", () => ({
 import * as commands from "../src/api/commands";
 import { DocumentView } from "../src/components/DocumentView";
 import { useDocument } from "../src/features/document/useDocument";
+import { ReadingWidthProvider } from "../src/features/settings/useReadingWidth";
 
 const DOC: DocumentContent = {
   path: "D:\\ws\\doc.md",
@@ -63,26 +64,28 @@ function Harness({ path }: { path: string }) {
   }
 
   return (
-    <DocumentView
-      document={doc.document}
-      mode={doc.mode}
-      html={doc.html}
-      editorText={doc.editorText}
-      isDirty={doc.isDirty}
-      isSaving={doc.isSaving}
-      conflict={doc.conflict}
-      previewDegraded={doc.previewDegraded}
-      findQuery=""
-      findActiveIndex={-1}
-      onFindResults={noop}
-      onEdit={() => void doc.enterEdit()}
-      onExitEdit={() => void doc.exitEdit(false)}
-      onSave={() => void doc.save()}
-      onEditorChange={doc.changeText}
-      onReloadConflict={() => void doc.reloadFromDisk()}
-      onDismissConflict={doc.dismissConflict}
-      onOpenExternal={noop}
-    />
+    <ReadingWidthProvider>
+      <DocumentView
+        document={doc.document}
+        mode={doc.mode}
+        html={doc.html}
+        editorText={doc.editorText}
+        isDirty={doc.isDirty}
+        isSaving={doc.isSaving}
+        conflict={doc.conflict}
+        previewDegraded={doc.previewDegraded}
+        findQuery=""
+        findActiveIndex={-1}
+        onFindResults={noop}
+        onEdit={() => void doc.enterEdit()}
+        onExitEdit={() => void doc.exitEdit(false)}
+        onSave={() => void doc.save()}
+        onEditorChange={doc.changeText}
+        onReloadConflict={() => void doc.reloadFromDisk()}
+        onDismissConflict={doc.dismissConflict}
+        onOpenExternal={noop}
+      />
+    </ReadingWidthProvider>
   );
 }
 

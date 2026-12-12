@@ -73,6 +73,7 @@ vi.mock("../src/components/MarkdownEditor", () => ({
 import * as commands from "../src/api/commands";
 import { App } from "../src/App";
 import { AppearanceProvider } from "../src/features/settings/useAppearance";
+import { ReadingWidthProvider } from "../src/features/settings/useReadingWidth";
 
 const WORKSPACE_A: WorkspaceInfo = {
   rootPath: "D:\\ws",
@@ -140,7 +141,9 @@ function sessionFor(
 function renderApp() {
   return render(
     <AppearanceProvider>
-      <App />
+      <ReadingWidthProvider>
+        <App />
+      </ReadingWidthProvider>
     </AppearanceProvider>,
   );
 }

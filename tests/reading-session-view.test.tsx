@@ -23,6 +23,7 @@ vi.mock("../src/components/MarkdownEditor", () => ({
 }));
 
 import { DocumentView } from "../src/components/DocumentView";
+import { ReadingWidthProvider } from "../src/features/settings/useReadingWidth";
 
 const DOC: DocumentContent = {
   path: "D:\\ws/doc.md",
@@ -63,7 +64,11 @@ function renderView(overrides: Partial<Props> = {}) {
     onOpenExternal: noop,
     ...overrides,
   };
-  return render(<DocumentView {...props} />);
+  return render(
+    <ReadingWidthProvider>
+      <DocumentView {...props} />
+    </ReadingWidthProvider>,
+  );
 }
 
 function article(): HTMLElement {
@@ -280,27 +285,29 @@ describe("阅读现场还原", () => {
     container.scrollTop = 42;
 
     rerender(
-      <DocumentView
-        document={DOC}
-        mode="readonly"
-        html="<p>Hello brave world</p>"
-        editorText={DOC.content}
-        isDirty={false}
-        isSaving={false}
-        conflict={null}
-        previewDegraded={false}
-        findQuery=""
-        findActiveIndex={-1}
-        onFindResults={noop}
-        onEdit={noop}
-        onExitEdit={noop}
-        onSave={noop}
-        onEditorChange={noop}
-        onReloadConflict={noop}
-        onDismissConflict={noop}
-        onOpenExternal={noop}
-        restore={restore}
-      />,
+      <ReadingWidthProvider>
+        <DocumentView
+          document={DOC}
+          mode="readonly"
+          html="<p>Hello brave world</p>"
+          editorText={DOC.content}
+          isDirty={false}
+          isSaving={false}
+          conflict={null}
+          previewDegraded={false}
+          findQuery=""
+          findActiveIndex={-1}
+          onFindResults={noop}
+          onEdit={noop}
+          onExitEdit={noop}
+          onSave={noop}
+          onEditorChange={noop}
+          onReloadConflict={noop}
+          onDismissConflict={noop}
+          onOpenExternal={noop}
+          restore={restore}
+        />
+      </ReadingWidthProvider>,
     );
 
     expect(container.scrollTop).toBe(42);

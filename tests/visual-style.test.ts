@@ -298,14 +298,33 @@ describe("visual-style color sources", () => {
 
 describe("visual-style reading layout", () => {
   const bodyBlock = findBlock(css, /(?:^|\n)\.markdown-body\s*\{/).body;
+  const viewBlock = findBlock(css, /(?:^|\n)\.document-view\s*\{/).body;
+  const wideBlock = findBlock(
+    css,
+    /\.document-view\[data-reading-width="wide"\]\s*\{/,
+  ).body;
+  const fullBlock = findBlock(
+    css,
+    /\.document-view\[data-reading-width="full"\]\s*\{/,
+  ).body;
   const paperBlock = findBlock(
     css,
     /\.document-view\s*>\s*\.markdown-body\s*\{/,
+  ).body;
+  const yamlBlock = findBlock(
+    css,
+    /\.document-view\s*>\s*\.yaml-view-body\s*\{/,
   ).body;
   const narrowBlock = findBlock(
     css,
     /@media\s*\(max-width:\s*980px\)\s*\{/,
   ).body;
+
+  function measureCap(block: string): number {
+    const match = /--reading-width:\s*min\((\d+)px/.exec(block);
+    if (!match) throw new Error("reading-width cap not found");
+    return Number(match[1]);
+  }
 
   it("keeps a generous unitless line height", () => {
     const match = /line-height\s*:\s*([\d.]+)\s*;/.exec(bodyBlock);
@@ -313,11 +332,23 @@ describe("visual-style reading layout", () => {
     expect(Number(match[1])).toBeGreaterThanOrEqual(1.6);
   });
 
-  it("caps the reading measure", () => {
-    expect(paperBlock).toMatch(/width\s*:\s*min\([^)]*\d+px/);
+  it("caps the comfortable and wide measures", () => {
+    const comfortable = measureCap(viewBlock);
+    const wide = measureCap(wideBlock);
+
+    expect(comfortable).toBeGreaterThan(0);
+    expect(wide).toBeGreaterThan(comfortable);
+    expect(fullBlock).toMatch(/--reading-width\s*:\s*calc\(100% - 56px\)/);
+    expect(paperBlock).toMatch(/width\s*:\s*var\(--reading-width\)/);
   });
 
-  it("keeps padding when the window narrows", () => {
+  it("keeps YAML on the full-width measure", () => {
+    expect(yamlBlock).toMatch(/width\s*:\s*calc\(100% - 56px\)/);
+  });
+
+  it("keeps padding and full-width shrink when the window narrows", () => {
+    expect(narrowBlock).toContain("--reading-width: calc(100% - 36px)");
+    expect(narrowBlock).toContain("[data-reading-width]");
     expect(narrowBlock).toContain("width: calc(100% - 36px)");
     expect(narrowBlock).toMatch(/padding\s*:\s*34px/);
   });

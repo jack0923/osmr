@@ -11,6 +11,7 @@ vi.mock("../src/components/MarkdownEditor", () => ({
 }));
 
 import { DocumentView } from "../src/components/DocumentView";
+import { ReadingWidthProvider } from "../src/features/settings/useReadingWidth";
 import { ToastHost } from "../src/components/ToastHost";
 import { dismissToast } from "../src/lib/toast";
 
@@ -31,7 +32,7 @@ const noop = () => {};
 
 function renderReadonly() {
   return render(
-    <>
+    <ReadingWidthProvider>
       <ToastHost />
       <DocumentView
         document={DOC}
@@ -53,7 +54,7 @@ function renderReadonly() {
         onDismissConflict={noop}
         onOpenExternal={noop}
       />
-    </>,
+    </ReadingWidthProvider>,
   );
 }
 
