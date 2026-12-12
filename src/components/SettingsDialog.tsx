@@ -22,7 +22,21 @@ interface SettingsDialogProps {
   update?: UpdatePanelState;
 }
 
-type SettingsTabId = "appearance" | "updates" | "about";
+type SettingsTabId = "appearance" | "translation" | "updates" | "about";
+
+/** 翻译分组:只说明引擎与内容外发范围,不承载任何设置项。 */
+function TranslationPanel() {
+  return (
+    <section className="settings-translation" aria-label="翻译">
+      <p className="settings-hint">
+        正文翻译使用哔哩哔哩 Index-Translate 35B（免费公共接口）。
+      </p>
+      <p className="settings-hint">
+        点击阅读区「翻译」后，当前文档正文才会发送至哔哩哔哩服务器；译文缓存在本机，不重复发送。
+      </p>
+    </section>
+  );
+}
 
 /** 更新分组:当前版本、通道、手动检查与就绪后的重启更新。 */
 function UpdatePanel({ update }: { update: UpdatePanelState }) {
@@ -269,6 +283,12 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       ),
     },
   ];
+
+  tabs.push({
+    id: "translation",
+    label: "翻译",
+    content: <TranslationPanel />,
+  });
 
   if (update) {
     tabs.push({

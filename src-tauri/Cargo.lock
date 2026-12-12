@@ -3332,7 +3332,7 @@ dependencies = [
 
 [[package]]
 name = "osmr"
-version = "0.1.2"
+version = "0.1.4"
 dependencies = [
  "ammonia",
  "base64 0.22.1",
@@ -3346,8 +3346,10 @@ dependencies = [
  "notify-debouncer-full",
  "pulldown-cmark",
  "regex",
+ "reqwest",
  "russh",
  "russh-sftp",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",

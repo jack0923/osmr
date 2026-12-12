@@ -23,6 +23,10 @@ pub const MAX_NAMESPACE_BYTES: usize = 64 * 1024;
 pub const SCAN_EXCLUDE_NAMESPACE: &str = "scan-exclude";
 /// 工作区身份键的十六进制长度(SHA-256 前 16 字节)。
 pub const KEY_HEX_LENGTH: usize = 32;
+/// 译文缓存文件与容量上限(design D5):按工作区一份,独立于 data.json。
+pub const TRANSLATION_CACHE_FILE_NAME: &str = "translations.json";
+pub const MAX_TRANSLATION_ENTRIES: usize = 4096;
+pub const MAX_TRANSLATION_BYTES: usize = 4 * 1024 * 1024;
 
 const REGISTRY_FILE_NAME: &str = "registry.json";
 const CONNECTIONS_FILE_NAME: &str = "connections.json";
@@ -123,6 +127,30 @@ struct WorkspaceDataFile {
     namespaces: BTreeMap<String, Value>,
 }
 
+/// 译文缓存条目:可直接复用的译文,或「无需翻译」的专名标记。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TranslationCacheKind {
+    Translated,
+    Preserved,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranslationCacheEntry {
+    pub kind: TranslationCacheKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    pub updated_at: u64,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct TranslationCacheFile {
+    version: u32,
+    #[serde(default)]
+    entries: BTreeMap<String, TranslationCacheEntry>,
+}
+
 /// 应用数据目录下的持久化存储;同进程内由单一 Mutex 串行保护(设计 D9)。
 pub struct PersistenceStore {
     root: PathBuf,
@@ -177,6 +205,13 @@ impl PersistenceStore {
             .join(WORKSPACES_DIR_NAME)
             .join(key)
             .join(DATA_FILE_NAME)
+    }
+
+    fn translations_path(&self, key: &str) -> PathBuf {
+        self.root
+            .join(WORKSPACES_DIR_NAME)
+            .join(key)
+            .join(TRANSLATION_CACHE_FILE_NAME)
     }
 
     fn connections_path(&self) -> PathBuf {
@@ -314,11 +349,7 @@ impl PersistenceStore {
             .retain(|entry| entry.connection_id.as_deref() != Some(connection_id));
         write_envelope(&self.registry_path(), &mut registry)?;
         for key in &removed {
-            match fs::remove_file(self.workspace_path(key)) {
-                Ok(()) => {}
-                Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-                Err(err) => return Err(AppError::io(&err)),
-            }
+            self.remove_workspace_files(key)?;
         }
         Ok(removed)
     }
@@ -330,11 +361,19 @@ impl PersistenceStore {
             read_envelope::<RegistryFile>(&self.registry_path())?.unwrap_or_default();
         registry.entries.retain(|entry| entry.key != key);
         write_envelope(&self.registry_path(), &mut registry)?;
-        match fs::remove_file(self.workspace_path(key)) {
-            Ok(()) => Ok(()),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(err) => Err(AppError::io(&err)),
+        self.remove_workspace_files(key)
+    }
+
+    /// 删除某工作区的全部私有数据文件(命名空间数据与译文缓存),幂等。
+    fn remove_workspace_files(&self, key: &str) -> Result<(), AppError> {
+        for path in [self.workspace_path(key), self.translations_path(key)] {
+            match fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+                Err(err) => return Err(AppError::io(&err)),
+            }
         }
+        Ok(())
     }
 
     /// 读取命名空间值:未写入、容器缺失、损坏或版本不符一律返回 None,
@@ -370,6 +409,71 @@ impl PersistenceStore {
             read_envelope::<WorkspaceDataFile>(&self.workspace_path(key))?.unwrap_or_default();
         data.namespaces.insert(namespace.to_string(), value);
         write_envelope(&self.workspace_path(key), &mut data)
+    }
+
+    /// 批量读取译文缓存;文件缺失、损坏或版本不符一律视为无缓存。
+    pub fn translation_cache_get_many(
+        &self,
+        key: &str,
+        hashes: &[String],
+    ) -> Result<Vec<Option<TranslationCacheEntry>>, AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let file = read_envelope::<TranslationCacheFile>(&self.translations_path(key))?
+            .unwrap_or_default();
+        Ok(hashes
+            .iter()
+            .map(|hash| file.entries.get(hash).cloned())
+            .collect())
+    }
+
+    /// 批量写入译文缓存:单条超限跳过,条目/字节超限时淘汰最久未更新项;
+    /// 写入全程原子,失败只影响缓存本身。
+    pub fn translation_cache_put_many(
+        &self,
+        key: &str,
+        entries: Vec<(String, TranslationCacheEntry)>,
+    ) -> Result<(), AppError> {
+        if entries.is_empty() {
+            return Ok(());
+        }
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let path = self.translations_path(key);
+        let mut file = read_envelope::<TranslationCacheFile>(&path)?.unwrap_or_default();
+        for (hash, entry) in entries {
+            if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                continue;
+            }
+            let entry_bytes = serde_json::to_vec(&entry)
+                .map(|bytes| bytes.len())
+                .unwrap_or(usize::MAX);
+            if entry_bytes.saturating_add(1024) > MAX_TRANSLATION_BYTES {
+                continue;
+            }
+            file.entries.insert(hash, entry);
+        }
+        while file.entries.len() > MAX_TRANSLATION_ENTRIES {
+            remove_oldest_translation_entry(&mut file.entries);
+        }
+        file.set_version(STORE_VERSION);
+        let mut bytes = serde_json::to_vec_pretty(&file)
+            .map_err(|_| AppError::new(ErrorCode::StoreWriteFailed, "译文缓存序列化失败"))?;
+        while bytes.len() > MAX_TRANSLATION_BYTES && !file.entries.is_empty() {
+            remove_oldest_translation_entry(&mut file.entries);
+            bytes = serde_json::to_vec_pretty(&file)
+                .map_err(|_| AppError::new(ErrorCode::StoreWriteFailed, "译文缓存序列化失败"))?;
+        }
+        write_bytes_atomic(&path, &bytes)
+    }
+}
+
+/// 淘汰 `updated_at` 最小的条目(最近更新口径,design D5)。
+fn remove_oldest_translation_entry(entries: &mut BTreeMap<String, TranslationCacheEntry>) {
+    let oldest = entries
+        .iter()
+        .min_by_key(|(_, entry)| entry.updated_at)
+        .map(|(hash, _)| hash.clone());
+    if let Some(hash) = oldest {
+        entries.remove(&hash);
     }
 }
 
@@ -433,6 +537,11 @@ fn write_envelope<T: Serialize + EnvelopeVersion>(
 ) -> Result<(), AppError> {
     file.set_version(STORE_VERSION);
     let bytes = serde_json::to_vec_pretty(file).expect("envelope serializes");
+    write_bytes_atomic(path, &bytes)
+}
+
+/// 已序列化内容的原子写(译文缓存需要先按字节上限裁剪再落盘)。
+fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(write_error)?;
     }
@@ -441,7 +550,7 @@ fn write_envelope<T: Serialize + EnvelopeVersion>(
         name.push(".tmp");
         path.with_file_name(name)
     };
-    fs::write(&temp, &bytes).map_err(write_error)?;
+    fs::write(&temp, bytes).map_err(write_error)?;
     fs::rename(&temp, path).map_err(write_error)?;
     Ok(())
 }
@@ -465,6 +574,15 @@ impl EnvelopeVersion for RegistryFile {
 }
 
 impl EnvelopeVersion for WorkspaceDataFile {
+    fn version(&self) -> u32 {
+        self.version
+    }
+    fn set_version(&mut self, version: u32) {
+        self.version = version;
+    }
+}
+
+impl EnvelopeVersion for TranslationCacheFile {
     fn version(&self) -> u32 {
         self.version
     }
@@ -902,6 +1020,219 @@ mod tests {
         assert_eq!(
             resolve_scan_exclude(&corrupt, "k2"),
             preset_exclude_patterns()
+        );
+    }
+
+    fn translated(text: &str, updated_at: u64) -> TranslationCacheEntry {
+        TranslationCacheEntry {
+            kind: TranslationCacheKind::Translated,
+            text: Some(text.to_string()),
+            updated_at,
+        }
+    }
+
+    #[test]
+    fn translation_cache_roundtrips_and_persists_across_reopen() {
+        let (dir, store) = temp_store();
+        let hash_a = "a".repeat(64);
+        let hash_b = "b".repeat(64);
+        assert_eq!(
+            store
+                .translation_cache_get_many("k1", std::slice::from_ref(&hash_a))
+                .unwrap(),
+            vec![None]
+        );
+
+        store
+            .translation_cache_put_many(
+                "k1",
+                vec![
+                    (hash_a.clone(), translated("你好", 1)),
+                    (
+                        hash_b.clone(),
+                        TranslationCacheEntry {
+                            kind: TranslationCacheKind::Preserved,
+                            text: None,
+                            updated_at: 2,
+                        },
+                    ),
+                ],
+            )
+            .unwrap();
+
+        let hits = store
+            .translation_cache_get_many("k1", &[hash_a.clone(), hash_b.clone()])
+            .unwrap();
+        assert_eq!(hits[0].as_ref().unwrap().text.as_deref(), Some("你好"));
+        assert_eq!(
+            hits[1].as_ref().unwrap().kind,
+            TranslationCacheKind::Preserved
+        );
+
+        let reopened = PersistenceStore::at(dir.path().to_path_buf());
+        assert_eq!(
+            reopened
+                .translation_cache_get_many("k1", &[hash_a])
+                .unwrap()[0]
+                .as_ref()
+                .unwrap()
+                .text
+                .as_deref(),
+            Some("你好")
+        );
+    }
+
+    #[test]
+    fn translation_cache_enforces_entry_cap_evicting_oldest() {
+        let (_, store) = temp_store();
+        let entries: Vec<_> = (0..MAX_TRANSLATION_ENTRIES + 5)
+            .map(|index| {
+                (
+                    format!("{index:064x}"),
+                    translated(&format!("译文 {index}"), index as u64),
+                )
+            })
+            .collect();
+        store.translation_cache_put_many("k1", entries).unwrap();
+
+        let oldest = store
+            .translation_cache_get_many("k1", &[format!("{:064x}", 0)])
+            .unwrap();
+        assert!(oldest[0].is_none(), "oldest entries are evicted");
+        let newest = store
+            .translation_cache_get_many("k1", &[format!("{:064x}", MAX_TRANSLATION_ENTRIES + 4)])
+            .unwrap();
+        assert!(newest[0].is_some(), "newest entries survive");
+    }
+
+    #[test]
+    fn translation_cache_enforces_byte_cap_evicting_oldest() {
+        let (_, store) = temp_store();
+        let big = "x".repeat(1_500_000);
+        let entries: Vec<_> = (0..4)
+            .map(|index| (format!("{index:064x}"), translated(&big, index as u64)))
+            .collect();
+        store.translation_cache_put_many("k1", entries).unwrap();
+
+        let hits = store
+            .translation_cache_get_many("k1", &[format!("{:064x}", 0), format!("{:064x}", 3)])
+            .unwrap();
+        assert!(hits[0].is_none(), "oldest evicted for size");
+        assert!(hits[1].is_some(), "newest kept for size");
+    }
+
+    #[test]
+    fn oversized_single_translation_entry_is_not_cached() {
+        let (_, store) = temp_store();
+        let hash = "f".repeat(64);
+        let big = "x".repeat(MAX_TRANSLATION_BYTES);
+        store
+            .translation_cache_put_many("k1", vec![(hash.clone(), translated(&big, 1))])
+            .unwrap();
+        assert!(
+            store.translation_cache_get_many("k1", &[hash]).unwrap()[0].is_none(),
+            "single oversized entry is skipped silently"
+        );
+    }
+
+    #[test]
+    fn corrupt_translation_cache_reads_empty_and_recovers() {
+        let (dir, store) = temp_store();
+        let path = dir
+            .path()
+            .join(WORKSPACES_DIR_NAME)
+            .join("k1")
+            .join(TRANSLATION_CACHE_FILE_NAME);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "{bad json").unwrap();
+
+        let hash = "c".repeat(64);
+        assert!(
+            store
+                .translation_cache_get_many("k1", std::slice::from_ref(&hash))
+                .unwrap()[0]
+                .is_none()
+        );
+        store
+            .translation_cache_put_many("k1", vec![(hash.clone(), translated("你好", 1))])
+            .unwrap();
+        assert!(store.translation_cache_get_many("k1", &[hash]).unwrap()[0].is_some());
+    }
+
+    #[test]
+    fn removing_workspace_deletes_translation_cache() {
+        let (dir, store) = temp_store();
+        store.register("k1".into(), "D:\\a".into(), 1).unwrap();
+        let hash = "d".repeat(64);
+        store
+            .translation_cache_put_many("k1", vec![(hash.clone(), translated("你好", 1))])
+            .unwrap();
+        assert!(
+            dir.path()
+                .join(WORKSPACES_DIR_NAME)
+                .join("k1")
+                .join(TRANSLATION_CACHE_FILE_NAME)
+                .exists()
+        );
+
+        store.remove("k1").unwrap();
+        assert_eq!(
+            store.translation_cache_get_many("k1", &[hash]).unwrap(),
+            vec![None]
+        );
+        assert!(
+            !dir.path()
+                .join(WORKSPACES_DIR_NAME)
+                .join("k1")
+                .join(TRANSLATION_CACHE_FILE_NAME)
+                .exists()
+        );
+    }
+
+    #[test]
+    fn removing_connection_cascades_translation_cache() {
+        let (dir, store) = temp_store();
+        store
+            .register_entry(RegistryEntry {
+                key: "r1".into(),
+                display_path: "dev@build-01  /srv/project".into(),
+                last_opened_at: 1,
+                connection_id: Some("conn-1".into()),
+                remote_path: Some("/srv/project".into()),
+                unavailable: false,
+            })
+            .unwrap();
+        store.register("l1".into(), "D:\\local".into(), 2).unwrap();
+        let remote_hash = "e".repeat(64);
+        let local_hash = "a".repeat(64);
+        store
+            .translation_cache_put_many("r1", vec![(remote_hash.clone(), translated("远程", 1))])
+            .unwrap();
+        store
+            .translation_cache_put_many("l1", vec![(local_hash.clone(), translated("本地", 1))])
+            .unwrap();
+
+        store.remove_entries_for_connection("conn-1").unwrap();
+
+        assert_eq!(
+            store
+                .translation_cache_get_many("r1", &[remote_hash])
+                .unwrap(),
+            vec![None]
+        );
+        assert!(
+            !dir.path()
+                .join(WORKSPACES_DIR_NAME)
+                .join("r1")
+                .join(TRANSLATION_CACHE_FILE_NAME)
+                .exists()
+        );
+        assert!(
+            store
+                .translation_cache_get_many("l1", &[local_hash])
+                .unwrap()[0]
+                .is_some(),
+            "other workspaces keep their cache"
         );
     }
 }

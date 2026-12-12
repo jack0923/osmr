@@ -1,6 +1,6 @@
 [package]
 name = "osmr"
-version = "0.1.2"
+version = "0.1.4"
 description = "专注 OpenSpec/SDD 文档审阅的桌面阅读器"
 authors = ["OpenSpecMarkdownReader"]
 license = "MIT"
@@ -70,6 +70,10 @@ tokio = { version = "1", features = [
 ] }
 fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "memmap"] }
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
+# 正文翻译:后端直连构建期固定的 Index-Translate 公共端点。
+# rustls-no-provider 复用 updater 已启用的 rustls(ring),避免 Windows 交叉构建引入 aws-lc-rs。
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 [dev-dependencies]
 # Mock runtime for updater integration tests (local static update server).

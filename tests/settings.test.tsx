@@ -316,6 +316,69 @@ describe("settings panel — grouped layout", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("orders the translation group between appearance and about", async () => {
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+
+    const tabs = within(dialog)
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent);
+    expect(tabs).toEqual(["外观", "翻译", "关于"]);
+  });
+
+  it("orders all four groups when update state is available", async () => {
+    render(
+      <AppearanceProvider>
+        <SettingsDialog
+          open
+          onClose={vi.fn()}
+          update={{
+            snapshot: {
+              enabled: false,
+              channel: null,
+              currentVersion: "0.1.2",
+              devBuild: false,
+              phase: "idle",
+              version: null,
+              notes: null,
+              error: null,
+            },
+            outcome: null,
+            error: null,
+            onCheck: vi.fn(),
+            onInstall: vi.fn(),
+          }}
+        />
+      </AppearanceProvider>,
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    const tabs = within(dialog)
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent);
+    expect(tabs).toEqual(["外观", "翻译", "更新", "关于"]);
+  });
+
+  it("explains the engine and privacy in the translation group without controls", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+
+    await user.click(within(dialog).getByRole("tab", { name: "翻译" }));
+
+    const panel = within(dialog).getByRole("tabpanel");
+    expect(panel).toHaveTextContent(
+      "正文翻译使用哔哩哔哩 Index-Translate 35B（免费公共接口）。",
+    );
+    expect(panel).toHaveTextContent(
+      "点击阅读区「翻译」后，当前文档正文才会发送至哔哩哔哩服务器；译文缓存在本机，不重复发送。",
+    );
+    expect(within(panel).queryByRole("textbox")).toBeNull();
+    expect(within(panel).queryByRole("combobox")).toBeNull();
+    expect(within(panel).queryByRole("button")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "恢复默认" })).toBeNull();
+  });
+
   it("switches groups and resets the content scroll position", async () => {
     const user = userEvent.setup();
     renderSettings();

@@ -15,6 +15,8 @@ import type {
   SaveDocumentResponse,
   ScanIdResponse,
   SystemFontFamily,
+  TranslatedItem,
+  TranslationLookupEntry,
   UpdateCheckOutcome,
   UpdateSnapshot,
   WorkspaceInfo,
@@ -113,6 +115,20 @@ export function renderMarkdown(path: string, content: string): Promise<RenderRes
 
 export function readImage(path: string): Promise<ImageData> {
   return invoke<ImageData>("read_image", { path });
+}
+
+/** 批量查询译文缓存;未命中的位置为 null。 */
+export function translationLookup(
+  texts: string[],
+): Promise<(TranslationLookupEntry | null)[]> {
+  return invoke<(TranslationLookupEntry | null)[]>("translation_lookup", {
+    texts,
+  });
+}
+
+/** 通过 Rust 后端翻译一批文本段;结果与输入顺序一致。 */
+export function translationTranslate(texts: string[]): Promise<TranslatedItem[]> {
+  return invoke<TranslatedItem[]>("translation_translate", { texts });
 }
 
 export function beginEdit(

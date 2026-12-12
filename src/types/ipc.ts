@@ -146,6 +146,8 @@ export type AppErrorCode =
   | "UPDATE_DOWNLOAD_FAILED"
   | "UPDATE_INSTALL_FAILED"
   | "UPDATE_NOT_READY"
+  | "TRANSLATION_FAILED"
+  | "TRANSLATION_BLOCKED"
   | "IO_ERROR";
 
 export interface AppError {
@@ -279,3 +281,19 @@ export interface UpdateSnapshot {
 
 /** 手动检查结果:已是最新,或发现新版本且已下载验签完成。 */
 export type UpdateCheckOutcome = "upToDate" | "ready";
+
+/** 译文缓存条目:可直接复用的译文,或无需翻译的专名标记。 */
+export type TranslationCacheKind = "translated" | "preserved";
+
+export interface TranslationLookupEntry {
+  kind: TranslationCacheKind;
+  text?: string | null;
+}
+
+/** 单条翻译结果;failed 表示保留原文且不写缓存。 */
+export type TranslationItemKind = "ok" | "preserved" | "failed";
+
+export interface TranslatedItem {
+  kind: TranslationItemKind;
+  text: string | null;
+}

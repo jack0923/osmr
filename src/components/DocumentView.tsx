@@ -12,6 +12,7 @@ import { readImage } from "../api/commands";
 import type { ConflictInfo, DocumentMode } from "../features/document/useDocument";
 import type { ReadingWidth } from "../features/settings/readingWidth";
 import { useReadingWidth } from "../features/settings/useReadingWidth";
+import { useDocumentTranslation } from "../features/translation/useDocumentTranslation";
 import {
   applySelectionOffsets,
   captureSelectionOffsets,
@@ -33,6 +34,7 @@ import { ConflictDialog } from "./ConflictDialog";
 import { MarkdownEditor, type EditorActions } from "./MarkdownEditor";
 import { ModeBadge } from "./ModeBadge";
 import { ReadingWidthControl } from "./ReadingWidthControl";
+import { TranslationControl } from "./TranslationControl";
 import { YamlView } from "./YamlView";
 
 interface DocumentViewProps {
@@ -218,6 +220,13 @@ export function DocumentView({
   const editorActionsRef = useRef<EditorActions | null>(null);
   const { width: readingWidth, setWidth: setReadingWidth } = useReadingWidth();
   const widthAnchorRef = useRef<WidthAnchor | null>(null);
+  // 翻译仅依赖只读正文容器;文档身份或模式变化时 hook 内部丢弃会话。
+  const translation = useDocumentTranslation({
+    containerRef: readonlyRef,
+    document: doc,
+    mode,
+    html,
+  });
 
   // 现场上报与还原共用最新回调,避免重订阅监听。
   const onReadingProgressRef = useRef(onReadingProgress);
@@ -508,6 +517,17 @@ export function DocumentView({
             <ReadingWidthControl
               value={readingWidth}
               onChange={handleReadingWidthChange}
+            />
+          ) : null}
+          {mode === "readonly" && doc.kind === "markdown" ? (
+            <TranslationControl
+              phase={translation.phase}
+              view={translation.view}
+              done={translation.done}
+              total={translation.total}
+              onStart={translation.start}
+              onShowOriginal={translation.showOriginal}
+              onShowTranslated={translation.showTranslated}
             />
           ) : null}
           <ModeBadge mode={mode} />

@@ -39,6 +39,8 @@ pub enum ErrorCode {
     UpdateDownloadFailed,
     UpdateInstallFailed,
     UpdateNotReady,
+    TranslationFailed,
+    TranslationBlocked,
     IoError,
 }
 
@@ -73,6 +75,8 @@ impl ErrorCode {
             ErrorCode::UpdateDownloadFailed => "UPDATE_DOWNLOAD_FAILED",
             ErrorCode::UpdateInstallFailed => "UPDATE_INSTALL_FAILED",
             ErrorCode::UpdateNotReady => "UPDATE_NOT_READY",
+            ErrorCode::TranslationFailed => "TRANSLATION_FAILED",
+            ErrorCode::TranslationBlocked => "TRANSLATION_BLOCKED",
             ErrorCode::IoError => "IO_ERROR",
         }
     }

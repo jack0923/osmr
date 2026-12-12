@@ -13,6 +13,7 @@ pub mod remote;
 pub mod scan;
 pub mod security;
 pub mod state;
+pub mod translation;
 pub mod update;
 pub mod watch;
 
@@ -59,6 +60,8 @@ pub fn run() {
             commands::document::end_edit,
             commands::render::render_markdown,
             commands::image::read_image,
+            commands::translation::translation_lookup,
+            commands::translation::translation_translate,
             commands::fonts::list_system_fonts,
             commands::window::acknowledge_close_request,
             commands::update::update_status,
