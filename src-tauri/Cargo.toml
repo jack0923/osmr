@@ -4,7 +4,7 @@ version = "0.1.5"
 description = "专注 OpenSpec/SDD 文档审阅的桌面阅读器"
 authors = ["OpenSpecMarkdownReader"]
 license = "MIT"
-repository = "https://gitee.com/mnongclub/osmr"
+repository = "https://github.com/jack0923/osmr"
 edition = "2024"
 rust-version = "1.89"
 

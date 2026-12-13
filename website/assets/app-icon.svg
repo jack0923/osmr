@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- OpenSpecMarkdownReader 应用图标母版:04 阅读纸页 Sheet -->
+  <rect width="512" height="512" rx="104" fill="#0f766e"/>
+  <rect x="128" y="88" width="256" height="336" rx="20" fill="#f6f4ee"/>
+  <g fill="none" stroke="#0f766e" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M160 128H352" stroke-width="12"/>
+    <path d="M176 356V196L256 292L336 196V356" stroke-width="30"/>
+  </g>
+</svg>

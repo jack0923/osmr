@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T10:42:16Z",
+  "title": "Design System: OpenSpecMarkdownReader",
+  "extensions": {
+    "colorMeta": {
+      "pine-soot-ink": {
+        "role": "text",
+        "displayName": "松烟墨",
+        "canonical": "#1b1d1f",
+        "tonalRamp": ["#262627", "#414243", "#5d5e60", "#797a7c", "#97999b", "#b6b8b9", "#d5d6d7", "#ecedee"]
+      },
+      "rice-paper": {
+        "role": "canvas",
+        "displayName": "米纸",
+        "canonical": "#f6f4ee",
+        "tonalRamp": ["#2b2a27", "#484641", "#66635c", "#848078", "#a29e96", "#c0bcb3", "#dedad2", "#f3f0e7"]
+      },
+      "paper-surface": {
+        "role": "surface",
+        "displayName": "纸面",
+        "canonical": "#fffefb",
+        "tonalRamp": ["#2c2b28", "#494843", "#67655f", "#85827b", "#a3a098", "#c1beb5", "#dfdcd4", "#fbfaf7"]
+      },
+      "ink-jade": {
+        "role": "primary",
+        "displayName": "墨玉",
+        "canonical": "#0f766e",
+        "tonalRamp": ["#0b3b37", "#0b5c55", "#0f766e", "#138c82", "#2aa79c", "#5cc0b6", "#a3ddd6", "#e2f0ed"]
+      },
+      "amber-highlighter": {
+        "role": "notice",
+        "displayName": "琥珀荧光",
+        "canonical": "#a9641b",
+        "tonalRamp": ["#4a3316", "#7a4a16", "#a9641b", "#c77e2c", "#dda052", "#efc56b", "#f9e8cb", "#fdf6ea"]
+      },
+      "cinnabar": {
+        "role": "danger",
+        "displayName": "朱砂",
+        "canonical": "#a33a30",
+        "tonalRamp": ["#3a1e1a", "#6b2a24", "#a33a30", "#c05248", "#d97c72", "#e8aaa3", "#f8e4e0", "#fcf3f1"]
+      }
+    },
+    "typographyMeta": {
+      "ui": { "displayName": "UI Body", "purpose": "应用根字号与控件文字（14px）。" },
+      "reading": { "displayName": "Reading Body", "purpose": "Markdown 正文（17px/1.8，默认 820px 行宽）。" },
+      "preview-body": { "displayName": "Preview Body", "purpose": "编辑分栏 Markdown 预览（15.5px/1.8，介于编辑器 13.5px 与整页正文 17px 之间）。" },
+      "reading-h1": { "displayName": "Reading H1", "purpose": "文档内一级标题（1.95em，底部发丝线）。" },
+      "reading-h2": { "displayName": "Reading H2", "purpose": "二级标题（1.45em）。" },
+      "reading-h3": { "displayName": "Reading H3", "purpose": "三级标题（1.2em）。" },
+      "code-block": { "displayName": "Code Block", "purpose": "代码块与 YAML 源码（0.8em，1.65 行高）。" },
+      "label-caps": { "displayName": "Micro Label", "purpose": "侧栏与面板的全大写标签（11px，0.14–0.16em 字距）。" },
+      "document-title": { "displayName": "Document Title", "purpose": "文档文件名标题（19px/600）。" }
+    },
+    "shadows": [
+      {
+        "name": "ambient",
+        "value": "0 1px 2px rgba(27, 29, 31, 0.05), 0 10px 28px rgba(27, 29, 31, 0.07)",
+        "purpose": "阅读纸面、编辑/预览面板、字体浮层、toast 与菜单。"
+      },
+      {
+        "name": "modal",
+        "value": "0 24px 60px rgba(0, 0, 0, 0.28)",
+        "purpose": "模态弹窗。"
+      }
+    ],
+    "motion": [
+      { "name": "ui-transition", "value": "120ms ease", "purpose": "按钮、输入框等控件的 hover / border / background 过渡。" },
+      { "name": "toast-in", "value": "120ms ease-out", "purpose": "toast 入场（透明度 + 4px 上移）。" },
+      { "name": "menu-in", "value": "90ms ease-out", "purpose": "上下文菜单淡入。" },
+      { "name": "reduced-motion", "value": "0.001ms", "purpose": "prefers-reduced-motion 下所有动画与过渡近似瞬时。" }
+    ],
+    "breakpoints": [
+      { "name": "sidebar-narrow", "value": "980px" },
+      { "name": "compact", "value": "760px" },
+      { "name": "short-window", "value": "600px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "主操作（编辑、保存、重新加载）。墨玉底、反白文字、7px 圆角。",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">编辑</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:1px solid var(--role-primary,#0f766e);border-radius:7px;background:var(--role-primary,#0f766e);color:var(--role-on-primary,#f7f6f2);font-family:var(--font-ui,'Segoe UI',system-ui,sans-serif);font-size:13px;font-weight:500;cursor:pointer;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}.ds-btn-primary:hover{background:var(--role-primary-strong,#0b5c55);border-color:var(--role-primary-strong,#0b5c55)}.ds-btn-primary:active{background:var(--role-primary-strong,#0b5c55)}.ds-btn-primary:focus-visible{outline:2px solid var(--role-primary,#0f766e);outline-offset:2px}.ds-btn-primary:disabled{opacity:.45;cursor:default}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "默认工具按钮（打开工作区、刷新）。纸面底、发丝线强描边。",
+      "html": "<button class=\"ds-btn\" type=\"button\">打开工作区</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:1px solid var(--role-line-strong,#c9c5b9);border-radius:7px;background:var(--role-surface,#fffefb);color:var(--role-text,#1b1d1f);font-family:var(--font-ui,'Segoe UI',system-ui,sans-serif);font-size:13px;font-weight:500;cursor:pointer;transition:background 120ms ease,border-color 120ms ease}.ds-btn:hover{background:var(--role-surface-muted,#efede6);border-color:var(--role-text-muted,#7a7e80)}.ds-btn:active{background:var(--role-surface-raised,#e8e5dc)}.ds-btn:focus-visible{outline:2px solid var(--role-primary,#0f766e);outline-offset:2px}.ds-btn:disabled{opacity:.45;cursor:default}"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "28×28 的安静图标按钮，用于关闭、查找导航等。",
+      "html": "<button class=\"ds-icon-btn\" type=\"button\" aria-label=\"关闭\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg></button>",
+      "css": ".ds-icon-btn{display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--role-text-soft,#4b5054);cursor:pointer;transition:background 120ms ease,border-color 120ms ease}.ds-icon-btn:hover{background:var(--role-surface-muted,#efede6);border-color:var(--role-line,#e0ddd4)}.ds-icon-btn:active{background:var(--role-surface-raised,#e8e5dc)}.ds-icon-btn:focus-visible{outline:2px solid var(--role-primary,#0f766e);outline-offset:2px}.ds-icon-btn:disabled{opacity:.35;cursor:default}"
+    },
+    {
+      "name": "Find Input",
+      "kind": "input",
+      "refersTo": "find-input",
+      "description": "文档内查找条：32px 输入框、等宽计数、发丝线底边。",
+      "html": "<div class=\"ds-find\" role=\"search\" aria-label=\"文档内查找\"><input class=\"ds-find-input\" type=\"search\" placeholder=\"在文档中查找\" aria-label=\"查找关键词\"/><span class=\"ds-find-status\">3 / 12</span></div>",
+      "css": ".ds-find{display:flex;align-items:center;gap:10px;padding:8px 18px;background:var(--role-surface,#fffefb);border-bottom:1px solid var(--role-line,#e0ddd4);font-family:var(--font-ui,'Segoe UI',system-ui,sans-serif)}.ds-find-input{flex:0 1 300px;min-width:120px;height:32px;padding:0 10px;border:1px solid var(--role-line-strong,#c9c5b9);border-radius:7px;background:var(--role-surface,#fffefb);color:var(--role-text,#1b1d1f);font-size:13px;font-family:inherit}.ds-find-input:focus{outline:none;border-color:var(--role-primary,#0f766e);box-shadow:0 0 0 2px color-mix(in srgb,var(--role-primary,#0f766e) 20%,transparent)}.ds-find-status{font-family:var(--font-mono,'OSMR JetBrains Mono',monospace);font-size:12px;color:var(--role-text-soft,#4b5054)}"
+    },
+    {
+      "name": "Settings Tabs",
+      "kind": "nav",
+      "description": "设置面板左侧分类导航：32px 行、5px 圆角、选中态墨玉浅底 + inset 2px 竖条。",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\" aria-label=\"设置分类\" aria-orientation=\"vertical\"><button class=\"ds-tab\" type=\"button\" role=\"tab\" aria-selected=\"true\">外观</button><button class=\"ds-tab\" type=\"button\" role=\"tab\" aria-selected=\"false\">翻译</button><button class=\"ds-tab\" type=\"button\" role=\"tab\" aria-selected=\"false\">更新<span class=\"ds-tab-dot\" aria-hidden=\"true\"></span></button><button class=\"ds-tab\" type=\"button\" role=\"tab\" aria-selected=\"false\">关于</button></div>",
+      "css": ".ds-tabs{display:flex;flex-direction:column;gap:2px;width:148px;padding:2px 0}.ds-tab{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:0;border-radius:5px;background:transparent;color:var(--role-text-soft,#4b5054);font-family:var(--font-ui,'Segoe UI',system-ui,sans-serif);font-size:13px;text-align:left;cursor:pointer}.ds-tab:hover{background:var(--role-surface-raised,#e8e5dc)}.ds-tab[aria-selected='true']{background:var(--role-primary-soft,#e2f0ed);color:var(--role-primary-strong,#0b5c55);box-shadow:inset 2px 0 0 var(--role-primary,#0f766e);font-weight:600}.ds-tab:focus-visible{outline:2px solid var(--role-primary,#0f766e);outline-offset:2px}.ds-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--role-primary,#0f766e)}"
+    },
+    {
+      "name": "Reading Sheet",
+      "kind": "card",
+      "refersTo": "reading-sheet",
+      "description": "签名组件：2px 圆角、3px 墨玉顶线、柔和双层阴影的阅读纸面。",
+      "html": "<article class=\"ds-sheet\"><h1>Requirement: 阅读纸面必须始终是视觉焦点</h1><p>Markdown 与 YAML 阅读内容呈现在独立的纸面上，与界面框架保持清晰但克制的层级差。</p><blockquote>纸面顶部保留一条主题色主线作为稳定签名。</blockquote><pre><code>SHALL keep the reading sheet in focus.</code></pre></article>",
+      "css": ".ds-sheet{box-sizing:border-box;width:min(820px,100%);padding:44px 58px 64px;background:var(--role-surface,#fffefb);border:1px solid var(--role-line,#e0ddd4);border-top:3px solid var(--role-primary,#0f766e);border-radius:2px;box-shadow:0 1px 2px rgba(27,29,31,.05),0 10px 28px rgba(27,29,31,.07);font-family:var(--font-reading,'OSMR JetBrains Mono','OSMR HarmonyOS Sans SC',system-ui,sans-serif);font-size:17px;line-height:1.8;color:var(--role-text,#1b1d1f)}.ds-sheet h1{margin:0 0 .55em;padding-bottom:.35em;border-bottom:1px solid var(--role-line,#e0ddd4);font-size:1.95em;line-height:1.3;font-weight:600;letter-spacing:-.01em}.ds-sheet p{margin:0 0 1.05em}.ds-sheet blockquote{margin:1.2em 0;padding:.3em 1.1em;border-left:3px solid var(--role-notice,#a9641b);background:color-mix(in srgb,var(--role-notice-soft,#f9e8cb) 55%,transparent);color:var(--role-text-soft,#4b5054)}.ds-sheet pre{margin:1.2em 0;padding:16px 18px;background:var(--role-surface-muted,#efede6);border:1px solid var(--role-line,#e0ddd4);border-left:3px solid var(--role-line-strong,#c9c5b9);border-radius:3px;overflow:auto}.ds-sheet code{font-family:var(--font-code,'OSMR JetBrains Mono',monospace);font-size:.8em;line-height:1.65}"
+    },
+    {
+      "name": "Mode Badge",
+      "kind": "chip",
+      "refersTo": "mode-badge",
+      "description": "只读/编辑状态胶囊：6px 圆点 + 文字，状态不只靠颜色。",
+      "html": "<span class=\"ds-mode-badge\" role=\"status\">只读</span>",
+      "css": ".ds-mode-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border:1px solid color-mix(in srgb,var(--role-primary,#0f766e) 22%,transparent);border-radius:999px;background:var(--role-primary-soft,#e2f0ed);color:var(--role-primary-strong,#0b5c55);font-family:var(--font-ui,'Segoe UI',system-ui,sans-serif);font-size:11px;font-weight:650;letter-spacing:.08em}.ds-mode-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "nav",
+      "description": "阅读宽度与原文/译文切换共用的胶囊分段控件。",
+      "html": "<div class=\"ds-segmented\" role=\"group\" aria-label=\"阅读宽度\"><button class=\"ds-segment\" type=\"button\" aria-pressed=\"true\">舒适</button><button class=\"ds-segment\" type=\"button\" aria-pressed=\"false\">较宽</button><button class=\"ds-segment\" type=\"button\" aria-pressed=\"false\">全宽</button></div>",
+      "css": ".ds-segmented{display:inline-flex;align-items:center;padding:2px;border:1px solid var(--role-line,#e0ddd4);border-radius:999px;background:var(--role-surface-muted,#efede6)}.ds-segment{padding:3px 9px;border:0;border-radius:999px;background:none;color:var(--role-text-soft,#4b5054);font-family:var(--font-ui,'Segoe UI',system-ui,sans-serif);font-size:12px;line-height:1.4;cursor:pointer}.ds-segment:hover{color:var(--role-text,#1b1d1f)}.ds-segment[aria-pressed='true']{color:var(--role-primary-strong,#0b5c55);background:var(--role-primary-soft,#e2f0ed)}.ds-segment:focus-visible{outline:2px solid var(--role-primary,#0f766e);outline-offset:2px}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "description": "顶部居中的轻量瞬态反馈：凸层底、ambient 阴影、12.5px 文字。",
+      "html": "<div class=\"ds-toast\" role=\"status\">已复制路径</div>",
+      "css": ".ds-toast{display:flex;align-items:center;gap:8px;max-width:320px;padding:8px 12px;background:var(--role-surface-raised,#e8e5dc);border:1px solid var(--role-line-strong,#c9c5b9);border-radius:7px;box-shadow:0 1px 2px rgba(27,29,31,.05),0 10px 28px rgba(27,29,31,.07);color:var(--role-text,#1b1d1f);font-family:var(--font-ui,'Segoe UI',system-ui,sans-serif);font-size:12.5px;line-height:1.5}"
+    }
+  ],
+  "narrative": {
+    "northStar": "田野笔记的阅读桌",
+    "overview": "OpenSpecMarkdownReader 不是仪表盘，而是一张审阅案头。暖米纸色的底、松烟墨色的字、每张阅读纸面顶部的墨玉主线，以及只用于提示与高亮的琥珀荧光笔，共同构成“在纸上读、在纸上记”的工作感。界面框架退到纸面之后：目录树、工具栏与状态提示用发丝线与低饱和色阶表达层级，不与正文争夺注意力。\n\n系统只有两种“材质”：平铺的界面框架，与轻微抬升的阅读纸面。纸面承担全部长阅读：17px 正文、1.8 行高、默认 820px 行宽上限；只有用户显式选择「较宽」或「全宽」时才放宽到 1120px 或占满内容区。YAML 源码沿用同一张纸面，固定全宽，不引入第二套阅读容器。\n\n已确认的视觉拒绝（来自 `openspec/specs/visual-style/spec.md`）：大面积纯白/纯黑/高饱和填充；用于普通文本、列表项与静态元素的装饰性阴影；标题彩色底纹；大面积强调色装饰；会造成闪烁或阅读中断的瞬态反馈；系统开启“减少动态效果”后仍明显的动画。",
+    "keyCharacteristics": [
+      "阅读纸面是唯一的强视觉焦点；界面框架低饱和、低干扰。",
+      "墨玉只表示交互与选中；琥珀只表示编辑、未保存、查找与提示；朱砂只表示错误与危险。",
+      "纸面轻抬（柔和双层阴影 + 3px 墨玉顶线），界面框架平铺（1px 发丝线 + 色阶）。",
+      "圆角克制：纸面 2px、控件 7px、胶囊 999px。",
+      "动效短促（90–120ms），减少动态效果下近乎瞬时。",
+      "中英文混排由内嵌的 OSMR 字体保证离线一致。"
+    ],
+    "rules": [
+      { "name": "The Jade Means “Act Here” Rule", "body": "墨玉只出现在可交互、已选中或键盘焦点上；不得用于大面积背景、标题装饰或纯装饰图形。", "section": "colors" },
+      { "name": "The Amber Means “Pay Attention” Rule", "body": "琥珀是荧光笔，不是品牌色：只标记“正在编辑、未保存、命中、需注意”，并始终配合文字或图标，不只靠颜色传达。", "section": "colors" },
+      { "name": "The Theme-Only-Overrides-Tokens Rule", "body": "主题块只允许覆盖 --ink*、--paper*、--surface*、--line*、--jade*、--amber*、--danger* 这些 token；组件规则不得在主题块中重写。语义角色（--role-primary、--role-notice、--role-danger）与色相的对应关系跨主题固定。", "section": "colors" },
+      { "name": "The Paper Lifts, Chrome Doesn't Rule", "body": "阴影只回答“这张纸浮在桌面上”；界面框架的层级用线与色阶回答，绝不给按钮、树行、列表项或文字加阴影。", "section": "elevation" },
+      { "name": "The Mono Is the Reading Voice Rule", "body": "等宽拉丁是阅读正面的既定声音：默认拉丁字体固定为 JetBrains Mono，与“田野笔记”的工程笔记气质一致；除非先产出可对比试样并更新设计系统，不要把正文改为比例书卷体。", "section": "typography" }
+    ],
+    "dos": [
+      "Do 让阅读纸面成为唯一强焦点：17px/1.8 正文、默认 820px 行宽、44/58/64px 内边距。",
+      "Do 用墨玉表达可操作与选中：#0f766e / #0b5c55 / #e2f0ed；焦点轮廓 2px、偏移 2px。",
+      "Do 用琥珀表达注意：#a9641b / #f9e8cb / #efc56b，并始终配合文字或图标。",
+      "Do 用 1px 发丝线与米纸三阶（#f6f4ee / #efede6 / #e8e5dc）分层界面框架。",
+      "Do 只让纸面、面板、弹窗、浮层与 toast 使用 ambient / modal 阴影。",
+      "Do 保持纸面 2px 圆角 + 3px 墨玉顶线，控件默认 7px 圆角。",
+      "Do 让动效短促（90–120ms），并在 prefers-reduced-motion 下近乎瞬时。",
+      "Do 在窄窗（≤980px）让纸面收缩到 calc(100% - 36px)，保留内边距，不横向溢出。"
+    ],
+    "donts": [
+      "Don't 使用大面积纯白、纯黑或高饱和填充；纸面与画布必须保持低刺激中性层次。",
+      "Don't 给普通文本、列表项、树行或按钮添加装饰性阴影。",
+      "Don't 给标题加彩色底纹或把强调色用于大面积装饰。",
+      "Don't 为 YAML 另建第二套阅读容器；它必须沿用 Markdown 的纸面语言。",
+      "Don't 用墨玉表示警告、用琥珀或朱砂表示主操作；三组语义角色不得互换。",
+      "Don't 让界面框架（顶栏、侧栏、工具栏）与正文争夺注意力。",
+      "Don't 默认让正文无限拉伸；只有显式选择「全宽」才占满内容区。",
+      "Don't 只靠颜色传达状态；必须同时提供文字、图标或形状线索。",
+      "Don't 把阅读正文的默认拉丁字体改成比例书卷体；等宽 JetBrains Mono 是既定声音，不是待修的漂移。"
+    ]
+  }
+}

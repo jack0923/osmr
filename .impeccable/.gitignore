@@ -1,0 +1,3 @@
+# Local Impeccable runtime state; shared config, design and surface briefs stay tracked.
+config.local.json
+hook.cache.json

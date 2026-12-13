@@ -196,4 +196,4 @@ cargo run --example fixture_sftp_server -- 127.0.0.1:2222 D:\path\to\workspace
 字体许可：HarmonyOS Sans Fonts License Agreement（© Huawei Device Co., Ltd.）与
 SIL Open Font License 1.1（JetBrains Mono），全文见 `src/assets/fonts/LICENSES/`。
 
-仓库地址：<https://gitee.com/mnongclub/osmr>
+仓库地址：<https://github.com/jack0923/osmr>

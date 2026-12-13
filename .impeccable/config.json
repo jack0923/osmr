@@ -1,0 +1,116 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/styles/app.css"
+        ],
+        "createdAt": "2026-12-13T10:41:53.112Z",
+        "reason": "Agent: DESIGN.md sanctions inset 2px jade selected indicators and 3px quote/code bars (DESIGN.md:241,252,256,258,273)"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/styles/app.css"
+        ],
+        "createdAt": "2026-12-13T10:41:53.123Z",
+        "reason": "Agent: DESIGN.md defines the 3px jade top rule on 2px-radius reading sheet, edit/preview panels and dialogs as the signature (DESIGN.md:238,260,273)"
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-13T15:04:27.129Z",
+        "reason": "App-window demo reproduces the product UI, whose DESIGN.md micro labels, badges and segmented controls are 9–11px by design; the site's own text stays at or above 11px."
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-13T15:04:27.140Z",
+        "reason": "Micro text inside the app-window demo (doc path, UI labels) matches the real app's UI scale; site-owned captions and notes were raised to 12px."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-13T15:04:27.151Z",
+        "reason": "DESIGN.md sanctions the inset 2px jade selected-row indicator and 3px code-block edge in the app's reading UI (DESIGN.md:241,252,256,258,273); the window demo reproduces them faithfully."
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-13T15:04:27.162Z",
+        "reason": "The reading sheet inside the app window, the measure diagram's nested frames and the translation sheet inside its window are the product's paper-on-chrome signature (DESIGN.md), not generic nested cards."
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-13T15:04:27.171Z",
+        "reason": "Rice-paper #f6f4ee is the established canvas token in DESIGN.md (the field-journal reading desk); the visual world is pinned by the incumbent design system."
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "*",
+        "files": [
+          "website/styles.css"
+        ],
+        "createdAt": "2026-12-13T15:05:28.600Z",
+        "reason": "The site is a Persuade surface inside the established world: it keeps the families, palette and paper language, but uses an editorial scale (display 40–44px, 12–13px captions, 9–11px app-demo chrome) beyond the app's UI ramp."
+      },
+      {
+        "rule": "design-system-color",
+        "value": "#686c6e",
+        "files": [
+          "website/styles.css"
+        ],
+        "createdAt": "2026-12-13T15:05:28.610Z",
+        "reason": "Accessibility-adjusted muted ink derived from pine-soot-muted (#7a7e80 fails AA on rice paper at 3.73:1); #686c6e reaches 4.82:1 on #f6f4ee and 5.26:1 on paper surface."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "website/styles.css"
+        ],
+        "createdAt": "2026-12-13T15:05:28.622Z",
+        "reason": "DESIGN.md sanctions the 3px jade top rule (the reading-sheet signature), the inset 2px jade selected-row indicator, and the 3px code-block edge; the site reuses them inside app demonstrations and the measure figure."
+      },
+      {
+        "rule": "repeated-container-text",
+        "value": "*",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-13T15:05:28.633Z",
+        "reason": "The demo reproduces an OpenSpec specification where RFC-2119 keywords repeat by design; the repetition is the document content, not placeholder text."
+      },
+      {
+        "rule": "design-system-color",
+        "value": "#686c6e",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-13T15:05:41.289Z",
+        "reason": "Accessibility-adjusted muted ink derived from pine-soot-muted (#7a7e80 fails AA on rice paper at 3.73:1); #686c6e reaches 4.82:1 on #f6f4ee and 5.26:1 on paper surface."
+      }
+    ]
+  }
+}
