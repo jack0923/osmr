@@ -84,6 +84,9 @@ const harness = vi.hoisted(() => {
 vi.mock("../src/api/commands", () => ({
   acknowledgeCloseRequest: vi.fn(async () => undefined),
   openWorkspace: vi.fn(),
+  openFile: vi.fn(),
+  resolveOpenPath: vi.fn(),
+  takeOpenRequests: vi.fn(async () => []),
   scanWorkspace: vi.fn(),
   cancelScan: vi.fn(),
   readDocument: vi.fn(),

@@ -10,6 +10,8 @@ import type {
   CredentialPersistence,
   DocumentContent,
   ImageData,
+  OpenFileResponse,
+  OpenPathResolution,
   ProbeResult,
   RenderResponse,
   SaveDocumentResponse,
@@ -22,6 +24,21 @@ import type {
   WorkspaceInfo,
   WorkspaceRegistryResponse,
 } from "../types/ipc";
+
+/** 取走启动参数与第二实例转交的待处理打开路径。 */
+export function takeOpenRequests(): Promise<string[]> {
+  return invoke<string[]>("take_open_requests");
+}
+
+/** 判定一个绝对路径应如何打开:文件夹、已知工作区内文件或独立文件。 */
+export function resolveOpenPath(path: string): Promise<OpenPathResolution> {
+  return invoke<OpenPathResolution>("resolve_open_path", { path });
+}
+
+/** 打开单文件会话:父目录为授权根,不扫描、不登记。 */
+export function openFile(path: string): Promise<OpenFileResponse> {
+  return invoke<OpenFileResponse>("open_file", { path });
+}
 
 /** 打开工作区;排除规则由后端从该工作区的持久化记录解析(workspace-persistence)。 */
 export function openWorkspace(path: string): Promise<WorkspaceInfo> {

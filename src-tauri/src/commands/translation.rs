@@ -166,6 +166,7 @@ mod tests {
             display_path: "/tmp/osmr-translation-test".into(),
             opened_at: 1,
             status: WorkspaceStatus::Ready,
+            single_file: None,
         });
         state
     }

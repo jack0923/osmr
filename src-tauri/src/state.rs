@@ -31,6 +31,9 @@ pub enum WorkspaceRoot {
         display_path: String,
         opened_at: u64,
         status: WorkspaceStatus,
+        /// 单文件会话时文件相对根(文件名)的斜杠路径;文件夹工作区为 None。
+        /// 授权根仍为文件所在目录,安全围栏与数据身份不变。
+        single_file: Option<String>,
     },
     Remote {
         /// 连接注册表中的连接标识。
@@ -82,6 +85,14 @@ impl WorkspaceRoot {
         }
     }
 
+    /// 单文件会话的文件相对路径;文件夹工作区与远程工作区返回 None。
+    pub fn single_file_path(&self) -> Option<&str> {
+        match self {
+            WorkspaceRoot::Local { single_file, .. } => single_file.as_deref(),
+            WorkspaceRoot::Remote { .. } => None,
+        }
+    }
+
     /// 远程工作区身份(连接标识, 规范化远程路径);本地返回 None。
     pub fn remote_ref(&self) -> Option<(&str, &str)> {
         match self {
@@ -120,6 +131,9 @@ pub struct ActiveScan {
     pub cancel: Arc<AtomicBool>,
 }
 
+/// 待处理打开请求的上限:第二实例可连续转交参数,超出时丢弃最旧项。
+pub const MAX_PENDING_OPEN_PATHS: usize = 32;
+
 #[derive(Default)]
 pub struct AppState {
     pub workspace: RwLock<Option<WorkspaceRoot>>,
@@ -127,6 +141,9 @@ pub struct AppState {
     /// 当前工作区的监听会话(设计 D9):打开新工作区时先停旧再启新。
     pub watch: Mutex<Option<ActiveWatch>>,
     pub edit_session: Mutex<Option<EditSession>>,
+    /// 启动参数与第二实例转交的待处理打开路径;前端 drain 后统一路由。
+    /// 队列只承载路径,不改变任何会话状态(open_file_routing 设计 D3)。
+    pub pending_open_paths: Mutex<Vec<String>>,
     /// Session cache for the installed font list; no paths are stored.
     pub font_cache: Arc<Mutex<Option<Vec<SystemFontFamily>>>>,
     /// Exclude rules for the current workspace, resolved by the backend from
@@ -178,6 +195,32 @@ impl AppState {
             workspace.set_status(status);
         }
     }
+
+    /// 记入待处理打开路径:超出上限时淘汰最旧项,避免异常调用无限增长。
+    pub fn push_open_paths(&self, paths: Vec<String>) {
+        if paths.is_empty() {
+            return;
+        }
+        let mut guard = self
+            .pending_open_paths
+            .lock()
+            .expect("open path lock poisoned");
+        guard.extend(paths);
+        let overflow = guard.len().saturating_sub(MAX_PENDING_OPEN_PATHS);
+        if overflow > 0 {
+            guard.drain(0..overflow);
+        }
+    }
+
+    /// 取走全部待处理打开路径(原子清空)。
+    pub fn take_open_paths(&self) -> Vec<String> {
+        std::mem::take(
+            &mut *self
+                .pending_open_paths
+                .lock()
+                .expect("open path lock poisoned"),
+        )
+    }
 }
 
 /// Milliseconds since the Unix epoch.
@@ -200,6 +243,7 @@ mod tests {
             display_path: r"D:\projects\osmr".into(),
             opened_at: 1,
             status: WorkspaceStatus::Ready,
+            single_file: None,
         };
         assert_eq!(
             local.identity_key(),
@@ -207,6 +251,7 @@ mod tests {
             "local identity keeps the existing derivation"
         );
         assert!(local.local_root().is_some());
+        assert_eq!(local.single_file_path(), None);
         assert_eq!(local.remote_ref(), None);
 
         let remote = WorkspaceRoot::Remote {
@@ -239,5 +284,41 @@ mod tests {
         assert_eq!(remote.status(), WorkspaceStatus::Ready);
         assert_eq!(remote.opened_at(), 7);
         assert_eq!(remote.display_path(), "dev@build-01  /srv/project");
+    }
+
+    #[test]
+    fn single_file_sessions_share_local_identity() {
+        let state = AppState::default();
+        *state.workspace.write().expect("workspace lock") = Some(WorkspaceRoot::Local {
+            root_path: PathBuf::from("/tmp/docs"),
+            display_path: "/tmp/docs".into(),
+            opened_at: 3,
+            status: WorkspaceStatus::Ready,
+            single_file: Some("a.md".into()),
+        });
+        let workspace = state.workspace.read().expect("workspace lock");
+        let workspace = workspace.as_ref().expect("workspace");
+        assert_eq!(workspace.single_file_path(), Some("a.md"));
+        assert_eq!(
+            workspace.identity_key(),
+            PersistenceStore::derive_key(&PathBuf::from("/tmp/docs")),
+            "单文件会话按父目录共享数据容器"
+        );
+    }
+
+    #[test]
+    fn open_path_queue_is_bounded_and_drain_is_atomic() {
+        let state = AppState::default();
+        state.push_open_paths(vec!["a".into(), "b".into()]);
+        assert_eq!(state.take_open_paths(), vec!["a", "b"]);
+        assert!(state.take_open_paths().is_empty());
+
+        let many: Vec<String> = (0..(MAX_PENDING_OPEN_PATHS + 5))
+            .map(|index| format!("p{index}"))
+            .collect();
+        state.push_open_paths(many);
+        let paths = state.take_open_paths();
+        assert_eq!(paths.len(), MAX_PENDING_OPEN_PATHS);
+        assert_eq!(paths.first().map(String::as_str), Some("p5"));
     }
 }

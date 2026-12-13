@@ -30,7 +30,7 @@ export function TranslationControl({
     return (
       <button
         type="button"
-        className="button"
+        className="button ghost"
         title="翻译引擎：哔哩哔哩 Index-Translate（内容将发送至第三方）"
         onClick={onStart}
       >

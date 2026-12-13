@@ -21,6 +21,9 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 vi.mock("../src/api/commands", () => ({
   openWorkspace: vi.fn(),
+  openFile: vi.fn(),
+  resolveOpenPath: vi.fn(),
+  takeOpenRequests: vi.fn(),
   scanWorkspace: vi.fn(),
   cancelScan: vi.fn(),
   workspaceRegistry: vi.fn(),
@@ -234,6 +237,7 @@ beforeEach(() => {
   vi.mocked(commands.workspaceRegistryMarkUnavailable).mockResolvedValue(undefined);
   vi.mocked(commands.workspaceDataGet).mockResolvedValue(null);
   vi.mocked(commands.workspaceDataSet).mockResolvedValue(undefined);
+  vi.mocked(commands.takeOpenRequests).mockResolvedValue([]);
   vi.mocked(commands.readDocument).mockImplementation(async (path) =>
     path.endsWith("second.md") ? DOC_B : DOC,
   );

@@ -8,6 +8,7 @@ pub mod encoding;
 pub mod error;
 pub mod fonts;
 pub mod markdown;
+pub mod open_request;
 pub mod persistence;
 pub mod remote;
 pub mod scan;
@@ -21,6 +22,8 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use state::AppState;
+#[cfg(not(debug_assertions))]
+use tauri::Emitter;
 use tauri::{Manager, WindowEvent};
 
 /// How long the frontend has to acknowledge a close request before the
@@ -29,7 +32,24 @@ const CLOSE_ACK_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // 单实例只在发布版启用:Windows 互斥名按应用标识派生,dev 与已安装的
+    // release 会互相抢占并转交参数,破坏两者并存的开发约定。插件必须最先注册。
+    #[cfg(not(debug_assertions))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        let paths = open_request::paths_from_args(argv);
+        if paths.is_empty() {
+            return;
+        }
+        app.state::<AppState>().push_open_paths(paths);
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+        let _ = app.emit("open-request://pending", ());
+    }));
+
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         // Rust-side updater: the plugin's JS commands are never permitted in
@@ -37,6 +57,9 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
+            commands::open::take_open_requests,
+            commands::open::open_file,
+            commands::open::resolve_open_path,
             commands::workspace::open_workspace,
             commands::workspace::scan_workspace,
             commands::workspace::cancel_scan,
@@ -69,6 +92,11 @@ pub fn run() {
             commands::update::update_install,
         ])
         .setup(|app| {
+            // 启动参数(文件关联/拖到图标)先入队,前端挂载后决定恢复还是打开。
+            let startup_paths = open_request::startup_paths();
+            if !startup_paths.is_empty() {
+                app.state::<AppState>().push_open_paths(startup_paths);
+            }
             // 更新模块:release 构建按构建期通道启用;debug 构建不初始化任何检查。
             let gate_path = commands::persistence::store_for(app.handle())
                 .root()

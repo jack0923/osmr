@@ -72,6 +72,16 @@ export function subscribeRemoteOpenStages(
   );
 }
 
+/**
+ * 第二实例转交打开请求的唤醒事件。payload 为空;前端收到后调用
+ * `takeOpenRequests` drain 队列,避免事件早于订阅时丢失请求。
+ */
+export function subscribeOpenRequests(
+  handler: () => void,
+): Promise<UnlistenFn> {
+  return listen<null>("open-request://pending", () => handler());
+}
+
 /** 更新状态机每次迁移推送一次完整快照(design D2)。 */
 export function subscribeUpdateState(
   handler: (snapshot: UpdateSnapshot) => void,

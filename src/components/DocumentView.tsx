@@ -501,7 +501,16 @@ export function DocumentView({
     <div className="document-view" data-reading-width={readingWidth}>
       <header className="document-header">
         <div className="document-heading">
-          <h1 className="document-title">{fileNameOf(doc.relativePath)}</h1>
+          <div className="document-title-row">
+            <h1 className="document-title">{fileNameOf(doc.relativePath)}</h1>
+            <ModeBadge mode={mode} />
+            {isDirty ? <span className="dirty-badge">未保存</span> : null}
+            {showSaved && mode === "editing" ? (
+              <span className="saved-badge" role="status">
+                已保存
+              </span>
+            ) : null}
+          </div>
           <button
             type="button"
             className="document-path"
@@ -514,28 +523,21 @@ export function DocumentView({
         </div>
         <div className="document-actions">
           {mode === "readonly" && doc.kind === "markdown" ? (
-            <ReadingWidthControl
-              value={readingWidth}
-              onChange={handleReadingWidthChange}
-            />
-          ) : null}
-          {mode === "readonly" && doc.kind === "markdown" ? (
-            <TranslationControl
-              phase={translation.phase}
-              view={translation.view}
-              done={translation.done}
-              total={translation.total}
-              onStart={translation.start}
-              onShowOriginal={translation.showOriginal}
-              onShowTranslated={translation.showTranslated}
-            />
-          ) : null}
-          <ModeBadge mode={mode} />
-          {isDirty ? <span className="dirty-badge">未保存</span> : null}
-          {showSaved && mode === "editing" ? (
-            <span className="saved-badge" role="status">
-              已保存
-            </span>
+            <div className="document-view-options">
+              <ReadingWidthControl
+                value={readingWidth}
+                onChange={handleReadingWidthChange}
+              />
+              <TranslationControl
+                phase={translation.phase}
+                view={translation.view}
+                done={translation.done}
+                total={translation.total}
+                onStart={translation.start}
+                onShowOriginal={translation.showOriginal}
+                onShowTranslated={translation.showTranslated}
+              />
+            </div>
           ) : null}
           {mode === "readonly" && doc.kind !== "yaml" && onEdit ? (
             <button type="button" className="button primary" onClick={onEdit}>

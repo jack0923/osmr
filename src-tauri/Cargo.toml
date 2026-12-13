@@ -1,6 +1,6 @@
 [package]
 name = "osmr"
-version = "0.1.4"
+version = "0.1.5"
 description = "专注 OpenSpec/SDD 文档审阅的桌面阅读器"
 authors = ["OpenSpecMarkdownReader"]
 license = "MIT"
@@ -22,6 +22,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+# 单实例:仅 release 注册(Windows 互斥名按应用标识,dev 与 release 会互抢)。
+tauri-plugin-single-instance = "2"
 # In-app updates. Used only from Rust (custom commands); no JS plugin
 # permission is granted in capabilities/default.json.
 tauri-plugin-updater = "2"

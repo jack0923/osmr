@@ -10,6 +10,7 @@ import {
   type WatchEventHandlers,
 } from "../../api/events";
 import { errorMessage } from "../../lib/errors";
+import { notify } from "../../lib/toast";
 import type {
   TreeEntry,
   WorkspaceInfo,
@@ -55,7 +56,13 @@ export interface UseWorkspaceResult {
   /** 本次打开工作区的待恢复现场;App 消费后应立即 clear。 */
   restoredReading: ReadingRestore | null;
   openFolderDialog: () => Promise<string | null>;
-  openWorkspace: (path: string, options?: { quiet?: boolean }) => Promise<boolean>;
+  openFileDialog: () => Promise<string | null>;
+  openWorkspace: (
+    path: string,
+    options?: { quiet?: boolean; openFile?: string },
+  ) => Promise<boolean>;
+  /** 打开单文件会话:父目录为授权根,不扫描、不登记。 */
+  openFileSession: (path: string, options?: { quiet?: boolean }) => Promise<boolean>;
   /** 打开远程工作区;失败时抛出原始 AppError(调用方按 code 分流提示)。 */
   openRemoteWorkspace: (connectionId: string, remotePath: string) => Promise<void>;
   refreshRegistry: () => Promise<void>;
@@ -234,6 +241,25 @@ export function useWorkspace(): UseWorkspaceResult {
     return null;
   }, []);
 
+  const openFileDialog = useCallback(async (): Promise<string | null> => {
+    const selection = await open({
+      directory: false,
+      multiple: false,
+      title: "选择 Markdown 文件",
+      filters: [
+        {
+          name: "Markdown / YAML",
+          extensions: ["md", "markdown", "yml", "yaml"],
+        },
+      ],
+    });
+    if (typeof selection === "string") return selection;
+    if (Array.isArray(selection) && typeof selection[0] === "string") {
+      return selection[0];
+    }
+    return null;
+  }, []);
+
   const startScan = useCallback(async (): Promise<boolean> => {
     try {
       const { scanId } = await commands.scanWorkspace();
@@ -286,10 +312,28 @@ export function useWorkspace(): UseWorkspaceResult {
     return null;
   }, []);
 
+  // 指定文件的现场:仅当快照的活动文档就是请求文件时还原位置,
+  // 否则以顶部位置打开(不套用该工作区上次阅读的其他文档)。
+  const readDocumentRestore = useCallback(
+    async (relativePath: string): Promise<ReadingRestore> => {
+      try {
+        const value = await commands.workspaceDataGet(READING_SESSION_NAMESPACE);
+        const active = activeReadingDocument(parseReadingSession(value));
+        if (active && active.relativePath === relativePath) {
+          return { relativePath, session: active };
+        }
+      } catch {
+        // 存储不可用:按无现场打开。
+      }
+      return { relativePath, session: null };
+    },
+    [],
+  );
+
   // 打开成功后重置旧视图并启动扫描;失败路径不触碰当前工作区(规格:
   // 打开失败时当前已打开的工作区不受影响)。
   const applyOpenedWorkspace = useCallback(
-    async (info: WorkspaceInfo): Promise<boolean> => {
+    async (info: WorkspaceInfo, options?: { openFile?: string }): Promise<boolean> => {
       setWarnings([]);
       setEntries([]);
       setProgress(EMPTY_PROGRESS);
@@ -303,25 +347,63 @@ export function useWorkspace(): UseWorkspaceResult {
       // 等待刷新完成,确保选择器关闭后再次打开时条目状态已更新。
       await refreshRegistry();
       const started = await startScan();
-      // 启动、切换与手动打开共享同一恢复读取路径;失败安静降级。
-      setRestoredReading(await readRestoreTarget());
+      // 请求携带文件时以它为恢复目标;否则沿用工作区自身的阅读现场。
+      setRestoredReading(
+        options?.openFile
+          ? await readDocumentRestore(options.openFile)
+          : await readRestoreTarget(),
+      );
       return started;
     },
-    [startScan, retireCurrentScan, refreshRegistry, readRestoreTarget],
+    [
+      startScan,
+      retireCurrentScan,
+      refreshRegistry,
+      readRestoreTarget,
+      readDocumentRestore,
+    ],
   );
 
   const openWorkspace = useCallback(
-    async (path: string, options?: { quiet?: boolean }): Promise<boolean> => {
+    async (
+      path: string,
+      options?: { quiet?: boolean; openFile?: string },
+    ): Promise<boolean> => {
       setError(null);
       try {
         const info = await commands.openWorkspace(path);
-        return await applyOpenedWorkspace(info);
+        return await applyOpenedWorkspace(info, { openFile: options?.openFile });
       } catch (reason) {
         if (!options?.quiet) setError(errorMessage(reason));
         return false;
       }
     },
     [applyOpenedWorkspace],
+  );
+
+  // 单文件会话:后端返回唯一树条目;不扫描、不登记、现场按父目录读取。
+  const openFileSession = useCallback(
+    async (path: string, options?: { quiet?: boolean }): Promise<boolean> => {
+      setError(null);
+      try {
+        const response = await commands.openFile(path);
+        setWarnings([]);
+        setEntries([response.file]);
+        setProgress({ directoriesScanned: 0, filesFound: 1 });
+        setIsScanning(false);
+        setScanFinished(true);
+        setRestoredReading(null);
+        retireCurrentScan();
+        setWorkspace(response.workspace);
+        watchTokenRef.current = response.workspace.openedAt;
+        setRestoredReading(await readDocumentRestore(response.file.relativePath));
+        return true;
+      } catch (reason) {
+        if (!options?.quiet) setError(errorMessage(reason));
+        return false;
+      }
+    },
+    [retireCurrentScan, readDocumentRestore],
   );
 
   const openRemoteWorkspace = useCallback(
@@ -347,9 +429,30 @@ export function useWorkspace(): UseWorkspaceResult {
     );
   }, []);
 
-  // 启动恢复(workspace-persistence 规格):取最近且路径仍存在的一条自动
-  // 打开;无记录、全部失效或注册表不可用时安静留在空状态。打开本身复用
-  // openWorkspace / openRemoteWorkspace,现场恢复由同一路径完成(设计 D4)。
+  // 启动打开请求:目录按普通工作区打开;文件按归属路由,独立文件进入
+// 单文件会话。打开失败返回 false,由调用方回退到常规恢复并提示。
+  const openStartupRequest = useCallback(
+    async (path: string): Promise<boolean> => {
+      const resolution = await commands.resolveOpenPath(path);
+      switch (resolution.kind) {
+        case "directory":
+          return openWorkspace(resolution.path, { quiet: true });
+        case "workspaceFile":
+          return openWorkspace(resolution.displayPath, {
+            quiet: true,
+            openFile: resolution.relativePath,
+          });
+        case "standaloneFile":
+          return openFileSession(resolution.path, { quiet: true });
+      }
+    },
+    [openWorkspace, openFileSession],
+  );
+
+  // 启动恢复(workspace-persistence 规格):存在启动打开请求时处理请求并
+  // 跳过自动恢复;否则取最近且路径仍存在的一条工作区。无记录、全部失效或
+  // 注册表不可用时安静留在空状态。打开本身复用 openWorkspace /
+  // openRemoteWorkspace,现场恢复由同一路径完成(设计 D4)。
   // disposed 守卫兼容 StrictMode 的双重挂载,确保只恢复一次。
   useEffect(() => {
     let disposed = false;
@@ -358,6 +461,25 @@ export function useWorkspace(): UseWorkspaceResult {
         const response = await commands.workspaceRegistry();
         if (disposed) return;
         setRecent(response.entries);
+
+        const requests = await commands.takeOpenRequests();
+        if (disposed) return;
+        if (requests.length > 1) {
+          notify({ kind: "danger", message: "一次只能打开一个文件或文件夹" });
+        }
+        const request = requests[0];
+        if (request) {
+          let opened = false;
+          try {
+            opened = await openStartupRequest(request);
+          } catch (reason) {
+            console.error("startup open request failed", reason);
+          }
+          if (disposed) return;
+          if (opened) return;
+          notify({ kind: "danger", message: "无法打开请求的文件或文件夹" });
+        }
+
         const target = response.entries.find((entry) => entry.available);
         if (!target) return;
 
@@ -380,10 +502,16 @@ export function useWorkspace(): UseWorkspaceResult {
     return () => {
       disposed = true;
     };
-  }, [openWorkspace, openRemoteWorkspace, markUnavailable]);
+  }, [
+    openWorkspace,
+    openRemoteWorkspace,
+    markUnavailable,
+    openStartupRequest,
+  ]);
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (!workspace) return;
+    // 单文件会话没有目录树,刷新不产生扫描。
+    if (!workspace || workspace.singleFile) return;
     const previousScan = scanIdRef.current;
     if (previousScan) {
       try {
@@ -446,7 +574,9 @@ export function useWorkspace(): UseWorkspaceResult {
     recent,
     restoredReading,
     openFolderDialog,
+    openFileDialog,
     openWorkspace,
+    openFileSession,
     openRemoteWorkspace,
     refreshRegistry,
     removeRecent,

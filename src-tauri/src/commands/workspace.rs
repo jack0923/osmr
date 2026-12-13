@@ -27,6 +27,10 @@ pub struct WorkspaceResponse {
     pub status: WorkspaceStatus,
     /// "local" 或 "remote";远程工作区只读。
     pub kind: String,
+    /// "folder" 或 "singleFile";单文件会话不扫描且只展示一个文件。
+    pub mode: String,
+    /// 单文件会话的文件相对路径;文件夹工作区为 None。
+    pub single_file: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -117,11 +121,8 @@ impl ScanObserver for EventScanObserver {
 
 /// Authorize a new workspace root, cancelling any scan and edit session that
 /// belonged to the previous workspace.
-pub fn open_workspace_impl(
-    state: &AppState,
-    store: &PersistenceStore,
-    path: String,
-) -> Result<WorkspaceResponse, AppError> {
+/// 切换会话前取消进行中的扫描并清除编辑会话(打开工作区与单文件共用)。
+pub(crate) fn reset_active_sessions(state: &AppState) {
     if let Some(previous_scan) = state.scan.lock().expect("scan lock poisoned").take() {
         previous_scan.cancel.store(true, Ordering::SeqCst);
     }
@@ -129,6 +130,14 @@ pub fn open_workspace_impl(
         .edit_session
         .lock()
         .expect("edit session lock poisoned") = None;
+}
+
+pub fn open_workspace_impl(
+    state: &AppState,
+    store: &PersistenceStore,
+    path: String,
+) -> Result<WorkspaceResponse, AppError> {
+    reset_active_sessions(state);
 
     let canonical = canonicalize_workspace(&path)?;
     let display = path.trim().to_string();
@@ -154,6 +163,7 @@ pub fn open_workspace_impl(
         display_path: display.clone(),
         opened_at,
         status: WorkspaceStatus::Idle,
+        single_file: None,
     });
 
     // 打开成功即登记最近工作区(设计 D2);登记失败降级忽略,不阻塞打开。
@@ -165,6 +175,8 @@ pub fn open_workspace_impl(
         opened_at,
         status: WorkspaceStatus::Idle,
         kind: "local".into(),
+        mode: "folder".into(),
+        single_file: None,
     })
 }
 
@@ -321,7 +333,7 @@ pub async fn open_workspace(
 }
 
 /// 停旧监听、按当前工作区与排除规则启新监听(设计 D6/D9)。
-fn resync_watch_session(app: &AppHandle, state: &AppState) {
+pub(crate) fn resync_watch_session(app: &AppHandle, state: &AppState) {
     if let Some(previous) = state.watch.lock().expect("watch lock poisoned").take() {
         previous.stop();
     }
@@ -341,6 +353,10 @@ fn resync_watch_session(app: &AppHandle, state: &AppState) {
     let Some(workspace) = workspace else {
         return;
     };
+    // 单文件会话没有目录树,不启动文件监听(旧监听已在上方停止)。
+    if workspace.single_file_path().is_some() {
+        return;
+    }
     // 远程工作区使用轮询监听(任务 6),本地工作区沿用 notify 事件驱动。
     let Some(root_path) = workspace.local_root().map(Path::to_path_buf) else {
         return;
@@ -513,6 +529,8 @@ pub async fn open_remote_workspace_impl(
         opened_at,
         status: WorkspaceStatus::Idle,
         kind: "remote".into(),
+        mode: "folder".into(),
+        single_file: None,
     })
 }
 

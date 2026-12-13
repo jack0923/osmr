@@ -1,6 +1,7 @@
 pub mod document;
 pub mod fonts;
 pub mod image;
+pub mod open;
 pub mod persistence;
 pub mod remote;
 pub mod render;

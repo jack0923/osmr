@@ -30,6 +30,8 @@ export interface WorkspaceRegistryResponse {
 
 export type WorkspaceKind = "local" | "remote";
 
+export type WorkspaceMode = "folder" | "singleFile";
+
 export interface WorkspaceInfo {
   rootPath: string;
   displayPath: string;
@@ -37,6 +39,29 @@ export interface WorkspaceInfo {
   status: WorkspaceStatus;
   /** 远程工作区只读,前端隐藏编辑入口。 */
   kind: WorkspaceKind;
+  /** 单文件会话不扫描、只展示一个文件;文件夹工作区为 folder。 */
+  mode?: WorkspaceMode;
+  /** 单文件会话的文件相对路径;文件夹工作区为 null。 */
+  singleFile?: string | null;
+}
+
+/** 打开请求的归属判定结果(后端已完成路径规范化与已知工作区匹配)。 */
+export type OpenPathResolution =
+  | { kind: "directory"; path: string }
+  | {
+      kind: "workspaceFile";
+      rootPath: string;
+      displayPath: string;
+      relativePath: string;
+      /** 该根是否为当前工作区:是则原地打开,不重扫。 */
+      current: boolean;
+    }
+  | { kind: "standaloneFile"; path: string };
+
+/** 单文件会话打开结果:工作区信息 + 唯一目录树条目。 */
+export interface OpenFileResponse {
+  workspace: WorkspaceInfo;
+  file: TreeEntry;
 }
 
 /** 连接认证方式;密码与密钥短语都只写入系统安全存储。 */

@@ -7,6 +7,9 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 vi.mock("../src/api/commands", () => ({
   openWorkspace: vi.fn(),
+  openFile: vi.fn(),
+  resolveOpenPath: vi.fn(),
+  takeOpenRequests: vi.fn(),
   scanWorkspace: vi.fn(),
   cancelScan: vi.fn(),
   workspaceRegistry: vi.fn(),
@@ -62,6 +65,7 @@ beforeEach(() => {
   vi.mocked(commands.openWorkspace).mockResolvedValue(WORKSPACE);
   vi.mocked(commands.workspaceRegistry).mockResolvedValue({ entries: [] });
   vi.mocked(commands.workspaceRegistryRemove).mockResolvedValue(undefined);
+  vi.mocked(commands.takeOpenRequests).mockResolvedValue([]);
   vi.mocked(commands.scanWorkspace).mockImplementation(
     () =>
       new Promise<ScanIdResponse>((resolve) => {

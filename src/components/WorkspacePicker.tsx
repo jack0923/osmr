@@ -55,6 +55,8 @@ export interface WorkspacePickerProps {
   onClose: () => void;
   /** 关闭选择器并唤起原生文件夹选择器(App 负责脏文档守卫)。 */
   onOpenLocalFolder: () => void;
+  /** 关闭选择器并唤起原生文件选择器(App 负责归属路由与脏文档守卫)。 */
+  onOpenFile: () => void;
   onOpenLocalEntry: (path: string) => void;
   /**
    * 打开远程工作区:成功返回 "opened";脏文档守卫接管时返回 "deferred"
@@ -144,6 +146,7 @@ export function WorkspacePicker({
   recent,
   onClose,
   onOpenLocalFolder,
+  onOpenFile,
   onOpenLocalEntry,
   requestRemoteOpen,
   onRemoveRecent,
@@ -588,7 +591,7 @@ export function WorkspacePicker({
           <>
             {recent.length === 0 ? (
               <p className="picker-welcome">
-                还没有打开过工作区。选择一个本地文件夹，或连接远程服务器开始阅读。
+                还没有打开过工作区。选择一个本地文件夹、打开文件，或连接远程服务器开始阅读。
               </p>
             ) : (
               <>
@@ -936,6 +939,13 @@ export function WorkspacePicker({
 
         {view === "recent" ? (
           <div className="picker-actions modal-footer">
+            <button
+              type="button"
+              className="button"
+              onClick={onOpenFile}
+            >
+              打开文件
+            </button>
             <button
               type="button"
               ref={localButtonRef}

@@ -10,6 +10,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { LoaderCircle, X } from "lucide-react";
 import {
   acknowledgeCloseRequest,
+  resolveOpenPath,
+  takeOpenRequests,
   workspaceDataGet,
   workspaceDataSet,
 } from "./api/commands";
@@ -86,7 +88,9 @@ export function App() {
   } = documentState;
   const {
     openFolderDialog,
+    openFileDialog,
     openWorkspace,
+    openFileSession,
     openRemoteWorkspace,
     refreshRegistry,
     restoredReading,
@@ -112,6 +116,12 @@ export function App() {
   documentRef.current = documentState;
   const findRef = useRef(find);
   findRef.current = find;
+  // 确认框开启期间到达的新打开请求最多保留最新一条,确认结束后再处理。
+  const pendingRef = useRef<PendingAction | null>(null);
+  pendingRef.current = pending;
+  const queuedOpenRef = useRef<string | null>(null);
+  // 当前确认框是否由打开请求触发(用于确认期间被更新的请求取代)。
+  const pendingOpenRef = useRef(false);
   // 只读正文的同步捕获入口(DocumentView 注册),切换工作区前取现场。
   const readingCaptureRef = useRef<(() => ReadingPosition | null) | null>(null);
   // 现场写入串行化并按序列化内容去重,避免滚动期间的无效 IPC(设计 D2)。
@@ -233,6 +243,7 @@ export function App() {
       if (node.kind !== "file") return;
       if (isDirty) {
         setInstallPending(false);
+        pendingOpenRef.current = false;
         setPending(() => async () => {
           await doOpenFile(node.relativePath);
         });
@@ -267,6 +278,7 @@ export function App() {
       if (documentRef.current.isDirty) {
         setClosePending(false);
         setInstallPending(false);
+        pendingOpenRef.current = true;
         setPending(() => run);
         return;
       }
@@ -274,6 +286,124 @@ export function App() {
     },
     [openWorkspace, closeDocument, find, flushReadingSession],
   );
+
+  /** 切换到目标工作区并直接打开其中文件;有未保存修改时先走既有守卫。 */
+  const runWorkspaceOpen = useCallback(
+    async (path: string, relativePath: string) => {
+      const run = async () => {
+        await flushReadingSession();
+        setPendingReading(null);
+        await closeDocument();
+        find.reset();
+        setExpanded(new Set());
+        await openWorkspace(path, { openFile: relativePath });
+      };
+      if (documentRef.current.isDirty) {
+        setClosePending(false);
+        setInstallPending(false);
+        pendingOpenRef.current = true;
+        setPending(() => run);
+        return;
+      }
+      await run();
+    },
+    [openWorkspace, closeDocument, find, flushReadingSession],
+  );
+
+  /** 打开单文件会话;有未保存修改时先走既有守卫。 */
+  const runStandaloneOpen = useCallback(
+    async (path: string) => {
+      const run = async () => {
+        await flushReadingSession();
+        setPendingReading(null);
+        await closeDocument();
+        find.reset();
+        setExpanded(new Set());
+        await openFileSession(path);
+      };
+      if (documentRef.current.isDirty) {
+        setClosePending(false);
+        setInstallPending(false);
+        pendingOpenRef.current = true;
+        setPending(() => run);
+        return;
+      }
+      await run();
+    },
+    [openFileSession, closeDocument, find, flushReadingSession],
+  );
+
+  /**
+   * 统一处理运行中的打开请求:目录 -> 工作区;文件按后端归属判定选择
+   * 原地打开、切换工作区或单文件会话。确认框开启期间最多排队最新一条。
+   */
+  const handleOpenPaths = useCallback(
+    async (paths: string[]) => {
+      if (paths.length === 0) return;
+      if (paths.length > 1) {
+        notify({ kind: "danger", message: "一次只能打开一个文件或文件夹" });
+      }
+      const path = paths[0];
+      // 外部打开请求到达时收起选择器,避免旧弹窗遮挡新会话。
+      setPickerOpen(false);
+      if (pendingRef.current) {
+        queuedOpenRef.current = path;
+        return;
+      }
+      try {
+        const resolution = await resolveOpenPath(path);
+        switch (resolution.kind) {
+          case "directory":
+            await runLocalOpen(resolution.path);
+            break;
+          case "workspaceFile":
+            if (resolution.current) {
+              if (documentRef.current.isDirty) {
+                setClosePending(false);
+                setInstallPending(false);
+                pendingOpenRef.current = true;
+                setPending(() => async () => {
+                  await doOpenFile(resolution.relativePath);
+                });
+              } else {
+                await doOpenFile(resolution.relativePath);
+              }
+            } else {
+              await runWorkspaceOpen(
+                resolution.displayPath,
+                resolution.relativePath,
+              );
+            }
+            break;
+          case "standaloneFile":
+            await runStandaloneOpen(resolution.path);
+            break;
+        }
+      } catch (reason) {
+        notify({ kind: "danger", message: errorMessage(reason) });
+      }
+    },
+    [doOpenFile, runLocalOpen, runWorkspaceOpen, runStandaloneOpen],
+  );
+
+  /** 确认框结束后处理排队的最新打开请求。 */
+  const processQueuedOpen = useCallback(() => {
+    const queued = queuedOpenRef.current;
+    queuedOpenRef.current = null;
+    if (queued) void handleOpenPaths([queued]);
+  }, [handleOpenPaths]);
+
+  /** 应用内“打开文件”入口:原生文件选择器 + 统一归属路由。 */
+  const handleOpenFileDialog = useCallback(async () => {
+    let selected: string | null = null;
+    try {
+      selected = await openFileDialog();
+    } catch (reason) {
+      setUiError(errorMessage(reason));
+      return;
+    }
+    if (selected) await handleOpenPaths([selected]);
+  }, [openFileDialog, handleOpenPaths]);
 
   const handleOpenLocalFolder = useCallback(async () => {
     setPickerOpen(false);
@@ -340,28 +470,41 @@ export function App() {
     const saved = await saveDocument();
     setPendingBusy(false);
     if (!saved) return;
-    const action = pending;
+    // 确认期间更新鲜的打开请求会取代当前待执行的打开动作。
+    const superseded = pendingOpenRef.current && queuedOpenRef.current !== null;
+    const action = superseded ? null : pending;
+    pendingOpenRef.current = false;
+    pendingRef.current = null;
     setPending(null);
     setClosePending(false);
     setInstallPending(false);
     if (action) await action();
-  }, [saveDocument, pending]);
+    processQueuedOpen();
+  }, [saveDocument, pending, processQueuedOpen]);
 
   const handlePendingDiscard = useCallback(async () => {
     setPendingBusy(true);
     await exitEdit(true);
     setPendingBusy(false);
-    const action = pending;
+    const superseded = pendingOpenRef.current && queuedOpenRef.current !== null;
+    const action = superseded ? null : pending;
+    pendingOpenRef.current = false;
+    pendingRef.current = null;
     setPending(null);
     setClosePending(false);
     setInstallPending(false);
     if (action) await action();
-  }, [exitEdit, pending]);
+    processQueuedOpen();
+  }, [exitEdit, pending, processQueuedOpen]);
 
   const handleCancelPending = useCallback(() => {
     setPending(null);
+    pendingRef.current = null;
     setClosePending(false);
     setInstallPending(false);
+    pendingOpenRef.current = false;
+    // 取消离开即放弃排队中的打开请求(规格:取消则请求不再执行)。
+    queuedOpenRef.current = null;
   }, []);
 
   /** 安装并重启更新;失败文案经轻提示告知(设置面板同样可见)。 */
@@ -375,6 +518,7 @@ export function App() {
     if (documentRef.current.isDirty) {
       setClosePending(false);
       setInstallPending(true);
+      pendingOpenRef.current = false;
       setPending(() => runInstall);
       return;
     }
@@ -385,6 +529,7 @@ export function App() {
     if (isDirty) {
       setClosePending(false);
       setInstallPending(false);
+      pendingOpenRef.current = false;
       setPending(() => async () => {
         await exitEdit(false);
       });
@@ -431,6 +576,7 @@ export function App() {
           void currentWindow.setFocus().catch(() => {});
           setClosePending(true);
           setInstallPending(false);
+          pendingOpenRef.current = false;
           setPending(() => async () => {
             await currentWindow.destroy();
           });
@@ -444,6 +590,80 @@ export function App() {
       unlisten?.();
     };
   }, []);
+
+  // 打开请求事件只订阅一次,始终调用最新的路由实现。
+  const handleOpenPathsRef = useRef(handleOpenPaths);
+  handleOpenPathsRef.current = handleOpenPaths;
+
+  // 第二实例转交的请求:后端只发唤醒事件,前端 drain 队列后统一路由。
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+      return;
+    }
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    import("./api/events")
+      .then(async ({ subscribeOpenRequests }) => {
+        if (disposed) return;
+        const cleanup = await subscribeOpenRequests(() => {
+          void (async () => {
+            try {
+              const paths = await takeOpenRequests();
+              await handleOpenPathsRef.current(paths);
+            } catch (reason) {
+              notify({ kind: "danger", message: errorMessage(reason) });
+            }
+          })();
+        });
+        if (disposed) cleanup();
+        else unlisten = cleanup;
+      })
+      .catch(() => {
+        // 非 Tauri 环境或事件不可用:忽略。
+      });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  // 窗口原生拖放:与启动参数共用归属路由与未保存守卫。
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+      return;
+    }
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    import("@tauri-apps/api/webview")
+      .then(async ({ getCurrentWebview }) => {
+        if (disposed) return;
+        const cleanup = await getCurrentWebview().onDragDropEvent((event) => {
+          if (event.payload.type !== "drop") return;
+          void handleOpenPathsRef.current(event.payload.paths);
+        });
+        if (disposed) cleanup();
+        else unlisten = cleanup;
+      })
+      .catch(() => {
+        // 拖放不可用(测试环境或平台限制):忽略。
+      });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  // Ctrl+O 打开文件:与选择器入口走同一条归属路由。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "o") {
+        event.preventDefault();
+        void handleOpenFileDialog();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleOpenFileDialog]);
 
   // 更新就绪轻提示(design D5):每个版本只提示一次;设置面板打开时由面板
   // 呈现就绪状态,忽略提示后仍可在设置面板安装。
@@ -516,16 +736,25 @@ export function App() {
     content = (
       <EmptyState
         kind="welcome"
-        title="打开一个工作区开始阅读"
-        description="选择一个本地文件夹，或连接远程服务器。扫描与渲染在应用内完成，不上传任何内容。"
+        title="打开工作区或文件开始阅读"
+        description="选择一个本地文件夹或文件，或连接远程服务器。扫描与渲染在应用内完成，不上传任何内容。"
         action={
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => setPickerOpen(true)}
-          >
-            打开工作区
-          </button>
+          <div className="empty-action-row">
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => setPickerOpen(true)}
+            >
+              打开工作区
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => void handleOpenFileDialog()}
+            >
+              打开文件
+            </button>
+          </div>
         }
       />
     );
@@ -630,7 +859,7 @@ export function App() {
             M↓
           </span>
           <div className="brand-text">
-            <h1>OpenSpecMarkdownReader</h1>
+            <div className="brand-name">OpenSpecMarkdownReader</div>
             <p title={workspace.workspace?.displayPath}>
               {workspace.workspace
                 ? workspace.workspace.displayPath
@@ -664,7 +893,7 @@ export function App() {
           >
             打开工作区
           </button>
-          {workspace.workspace ? (
+          {workspace.workspace && !workspace.workspace.singleFile ? (
             <button
               type="button"
               className="button"
@@ -762,6 +991,21 @@ export function App() {
                 : "尚未打开文件夹"}
             </div>
           )}
+
+          {workspace.workspace?.singleFile ? (
+            <div className="sidebar-single-file">
+              <button
+                type="button"
+                className="button ghost sidebar-folder-button"
+                onClick={() => {
+                  const root = workspace.workspace?.rootPath;
+                  if (root) void runLocalOpen(root);
+                }}
+              >
+                打开所在文件夹
+              </button>
+            </div>
+          ) : null}
         </aside>
 
         <main className="content" aria-busy={documentState.loading}>
@@ -807,6 +1051,10 @@ export function App() {
           recent={workspace.recent}
           onClose={() => setPickerOpen(false)}
           onOpenLocalFolder={() => void handleOpenLocalFolder()}
+          onOpenFile={() => {
+            setPickerOpen(false);
+            void handleOpenFileDialog();
+          }}
           onOpenLocalEntry={handleOpenLocalEntry}
           requestRemoteOpen={requestRemoteOpen}
           onRemoveRecent={(key) => void workspace.removeRecent(key)}

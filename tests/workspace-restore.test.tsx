@@ -12,6 +12,9 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("../src/api/commands", () => ({
   openWorkspace: vi.fn(),
   openRemoteWorkspace: vi.fn(),
+  openFile: vi.fn(),
+  resolveOpenPath: vi.fn(),
+  takeOpenRequests: vi.fn(),
   workspaceRegistryMarkUnavailable: vi.fn(),
   scanWorkspace: vi.fn(),
   cancelScan: vi.fn(),
@@ -73,6 +76,7 @@ beforeEach(() => {
   vi.mocked(commands.workspaceRegistryRemove).mockResolvedValue(undefined);
   vi.mocked(commands.workspaceDataGet).mockResolvedValue(null);
   vi.mocked(commands.workspaceDataSet).mockResolvedValue(undefined);
+  vi.mocked(commands.takeOpenRequests).mockResolvedValue([]);
 });
 
 describe("启动恢复", () => {

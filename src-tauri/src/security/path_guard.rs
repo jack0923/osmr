@@ -213,6 +213,34 @@ pub fn ensure_markdown_extension(path: &Path) -> Result<(), AppError> {
     }
 }
 
+/// Canonicalize a directly requested content file (single-file sessions).
+///
+/// Unlike [`resolve_file_in_workspace`] this does not check containment: the
+/// caller then authorizes the file's parent directory. Symlinks, directories,
+/// non-regular files and unsupported extensions are rejected.
+pub fn canonicalize_content_file(path_str: &str) -> Result<PathBuf, AppError> {
+    let candidate = validate_absolute_path(path_str)?;
+    let link_meta = fs::symlink_metadata(&candidate).map_err(|error| match error.kind() {
+        std::io::ErrorKind::NotFound => AppError::not_found("文件不存在"),
+        _ => AppError::io(&error),
+    })?;
+    if link_meta.file_type().is_symlink() {
+        return Err(AppError::new(ErrorCode::NotAFile, "拒绝访问符号链接"));
+    }
+    if link_meta.is_dir() {
+        return Err(AppError::new(
+            ErrorCode::NotAFile,
+            "目标是一个目录，不是文件",
+        ));
+    }
+    if !link_meta.is_file() {
+        return Err(AppError::new(ErrorCode::NotAFile, "目标不是普通文件"));
+    }
+    let canonical = fs::canonicalize(&candidate).map_err(|error| AppError::io(&error))?;
+    ensure_content_extension(&canonical)?;
+    Ok(canonical)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -257,5 +285,49 @@ mod tests {
         let error = ensure_content_extension(Path::new("a.txt")).unwrap_err();
         assert_eq!(error.code, ErrorCode::UnsupportedMediaType);
         assert!(ensure_content_extension(Path::new("a.yaml")).is_ok());
+    }
+
+    #[test]
+    fn canonicalize_content_file_accepts_regular_content_files() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let file = dir.path().join("a.md");
+        fs::write(&file, "# a").expect("write");
+        let canonical = canonicalize_content_file(&file.to_string_lossy()).expect("accepted");
+        assert_eq!(canonical, fs::canonicalize(&file).expect("canonical"));
+    }
+
+    #[test]
+    fn canonicalize_content_file_rejects_unsupported_and_missing() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let txt = dir.path().join("a.txt");
+        fs::write(&txt, "x").expect("write");
+        let error = canonicalize_content_file(&txt.to_string_lossy()).unwrap_err();
+        assert_eq!(error.code, ErrorCode::UnsupportedMediaType);
+
+        let missing = dir.path().join("missing.md");
+        let error = canonicalize_content_file(&missing.to_string_lossy()).unwrap_err();
+        assert_eq!(error.code, ErrorCode::NotFound);
+    }
+
+    #[test]
+    fn canonicalize_content_file_rejects_directories_and_relative_paths() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let error = canonicalize_content_file(&dir.path().to_string_lossy()).unwrap_err();
+        assert_eq!(error.code, ErrorCode::NotAFile);
+
+        let error = canonicalize_content_file("relative/a.md").unwrap_err();
+        assert_eq!(error.code, ErrorCode::InvalidPath);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn canonicalize_content_file_rejects_symlinks() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let target = dir.path().join("a.md");
+        fs::write(&target, "# a").expect("write");
+        let link = dir.path().join("link.md");
+        std::os::unix::fs::symlink(&target, &link).expect("symlink");
+        let error = canonicalize_content_file(&link.to_string_lossy()).unwrap_err();
+        assert_eq!(error.code, ErrorCode::NotAFile);
     }
 }

@@ -60,6 +60,7 @@ function setup(overrides: Partial<Props> = {}) {
     recent: [],
     onClose: vi.fn(),
     onOpenLocalFolder: vi.fn(),
+    onOpenFile: vi.fn(),
     onOpenLocalEntry: vi.fn(),
     requestRemoteOpen: vi.fn(async () => "opened" as const),
     onRemoveRecent: vi.fn(),
@@ -99,7 +100,7 @@ beforeEach(() => {
 });
 
 describe("工作区选择器:最近列表", () => {
-  it("无历史时显示欢迎视图与两个打开入口", async () => {
+  it("无历史时显示欢迎视图与三个打开入口", async () => {
     const props = setup();
     const user = userEvent.setup();
 
@@ -109,6 +110,11 @@ describe("工作区选择器:最近列表", () => {
     expect(localButton.closest(".picker-body")).toBeNull();
     await user.click(localButton);
     expect(props.onOpenLocalFolder).toHaveBeenCalledTimes(1);
+
+    const fileButton = screen.getByRole("button", { name: "打开文件" });
+    expect(fileButton.closest(".picker-body")).toBeNull();
+    await user.click(fileButton);
+    expect(props.onOpenFile).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "打开远程文件夹" })).toBeInTheDocument();
   });
 
