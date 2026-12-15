@@ -5,7 +5,7 @@
 use crate::error::{AppError, ErrorCode};
 use crate::persistence::{ConnectionAuth, ConnectionEntry, PersistenceStore};
 use crate::remote::connection::{ConnectionOptions, connect as remote_connect};
-use crate::remote::credentials::{CredentialPersistence, Credentials};
+use crate::security::secrets::{CredentialPersistence, Credentials};
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
@@ -351,7 +351,7 @@ pub fn connection_set_credential(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::remote::credentials::SecretBackend;
+    use crate::security::secrets::SecretBackend;
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
 

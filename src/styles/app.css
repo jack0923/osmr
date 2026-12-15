@@ -1667,6 +1667,118 @@ textarea {
   white-space: pre-wrap;
 }
 
+/* ---------- 设置 · 模型分组 ---------- */
+
+.settings-ai {
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.settings-ai-intro {
+  margin-bottom: 12px;
+}
+
+.settings-ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+  margin: 10px 0;
+  min-width: 0;
+}
+
+.settings-ai-field {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.settings-ai-label {
+  color: var(--role-text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settings-ai-select {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--role-line-strong);
+  border-radius: var(--radius);
+  background: var(--role-surface);
+  color: var(--role-text);
+  font-family: var(--font-ui-safe);
+  font-size: 13px;
+}
+
+.settings-ai-select:focus-visible {
+  outline: 2px solid var(--role-primary);
+  outline-offset: 2px;
+}
+
+.settings-ai-select:disabled {
+  background: var(--role-surface-muted);
+  color: var(--role-text-muted);
+  cursor: default;
+}
+
+.settings-ai-hint {
+  color: var(--role-danger);
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding-bottom: 7px;
+}
+
+.settings-ai-key-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 3px;
+}
+
+.settings-ai-key-state {
+  color: var(--role-text-muted);
+  font-size: 12.5px;
+}
+
+.settings-ai-refresh-row {
+  align-items: center;
+  color: var(--role-text-muted);
+  font-size: 12.5px;
+}
+
+.settings-ai-confirm {
+  padding: 10px;
+  border: 1px solid var(--role-line-strong);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+}
+
+.settings-ai-confirm p {
+  margin: 0 0 8px;
+}
+
+.settings-ai-endpoint {
+  overflow-wrap: anywhere;
+}
+
+.settings-ai-test-row {
+  align-items: center;
+}
+
+.settings-ai-test-row .settings-status {
+  margin: 0;
+}
+
+.settings-ai-key-url {
+  margin: 6px 0 0;
+}
+
+.settings-ai-privacy {
+  margin-top: 10px;
+}
+
 .font-picker {
   position: relative;
   display: grid;

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use osmr_lib::commands::workspace::open_remote_workspace_impl;
 use osmr_lib::error::ErrorCode;
 use osmr_lib::persistence::{ConnectionAuth, ConnectionEntry, PersistenceStore};
-use osmr_lib::remote::credentials::{Credentials, SecretBackend};
+use osmr_lib::security::secrets::{Credentials, SecretBackend};
 use osmr_lib::state::{AppState, WorkspaceStatus};
 
 #[derive(Clone, Default)]

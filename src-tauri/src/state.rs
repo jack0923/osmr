@@ -2,8 +2,8 @@
 //! scan control handle, and the at-most-one edit session.
 
 use crate::fonts::SystemFontFamily;
-use crate::remote::credentials::Credentials;
 use crate::security::edit_session::EditSession;
+use crate::security::secrets::Credentials;
 use crate::watch::ActiveWatch;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -134,7 +134,6 @@ pub struct ActiveScan {
 /// 待处理打开请求的上限:第二实例可连续转交参数,超出时丢弃最旧项。
 pub const MAX_PENDING_OPEN_PATHS: usize = 32;
 
-#[derive(Default)]
 pub struct AppState {
     pub workspace: RwLock<Option<WorkspaceRoot>>,
     pub scan: Mutex<Option<ActiveScan>>,
@@ -150,8 +149,12 @@ pub struct AppState {
     /// the workspace's persisted scan-exclude record (presets when absent)
     /// and applied by the next scan (project-level policy).
     pub scan_exclude: Mutex<Vec<String>>,
-    /// 远程连接凭据(系统凭据管理器 + 会话缓存回退)。
+    /// 远程连接凭据(系统凭据管理器 + 会话缓存回退;命名空间 `osmr.remote`)。
     pub credentials: Credentials,
+    /// AI 服务商密钥(命名空间 `osmr.ai`,账户名即 provider id)。
+    pub ai_credentials: Credentials,
+    /// 串行化模型目录刷新，避免并发重复联网。
+    pub catalog_refresh: tokio::sync::Mutex<()>,
     /// 当前远程工作区的会话(本地工作区时为 None);关闭/切换即丢弃断开。
     pub remote_session: tokio::sync::Mutex<Option<crate::remote::session::RemoteSession>>,
     /// 当前远程工作区的轮询监听;本地工作区或未打开时为 None。
@@ -159,6 +162,27 @@ pub struct AppState {
     /// 主窗口是否失焦:失焦时远程轮询降频(workspace-watching 规格)。
     /// 取反存储使 `Default` 即"聚焦"。
     pub window_blurred: AtomicBool,
+}
+
+/// 手写 Default:两个凭据实例分属不同 keyring 命名空间,互不读取。
+impl Default for AppState {
+    fn default() -> Self {
+        Self {
+            workspace: RwLock::new(None),
+            scan: Mutex::new(None),
+            watch: Mutex::new(None),
+            edit_session: Mutex::new(None),
+            pending_open_paths: Mutex::new(Vec::new()),
+            font_cache: Arc::new(Mutex::new(None)),
+            scan_exclude: Mutex::new(Vec::new()),
+            credentials: Credentials::system("osmr.remote"),
+            ai_credentials: Credentials::system("osmr.ai"),
+            catalog_refresh: tokio::sync::Mutex::new(()),
+            remote_session: tokio::sync::Mutex::new(None),
+            remote_watch: Mutex::new(None),
+            window_blurred: AtomicBool::new(false),
+        }
+    }
 }
 
 impl AppState {

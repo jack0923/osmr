@@ -1,13 +1,15 @@
-//! 远程连接凭据:优先系统凭据管理器(Windows Credential Manager),
-//! 不可用时退回进程内会话缓存并在写入结果中标记;任何路径不落盘明文。
+//! 凭据存取(远程连接与 AI 服务商密钥共用):
+//! 优先系统凭据管理器(Windows Credential Manager),不可用时退回进程内
+//! 会话缓存并在写入结果中标记;任何路径不落盘明文。
+//!
+//! 命名空间由调用方显式指定(设计 D3):
+//! - 远程连接凭据使用 `osmr.remote`;
+//! - AI 服务商密钥使用 `osmr.ai`,账户名即 provider id,按服务商分别保存。
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::Serialize;
-
-/// 凭据管理器中的服务名(osmr 的凭据统一命名空间)。
-const KEYRING_SERVICE: &str = "osmr.remote";
 
 /// 凭据写入结果:是否已持久化到系统凭据管理器。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -26,19 +28,28 @@ pub trait SecretBackend: Send + Sync {
     fn delete(&self, key: &str) -> Result<(), String>;
 }
 
-/// 系统凭据管理器后端。
-pub struct KeyringBackend;
+/// 系统凭据管理器后端;`service` 为凭据命名空间(如 `osmr.remote`、
+/// `osmr.ai`),由调用方显式指定,不同命名空间互不读取。
+pub struct KeyringBackend {
+    service: &'static str,
+}
+
+impl KeyringBackend {
+    pub fn new(service: &'static str) -> Self {
+        Self { service }
+    }
+}
 
 impl SecretBackend for KeyringBackend {
     fn set(&self, key: &str, secret: &str) -> Result<(), String> {
-        let entry = keyring::Entry::new(KEYRING_SERVICE, key).map_err(|error| error.to_string())?;
+        let entry = keyring::Entry::new(self.service, key).map_err(|error| error.to_string())?;
         entry
             .set_password(secret)
             .map_err(|error| error.to_string())
     }
 
     fn get(&self, key: &str) -> Result<Option<String>, String> {
-        let entry = keyring::Entry::new(KEYRING_SERVICE, key).map_err(|error| error.to_string())?;
+        let entry = keyring::Entry::new(self.service, key).map_err(|error| error.to_string())?;
         match entry.get_password() {
             Ok(secret) => Ok(Some(secret)),
             Err(keyring::Error::NoEntry) => Ok(None),
@@ -47,7 +58,7 @@ impl SecretBackend for KeyringBackend {
     }
 
     fn delete(&self, key: &str) -> Result<(), String> {
-        let entry = keyring::Entry::new(KEYRING_SERVICE, key).map_err(|error| error.to_string())?;
+        let entry = keyring::Entry::new(self.service, key).map_err(|error| error.to_string())?;
         match entry.delete_credential() {
             Ok(()) => Ok(()),
             Err(keyring::Error::NoEntry) => Ok(()),
@@ -63,13 +74,8 @@ pub struct Credentials {
     cache: Mutex<HashMap<String, String>>,
 }
 
-impl Default for Credentials {
-    fn default() -> Self {
-        Self::system()
-    }
-}
-
 impl Credentials {
+    /// 由注入后端构造(测试用)。
     pub fn with_backend(backend: Box<dyn SecretBackend>) -> Self {
         Self {
             backend,
@@ -77,50 +83,50 @@ impl Credentials {
         }
     }
 
-    pub fn system() -> Self {
-        Self::with_backend(Box::new(KeyringBackend))
+    /// 系统凭据管理器 + 显式命名空间。
+    pub fn system(service: &'static str) -> Self {
+        Self::with_backend(Box::new(KeyringBackend::new(service)))
     }
 
     /// 保存凭据:总是先入会话缓存;系统后端失败不报错,以 SessionOnly 提示。
-    pub fn store(&self, connection_id: &str, secret: &str) -> CredentialPersistence {
+    pub fn store(&self, id: &str, secret: &str) -> CredentialPersistence {
         self.cache
             .lock()
             .expect("credential cache poisoned")
-            .insert(connection_id.to_string(), secret.to_string());
-        match self.backend.set(connection_id, secret) {
+            .insert(id.to_string(), secret.to_string());
+        match self.backend.set(id, secret) {
             Ok(()) => CredentialPersistence::System,
             Err(_) => CredentialPersistence::SessionOnly,
         }
     }
 
     /// 读取凭据:会话缓存优先(本次会话最新值),其次系统后端;均无则为 None。
-    pub fn load(&self, connection_id: &str) -> Option<String> {
+    pub fn load(&self, id: &str) -> Option<String> {
         if let Some(secret) = self
             .cache
             .lock()
             .expect("credential cache poisoned")
-            .get(connection_id)
+            .get(id)
             .cloned()
         {
             return Some(secret);
         }
-        self.backend.get(connection_id).ok().flatten()
+        self.backend.get(id).ok().flatten()
     }
 
     /// 删除凭据(会话缓存与系统后端);后端失败静默,删除语义幂等。
-    pub fn forget(&self, connection_id: &str) {
+    pub fn forget(&self, id: &str) {
         self.cache
             .lock()
             .expect("credential cache poisoned")
-            .remove(connection_id);
-        let _ = self.backend.delete(connection_id);
+            .remove(id);
+        let _ = self.backend.delete(id);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::persistence::{ConnectionAuth, ConnectionEntry, PersistenceStore};
     use std::sync::Arc;
     use std::sync::Mutex as StdMutex;
 
@@ -210,37 +216,25 @@ mod tests {
     }
 
     #[test]
-    fn secret_is_never_written_into_the_connection_record() {
-        let dir = tempfile::tempdir().expect("temp dir");
-        let store = PersistenceStore::at(dir.path().to_path_buf());
-        store
-            .insert_connection(ConnectionEntry {
-                id: "conn-1".into(),
-                host: "build-01".into(),
-                port: 22,
-                user: "dev".into(),
-                name: None,
-                auth: ConnectionAuth::Password,
-                key_path: None,
-                host_key_fingerprint: None,
-            })
-            .expect("insert connection");
+    fn credential_namespaces_do_not_collide() {
+        // 同一账户名写入两个不同服务命名空间,互不可见。
+        let remote_store = Credentials::with_backend(Box::new(MockBackend::default()));
+        let ai_store = Credentials::with_backend(Box::new(MockBackend::default()));
+        remote_store.store("shared", "remote-secret");
+        ai_store.store("shared", "ai-secret");
 
-        let credentials = Credentials::with_backend(Box::new(MockBackend {
-            entries: Arc::new(StdMutex::new(HashMap::new())),
-            fail: true,
-        }));
-        credentials.store("conn-1", "never-on-disk");
-
-        let raw = std::fs::read_to_string(dir.path().join("connections.json"))
-            .expect("connection record exists");
-        assert!(
-            !raw.contains("never-on-disk"),
-            "credentials must not be persisted into connections.json"
+        assert_eq!(
+            remote_store.load("shared").as_deref(),
+            Some("remote-secret")
         );
-        assert!(
-            !raw.contains("\"password\":"),
-            "no credential field exists in the record"
+        assert_eq!(ai_store.load("shared").as_deref(), Some("ai-secret"));
+
+        ai_store.forget("shared");
+        assert_eq!(ai_store.load("shared"), None);
+        assert_eq!(
+            remote_store.load("shared").as_deref(),
+            Some("remote-secret"),
+            "clearing one namespace must not clear the other"
         );
     }
 }

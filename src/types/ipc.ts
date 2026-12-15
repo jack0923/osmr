@@ -173,6 +173,12 @@ export type AppErrorCode =
   | "UPDATE_NOT_READY"
   | "TRANSLATION_FAILED"
   | "TRANSLATION_BLOCKED"
+  | "AI_NOT_CONFIGURED"
+  | "AI_AUTH_FAILED"
+  | "AI_MODEL_REJECTED"
+  | "AI_REQUEST_FAILED"
+  | "AI_CATALOG_FAILED"
+  | "INVALID_AI_CONFIG"
   | "IO_ERROR";
 
 export interface AppError {
@@ -321,4 +327,49 @@ export type TranslationItemKind = "ok" | "preserved" | "failed";
 export interface TranslatedItem {
   kind: TranslationItemKind;
   text: string | null;
+}
+
+/** 模型供应商目录项:非敏感元数据,不含服务地址或适配器(设计 D1)。 */
+export interface AiProvider {
+  id: string;
+  name: string;
+  models: AiModel[];
+  /** 服务商文档链接。 */
+  keyUrl: string | null;
+}
+
+export interface AiModel {
+  id: string;
+  label: string;
+}
+
+export type AiPresetModel = AiModel;
+
+export interface AiCatalogView {
+  providers: AiProvider[];
+  fetchedAt: number | null;
+  stale: boolean;
+}
+
+export interface AiEndpointView {
+  providerId: string;
+  providerName: string;
+  modelId: string;
+  endpoint: string;
+  confirmed: boolean;
+}
+
+/** 模型配置视图:未配置时服务商与模型为 null;configuredProviders 为布尔式密钥状态。 */
+export interface AiConfigView {
+  providerId: string | null;
+  modelId: string | null;
+  configuredProviders: string[];
+}
+
+export interface AiKeySaveResult {
+  persistence: CredentialPersistence;
+}
+
+export interface AiTestResult {
+  latencyMs: number;
 }

@@ -4,6 +4,7 @@ import harmonyLicense from "../assets/fonts/LICENSES/HarmonyOS_Sans_LICENSE.txt?
 import jetbrainsLicense from "../assets/fonts/LICENSES/JetBrainsMono_OFL.txt?raw";
 import { useAppearance } from "../features/settings/useAppearance";
 import type { UpdateCheckOutcome, UpdateSnapshot } from "../types/ipc";
+import { AiModelPanel } from "./AiModelPanel";
 import { FontPicker } from "./FontPicker";
 import { Tabs, type TabItem } from "./Tabs";
 
@@ -22,7 +23,7 @@ interface SettingsDialogProps {
   update?: UpdatePanelState;
 }
 
-type SettingsTabId = "appearance" | "translation" | "updates" | "about";
+type SettingsTabId = "appearance" | "model" | "translation" | "updates" | "about";
 
 /** 翻译分组:只说明引擎与内容外发范围,不承载任何设置项。 */
 function TranslationPanel() {
@@ -283,6 +284,12 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       ),
     },
   ];
+
+  tabs.push({
+    id: "model",
+    label: "模型",
+    content: <AiModelPanel />,
+  });
 
   tabs.push({
     id: "translation",

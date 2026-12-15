@@ -74,8 +74,14 @@ fontdb = { version = "0.24", default-features = false, features = ["std", "fs", 
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 # 正文翻译:后端直连构建期固定的 Index-Translate 公共端点。
 # rustls-no-provider 复用 updater 已启用的 rustls(ring),避免 Windows 交叉构建引入 aws-lc-rs。
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "system-proxy"] }
+# 复用 reqwest 的代理匹配器，禁止携密请求意外绕过系统代理。
+hyper-util = { version = "0.1", features = ["client-proxy", "client-proxy-system"] }
+http = "1"
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# AI 聚合传输:锁定 0.7.7(0.8.0-alpha 有破坏性改动);不带 TLS,复用上方
+# reqwest 的 rustls-no-provider 与 rustls ring,Windows 交叉构建不引入 aws-lc。
+genai = { version = "=0.7.7", default-features = false }
 
 [dev-dependencies]
 # Mock runtime for updater integration tests (local static update server).

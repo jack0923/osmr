@@ -3,6 +3,11 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AiCatalogView,
+  AiConfigView,
+  AiEndpointView,
+  AiKeySaveResult,
+  AiTestResult,
   BeginEditResponse,
   ConnectionEntry,
   ConnectionInput,
@@ -168,6 +173,57 @@ export function endEdit(sessionId: string): Promise<void> {
 
 export function listSystemFonts(): Promise<SystemFontFamily[]> {
   return invoke<SystemFontFamily[]>("list_system_fonts");
+}
+
+/** 只读取本地目录缓存，不联网。 */
+export function aiCatalog(): Promise<AiCatalogView> {
+  return invoke<AiCatalogView>("ai_catalog");
+}
+
+/** 显式刷新目录；后端不会向未确认的服务商发送密钥。 */
+export function aiCatalogRefresh(): Promise<AiCatalogView> {
+  return invoke<AiCatalogView>("ai_catalog_refresh");
+}
+
+export function aiEndpointGet(forModel: boolean): Promise<AiEndpointView> {
+  return invoke<AiEndpointView>("ai_endpoint_get", { forModel });
+}
+
+export function aiEndpointConfirm(forModel: boolean, target: AiEndpointView): Promise<void> {
+  return invoke<void>("ai_endpoint_confirm", {
+    forModel,
+    providerId: target.providerId,
+    modelId: target.modelId,
+    endpoint: target.endpoint,
+  });
+}
+
+/** 生效的模型配置与密钥状态(不含密钥原文)。 */
+export function aiConfigGet(): Promise<AiConfigView> {
+  return invoke<AiConfigView>("ai_config_get");
+}
+
+/** 保存生效配置(服务商 + 模型);写入前由后端校验。 */
+export function aiConfigSet(providerId: string, modelId: string): Promise<void> {
+  return invoke<void>("ai_config_set", { providerId, modelId });
+}
+
+/** 将密钥写入系统凭据管理器(降级时仅本次会话);只写不读。 */
+export function aiKeySet(
+  providerId: string,
+  secret: string,
+): Promise<AiKeySaveResult> {
+  return invoke<AiKeySaveResult>("ai_key_set", { providerId, secret });
+}
+
+/** 清除某服务商的密钥(幂等)。 */
+export function aiKeyClear(providerId: string): Promise<void> {
+  return invoke<void>("ai_key_clear", { providerId });
+}
+
+/** 连接测试:发送一次固定问候,仅验证地址、密钥与模型可用。 */
+export function aiModelTest(): Promise<AiTestResult> {
+  return invoke<AiTestResult>("ai_model_test");
 }
 
 /** 更新状态快照:当前版本、通道与状态机阶段(自动/手动检查共用)。 */

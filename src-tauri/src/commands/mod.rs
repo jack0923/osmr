@@ -1,3 +1,4 @@
+pub mod ai_dynamic;
 pub mod document;
 pub mod fonts;
 pub mod image;

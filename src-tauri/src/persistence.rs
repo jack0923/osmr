@@ -30,6 +30,9 @@ pub const MAX_TRANSLATION_BYTES: usize = 4 * 1024 * 1024;
 
 const REGISTRY_FILE_NAME: &str = "registry.json";
 const CONNECTIONS_FILE_NAME: &str = "connections.json";
+const AI_CONFIG_FILE_NAME: &str = "ai.json";
+const AI_CATALOG_FILE_NAME: &str = "ai-catalog.json";
+const AI_ENDPOINTS_FILE_NAME: &str = "ai-endpoints.json";
 const WORKSPACES_DIR_NAME: &str = "workspaces";
 const DATA_FILE_NAME: &str = "data.json";
 const STORE_VERSION: u32 = 1;
@@ -118,6 +121,42 @@ struct ConnectionsFile {
     version: u32,
     #[serde(default)]
     entries: Vec<ConnectionEntry>,
+}
+
+/// 生效的 AI 模型配置:服务商 + 模型标识,应用级、不含任何密钥字段(设计 D2)。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConfig {
+    pub provider_id: String,
+    pub model_id: String,
+}
+
+/// `ai.json` 信封:`{ "version": 1, "providerId": ..., "modelId": ... }`。
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AiConfigFile {
+    version: u32,
+    #[serde(default)]
+    provider_id: String,
+    #[serde(default)]
+    model_id: String,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct AiEndpointsFile {
+    version: u32,
+    #[serde(default)]
+    confirmed: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiEndpointView {
+    pub provider_id: String,
+    pub provider_name: String,
+    pub model_id: String,
+    pub endpoint: String,
+    pub confirmed: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -216,6 +255,185 @@ impl PersistenceStore {
 
     fn connections_path(&self) -> PathBuf {
         self.root.join(CONNECTIONS_FILE_NAME)
+    }
+
+    fn ai_config_path(&self) -> PathBuf {
+        self.root.join(AI_CONFIG_FILE_NAME)
+    }
+
+    /// 读取模型配置；只校验字段形状，供应商归属由命令层对照动态目录校验。
+    pub fn read_ai_config(&self) -> Option<AiConfig> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let file = read_envelope::<AiConfigFile>(&self.ai_config_path()).ok()??;
+        if file.provider_id.is_empty()
+            || file.provider_id.len() > 200
+            || !file
+                .provider_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        {
+            return None;
+        }
+        if crate::ai::normalize_model_id(&file.model_id)
+            .as_deref()
+            .is_none_or(|normalized| normalized != file.model_id)
+        {
+            return None;
+        }
+        Some(AiConfig {
+            provider_id: file.provider_id,
+            model_id: file.model_id,
+        })
+    }
+
+    /// 写入生效的 AI 模型配置(原子写);调用方须先完成服务商与模型校验。
+    /// 文件只含服务商与模型标识,不含任何密钥字段(设计 D2)。
+    pub fn write_ai_config(&self, config: &AiConfig) -> Result<(), AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let mut file = AiConfigFile {
+            version: STORE_VERSION,
+            provider_id: config.provider_id.clone(),
+            model_id: config.model_id.clone(),
+        };
+        write_envelope(&self.ai_config_path(), &mut file)
+    }
+
+    /// 读取应用级模型目录缓存；无效条目跳过，损坏或版本不符视为无缓存。
+    pub fn read_ai_catalog(&self) -> Option<crate::ai::dynamic_catalog::CatalogCache> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        self.read_ai_catalog_unlocked()
+    }
+
+    fn read_ai_catalog_unlocked(&self) -> Option<crate::ai::dynamic_catalog::CatalogCache> {
+        use crate::ai::dynamic_catalog::{
+            CatalogCache, CatalogProvider, DiscoveredModels, MAX_CATALOG_BYTES,
+        };
+        let path = self.root.join(AI_CATALOG_FILE_NAME);
+        if fs::metadata(&path).ok()?.len() > MAX_CATALOG_BYTES as u64 {
+            return None;
+        }
+        let value: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+        if value.get("version")?.as_u64()? != u64::from(STORE_VERSION) {
+            return None;
+        }
+        let fetched_at = value.get("fetchedAt")?.as_u64()?;
+        let providers: Vec<CatalogProvider> = value
+            .get("providers")?
+            .as_array()?
+            .iter()
+            .filter_map(|value| serde_json::from_value(value.clone()).ok())
+            .collect();
+        if providers.is_empty() {
+            return None;
+        }
+        let discovered = value
+            .get("discovered")
+            .and_then(Value::as_object)
+            .map(|map| {
+                map.iter()
+                    .filter_map(|(id, value)| {
+                        serde_json::from_value::<DiscoveredModels>(value.clone())
+                            .ok()
+                            .map(|item| (id.clone(), item))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Some(CatalogCache {
+            version: STORE_VERSION,
+            fetched_at,
+            providers,
+            discovered,
+        })
+    }
+
+    /// 原子写入目录缓存，不包含密钥。
+    pub fn write_ai_catalog(
+        &self,
+        cache: &crate::ai::dynamic_catalog::CatalogCache,
+    ) -> Result<(), AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let mut cache = cache.clone();
+        cache.version = STORE_VERSION;
+        let bytes = serde_json::to_vec(&cache)
+            .map_err(|_| AppError::new(ErrorCode::StoreWriteFailed, "模型目录序列化失败"))?;
+        if bytes.len() > crate::ai::dynamic_catalog::MAX_CATALOG_BYTES {
+            return Err(AppError::new(
+                ErrorCode::StoreValueTooLarge,
+                "模型目录缓存过大",
+            ));
+        }
+        write_bytes_atomic(&self.root.join(AI_CATALOG_FILE_NAME), &bytes)
+    }
+
+    /// 根据当前配置和目录计算即将使用的实际端点，不接受前端指定地址。
+    fn ai_endpoint_unlocked(
+        &self,
+        for_model: bool,
+    ) -> Option<(AiEndpointView, crate::ai::dynamic_catalog::Protocol)> {
+        let config = read_envelope::<AiConfigFile>(&self.ai_config_path()).ok()??;
+        let cache = self.read_ai_catalog_unlocked()?;
+        let provider = cache
+            .providers
+            .iter()
+            .find(|p| p.id == config.provider_id)?;
+        let target = for_model
+            .then(|| provider.model_targets.get(&config.model_id))
+            .flatten();
+        let endpoint = target
+            .map_or(&provider.base_url, |target| &target.base_url)
+            .clone();
+        let protocol = target.map_or(provider.protocol, |target| target.protocol);
+        let approved = read_envelope::<AiEndpointsFile>(&self.root.join(AI_ENDPOINTS_FILE_NAME))
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let confirmed = approved.confirmed.get(&provider.id) == Some(&endpoint);
+        Some((
+            AiEndpointView {
+                provider_id: provider.id.clone(),
+                provider_name: provider.name.clone(),
+                model_id: config.model_id,
+                endpoint,
+                confirmed,
+            },
+            protocol,
+        ))
+    }
+
+    pub fn ai_endpoint(
+        &self,
+        for_model: bool,
+    ) -> Option<(AiEndpointView, crate::ai::dynamic_catalog::Protocol)> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        self.ai_endpoint_unlocked(for_model)
+    }
+
+    /// 确认时在同一持久化锁内重新比对配置和目录，拒绝过期确认。
+    pub fn confirm_ai_endpoint(
+        &self,
+        for_model: bool,
+        provider_id: &str,
+        model_id: &str,
+        endpoint: &str,
+    ) -> Result<(), AppError> {
+        let _guard = self.guard.lock().expect("persistence lock poisoned");
+        let (current, _) = self
+            .ai_endpoint_unlocked(for_model)
+            .ok_or_else(|| AppError::new(ErrorCode::AiNotConfigured, "模型配置不可用。"))?;
+        if current.provider_id != provider_id
+            || current.model_id != model_id
+            || current.endpoint != endpoint
+        {
+            return Err(AppError::new(
+                ErrorCode::InvalidAiConfig,
+                "服务地址已变化，请重新确认。",
+            ));
+        }
+        let path = self.root.join(AI_ENDPOINTS_FILE_NAME);
+        let mut file = read_envelope::<AiEndpointsFile>(&path)?.unwrap_or_default();
+        file.confirmed.insert(current.provider_id, current.endpoint);
+        write_envelope(&path, &mut file)
     }
 
     /// 全部连接条目(按创建顺序);文件缺失或损坏时为空。
@@ -600,6 +818,24 @@ impl EnvelopeVersion for ConnectionsFile {
     }
 }
 
+impl EnvelopeVersion for AiEndpointsFile {
+    fn version(&self) -> u32 {
+        self.version
+    }
+    fn set_version(&mut self, version: u32) {
+        self.version = version;
+    }
+}
+
+impl EnvelopeVersion for AiConfigFile {
+    fn version(&self) -> u32 {
+        self.version
+    }
+    fn set_version(&mut self, version: u32) {
+        self.version = version;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -610,6 +846,104 @@ mod tests {
         let dir = tempfile::tempdir().expect("store temp dir");
         let store = PersistenceStore::at(dir.path().to_path_buf());
         (dir, store)
+    }
+
+    #[test]
+    fn ai_catalog_cache_roundtrip_and_corruption() {
+        use crate::ai::dynamic_catalog::{CatalogCache, CatalogModel, CatalogProvider, Protocol};
+        let (dir, store) = temp_store();
+        let cache = CatalogCache {
+            version: 0,
+            fetched_at: 123,
+            discovered: Default::default(),
+            providers: vec![CatalogProvider {
+                id: "p".into(),
+                name: "Provider".into(),
+                protocol: Protocol::OpenAi,
+                base_url: "https://example.com/".into(),
+                doc_url: None,
+                model_targets: Default::default(),
+                models: vec![CatalogModel {
+                    id: "model".into(),
+                    label: "Model".into(),
+                }],
+            }],
+        };
+        store.write_ai_catalog(&cache).unwrap();
+        let reopened = PersistenceStore::at(dir.path());
+        let restored = reopened.read_ai_catalog().unwrap();
+        assert_eq!(restored.version, 1);
+        assert_eq!(restored.providers, cache.providers);
+        assert_eq!(restored.fetched_at, 123);
+        let path = dir.path().join(AI_CATALOG_FILE_NAME);
+        fs::write(&path, b"bad json").unwrap();
+        assert!(reopened.read_ai_catalog().is_none());
+        fs::write(&path, br#"{"version":2,"fetchedAt":123,"providers":[]}"#).unwrap();
+        assert!(reopened.read_ai_catalog().is_none());
+    }
+
+    #[test]
+    fn ai_endpoint_confirmation_binds_selected_model_and_catalog_snapshot() {
+        use crate::ai::dynamic_catalog::{
+            CatalogCache, CatalogModel, CatalogProvider, ModelTarget, Protocol,
+        };
+        let (_dir, store) = temp_store();
+        let mut cache = CatalogCache {
+            version: 1,
+            fetched_at: 123,
+            discovered: Default::default(),
+            providers: vec![CatalogProvider {
+                id: "p".into(),
+                name: "Provider".into(),
+                protocol: Protocol::OpenAi,
+                base_url: "https://provider.example/".into(),
+                doc_url: None,
+                models: vec![CatalogModel {
+                    id: "model".into(),
+                    label: "Model".into(),
+                }],
+                model_targets: BTreeMap::from([(
+                    "model".into(),
+                    ModelTarget {
+                        protocol: Protocol::Anthropic,
+                        base_url: "https://model.example/".into(),
+                    },
+                )]),
+            }],
+        };
+        store.write_ai_catalog(&cache).unwrap();
+        store
+            .write_ai_config(&AiConfig {
+                provider_id: "p".into(),
+                model_id: "model".into(),
+            })
+            .unwrap();
+        let (target, protocol) = store.ai_endpoint(true).unwrap();
+        assert!(!target.confirmed);
+        assert_eq!(protocol, Protocol::Anthropic);
+        assert_eq!(target.endpoint, "https://model.example/");
+        assert!(!store.ai_endpoint(false).unwrap().0.confirmed);
+        assert!(
+            store
+                .confirm_ai_endpoint(true, "p", "model", "https://wrong.example/")
+                .is_err()
+        );
+        store
+            .confirm_ai_endpoint(true, "p", "model", &target.endpoint)
+            .unwrap();
+        assert!(store.ai_endpoint(true).unwrap().0.confirmed);
+        cache.providers[0]
+            .model_targets
+            .get_mut("model")
+            .unwrap()
+            .base_url = "https://changed.example/".into();
+        store.write_ai_catalog(&cache).unwrap();
+        assert!(!store.ai_endpoint(true).unwrap().0.confirmed);
+        assert!(
+            store
+                .confirm_ai_endpoint(true, "p", "model", &target.endpoint)
+                .is_err()
+        );
     }
 
     #[test]
@@ -968,6 +1302,125 @@ mod tests {
         assert_eq!(entries[0].auth, ConnectionAuth::Password);
         assert_eq!(entries[0].name, None);
         assert_eq!(entries[0].host_key_fingerprint, None);
+    }
+
+    #[test]
+    fn ai_config_roundtrips_across_restart() {
+        let (dir, store) = temp_store();
+        assert_eq!(
+            store.read_ai_config(),
+            None,
+            "no config before the first save"
+        );
+
+        let config = AiConfig {
+            provider_id: "deepseek".into(),
+            model_id: "deepseek-chat".into(),
+        };
+        store.write_ai_config(&config).unwrap();
+
+        // 模拟重启:新实例从同一目录读回。
+        let reopened = PersistenceStore::at(dir.path().to_path_buf());
+        assert_eq!(reopened.read_ai_config(), Some(config));
+    }
+
+    #[test]
+    fn ai_config_never_contains_key_material() {
+        let (dir, store) = temp_store();
+        store
+            .write_ai_config(&AiConfig {
+                provider_id: "openai".into(),
+                model_id: "gpt-5".into(),
+            })
+            .unwrap();
+
+        let raw = fs::read_to_string(dir.path().join(AI_CONFIG_FILE_NAME)).unwrap();
+        let value: Value = serde_json::from_str(&raw).unwrap();
+        let object = value.as_object().unwrap();
+        let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            vec!["modelId", "providerId", "version"],
+            "ai.json has no key fields at all"
+        );
+        assert!(!raw.contains("sk-"), "no secret material in ai.json");
+    }
+
+    #[test]
+    fn corrupt_or_wrong_version_ai_config_reads_as_unset() {
+        let (dir, store) = temp_store();
+        store
+            .write_ai_config(&AiConfig {
+                provider_id: "gemini".into(),
+                model_id: "gemini-2.5-pro".into(),
+            })
+            .unwrap();
+
+        let path = dir.path().join(AI_CONFIG_FILE_NAME);
+        fs::write(&path, "{bad json").unwrap();
+        assert_eq!(store.read_ai_config(), None, "corrupt reads as unset");
+
+        fs::write(
+            &path,
+            serde_json::to_vec(&json!({
+                "version": 2,
+                "providerId": "deepseek",
+                "modelId": "deepseek-chat"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            store.read_ai_config(),
+            None,
+            "version mismatch reads as unset"
+        );
+
+        store
+            .write_ai_config(&AiConfig {
+                provider_id: "deepseek".into(),
+                model_id: "deepseek-chat".into(),
+            })
+            .unwrap();
+        assert!(
+            store.read_ai_config().is_some(),
+            "a later valid write recovers"
+        );
+    }
+
+    #[test]
+    fn valid_unknown_provider_is_preserved_and_invalid_model_is_rejected() {
+        let (dir, store) = temp_store();
+        let path = dir.path().join(AI_CONFIG_FILE_NAME);
+
+        fs::write(
+            &path,
+            serde_json::to_vec(&json!({
+                "version": 1,
+                "providerId": "openrouter",
+                "modelId": "orca-2"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            store.read_ai_config().unwrap().provider_id,
+            "openrouter",
+            "provider membership is checked against the live catalog by commands"
+        );
+
+        fs::write(
+            &path,
+            serde_json::to_vec(&json!({
+                "version": 1,
+                "providerId": "deepseek",
+                "modelId": "bad model id"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(store.read_ai_config(), None, "invalid model reads as unset");
     }
 
     #[test]

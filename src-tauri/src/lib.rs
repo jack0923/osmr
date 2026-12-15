@@ -3,6 +3,7 @@
 //! File-system, rendering and security logic lives entirely in this crate;
 //! the frontend only talks to the registered commands below.
 
+pub mod ai;
 pub mod commands;
 pub mod encoding;
 pub mod error;
@@ -77,6 +78,15 @@ pub fn run() {
             commands::remote::connection_probe_input,
             commands::remote::connection_trust_host,
             commands::workspace::open_remote_workspace,
+            commands::ai_dynamic::ai_catalog,
+            commands::ai_dynamic::ai_catalog_refresh,
+            commands::ai_dynamic::ai_config_get,
+            commands::ai_dynamic::ai_config_set,
+            commands::ai_dynamic::ai_key_set,
+            commands::ai_dynamic::ai_key_clear,
+            commands::ai_dynamic::ai_endpoint_get,
+            commands::ai_dynamic::ai_endpoint_confirm,
+            commands::ai_dynamic::ai_model_test,
             commands::document::read_document,
             commands::document::begin_edit,
             commands::document::save_document,

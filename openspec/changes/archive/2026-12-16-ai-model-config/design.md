@@ -42,19 +42,19 @@ Adapter = DeepSeek | BigModel | Moonshot | Aliyun | OpenAi | Anthropic | Gemini
 
 `adapter` 映射到 `genai::AdapterKind`；`OpenAi` 使用 `AdapterKind::OpenAI`，覆盖豆包、硅基流动等 OpenAI 兼容服务。`ai_catalog` 命令返回 `{ id, name, presets }` 与可选的获取密钥链接，**不返回 base URL、认证方式或适配器**。前端不拼接 URL，也不决定请求形状。
 
-首版目录（base URL 与预设模型为初始值，实施时按各官方文档核对；模型 ID 已允许自定义，目录过期不会堵死用户）：
+首版目录（base URL 与预设模型为初始值，实施时按各官方文档核对；已按 2026-12 官方文档更新预设，模型 ID 已允许自定义，目录过期不会堵死用户）：
 
 | id | 名称 | genai 适配器 | 固定 Base URL | 预设模型 |
 | --- | --- | --- | --- | --- |
 | `deepseek` | DeepSeek | `DeepSeek` | `https://api.deepseek.com/v1/` | `deepseek-chat`、`deepseek-reasoner` |
-| `zhipu` | 智谱 GLM | `BigModel` | `https://open.bigmodel.cn/api/paas/v4/` | `glm-4.6`、`glm-4.5-air` |
-| `moonshot` | Kimi | `Moonshot` | `https://api.moonshot.cn/v1/` | `kimi-k2-turbo-preview`、`moonshot-v1-128k` |
-| `qwen` | 通义千问 | `Aliyun` | `https://dashscope.aliyuncs.com/compatible-mode/v1/` | `qwen-max`、`qwen-plus`、`qwen-turbo` |
-| `doubao` | 豆包 | `OpenAI` | `https://ark.cn-beijing.volces.com/api/v3/` | `doubao-seed-1-6-250615`（接入点 ID 用自定义模型填写） |
-| `siliconflow` | 硅基流动 | `OpenAI` | `https://api.siliconflow.cn/v1/` | `deepseek-ai/DeepSeek-V3`、`Qwen/Qwen2.5-72B-Instruct` |
-| `openai` | OpenAI | `OpenAI` | `https://api.openai.com/v1/` | `gpt-5`、`gpt-5-mini` |
+| `zhipu` | 智谱 GLM | `BigModel` | `https://open.bigmodel.cn/api/paas/v4/` | `glm-4.7`、`glm-4.6` |
+| `moonshot` | Kimi | `Moonshot` | `https://api.moonshot.cn/v1/` | `kimi-k2-turbo`、`kimi-k2-thinking` |
+| `qwen` | 通义千问 | `Aliyun` | `https://dashscope.aliyuncs.com/compatible-mode/v1/` | `qwen3-max`、`qwen3-plus`、`qwen3-flash` |
+| `doubao` | 豆包 | `OpenAI` | `https://ark.cn-beijing.volces.com/api/v3/` | `doubao-seed-1-8`（接入点 ID 用自定义模型填写） |
+| `siliconflow` | 硅基流动 | `OpenAI` | `https://api.siliconflow.cn/v1/` | `deepseek-ai/DeepSeek-V3.2-Exp`、`Qwen/Qwen3-235B-A22B-Instruct-2507` |
+| `openai` | OpenAI | `OpenAI` | `https://api.openai.com/v1/` | `gpt-5.1`、`gpt-5.1-mini` |
 | `anthropic` | Anthropic | `Anthropic` | `https://api.anthropic.com/v1/` | `claude-opus-5-5`、`claude-sonnet-5-5`、`claude-haiku-5-5` |
-| `gemini` | Google Gemini | `Gemini` | `https://generativelanguage.googleapis.com/v1beta/` | `gemini-2.5-pro`、`gemini-2.5-flash` |
+| `gemini` | Google Gemini | `Gemini` | `https://generativelanguage.googleapis.com/v1beta/` | `gemini-3-pro`、`gemini-3-flash` |
 
 - 为什么存 base URL 而不是完整请求 URL：`genai` 适配器会在 base URL 后拼接协议路径（OpenAI 兼容 `/chat/completions`、Anthropic `/messages`、Gemini `/models/{model}:generateContent`），因此目录存以 `/` 结尾的 base URL。地址仍是构建期常量，请求路径由适配器固定，运行时不接受任意地址，安全属性不变。
 - 为什么不是前端常量：端点若在 JS 中，既扩大了可篡改面，也会让后续 AI 阅读多出一份地址来源；目录放 Rust 后，UI 与请求层天然同源。

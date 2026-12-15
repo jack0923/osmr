@@ -41,6 +41,12 @@ pub enum ErrorCode {
     UpdateNotReady,
     TranslationFailed,
     TranslationBlocked,
+    AiNotConfigured,
+    AiAuthFailed,
+    AiModelRejected,
+    AiRequestFailed,
+    AiCatalogFailed,
+    InvalidAiConfig,
     IoError,
 }
 
@@ -77,6 +83,12 @@ impl ErrorCode {
             ErrorCode::UpdateNotReady => "UPDATE_NOT_READY",
             ErrorCode::TranslationFailed => "TRANSLATION_FAILED",
             ErrorCode::TranslationBlocked => "TRANSLATION_BLOCKED",
+            ErrorCode::AiNotConfigured => "AI_NOT_CONFIGURED",
+            ErrorCode::AiAuthFailed => "AI_AUTH_FAILED",
+            ErrorCode::AiModelRejected => "AI_MODEL_REJECTED",
+            ErrorCode::AiRequestFailed => "AI_REQUEST_FAILED",
+            ErrorCode::AiCatalogFailed => "AI_CATALOG_FAILED",
+            ErrorCode::InvalidAiConfig => "INVALID_AI_CONFIG",
             ErrorCode::IoError => "IO_ERROR",
         }
     }
@@ -170,5 +182,24 @@ mod tests {
         let value = serde_json::to_value(&error).expect("serializes");
         assert_eq!(value["details"]["expected"], "SHA256:a");
         assert_eq!(value["details"]["observed"], "SHA256:b");
+    }
+
+    #[test]
+    fn ai_error_codes_are_screaming_snake_case() {
+        for (code, expected) in [
+            (ErrorCode::AiNotConfigured, "AI_NOT_CONFIGURED"),
+            (ErrorCode::AiAuthFailed, "AI_AUTH_FAILED"),
+            (ErrorCode::AiModelRejected, "AI_MODEL_REJECTED"),
+            (ErrorCode::AiRequestFailed, "AI_REQUEST_FAILED"),
+            (ErrorCode::AiCatalogFailed, "AI_CATALOG_FAILED"),
+            (ErrorCode::InvalidAiConfig, "INVALID_AI_CONFIG"),
+        ] {
+            assert_eq!(code.as_str(), expected);
+            assert_eq!(
+                serde_json::to_value(code).expect("code serializes"),
+                expected,
+                "serde form matches as_str"
+            );
+        }
     }
 }

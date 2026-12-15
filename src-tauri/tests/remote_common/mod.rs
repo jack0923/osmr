@@ -1058,7 +1058,7 @@ where
     (out, server_result)
 }
 use osmr_lib::persistence::{ConnectionAuth, ConnectionEntry, PersistenceStore};
-use osmr_lib::remote::credentials::{Credentials, SecretBackend};
+use osmr_lib::security::secrets::{Credentials, SecretBackend};
 use osmr_lib::state::AppState;
 
 /// 内存版凭据后端(测试不触碰系统凭据管理器)。

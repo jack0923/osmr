@@ -6,12 +6,48 @@ import type { SystemFontFamily } from "../src/types/ipc";
 
 vi.mock("../src/api/commands", () => ({
   listSystemFonts: vi.fn(),
+  aiCatalog: vi.fn(),
+  aiCatalogRefresh: vi.fn(),
+  aiEndpointGet: vi.fn(),
+  aiEndpointConfirm: vi.fn(),
+  aiConfigGet: vi.fn(),
+  aiConfigSet: vi.fn(),
+  aiKeySet: vi.fn(),
+  aiKeyClear: vi.fn(),
+  aiModelTest: vi.fn(),
+}));
+
+vi.mock("@tauri-apps/plugin-opener", () => ({
+  openUrl: vi.fn(),
 }));
 
 import * as commands from "../src/api/commands";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingsDialog } from "../src/components/SettingsDialog";
 import { STORAGE_KEY } from "../src/features/settings/appearance";
 import { AppearanceProvider } from "../src/features/settings/useAppearance";
+import type { AiProvider } from "../src/types/ipc";
+
+const AI_PROVIDERS_SAMPLE: AiProvider[] = [
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    models: [
+      { id: "deepseek-chat", label: "deepseek-chat" },
+      { id: "deepseek-reasoner", label: "deepseek-reasoner" },
+    ],
+    keyUrl: "https://platform.deepseek.com/api_keys",
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic",
+    models: [
+      { id: "claude-opus-5-5", label: "claude-opus-5-5" },
+      { id: "claude-sonnet-5-5", label: "claude-sonnet-5-5" },
+    ],
+    keyUrl: null,
+  },
+];
 
 const SYSTEMS: SystemFontFamily[] = [
   {
@@ -61,6 +97,23 @@ async function showTab(user: User, group: string) {
 beforeEach(() => {
   window.localStorage.clear();
   vi.mocked(commands.listSystemFonts).mockResolvedValue(SYSTEMS);
+  vi.mocked(commands.aiCatalog).mockResolvedValue({ providers: AI_PROVIDERS_SAMPLE, fetchedAt: 1, stale: false });
+  vi.mocked(commands.aiCatalogRefresh).mockResolvedValue({ providers: AI_PROVIDERS_SAMPLE, fetchedAt: 2, stale: false });
+  vi.mocked(commands.aiEndpointGet).mockImplementation(async () => {
+    const [providerId, modelId] = vi.mocked(commands.aiConfigSet).mock.lastCall ?? ["deepseek", "deepseek-chat"];
+    return { providerId, modelId, providerName: providerId, endpoint: "https://example.com/v1/", confirmed: true };
+  });
+  vi.mocked(commands.aiEndpointConfirm).mockResolvedValue(undefined);
+  vi.mocked(commands.aiConfigGet).mockResolvedValue({
+    providerId: "deepseek",
+    modelId: "deepseek-chat",
+    configuredProviders: [],
+  });
+  vi.mocked(commands.aiConfigSet).mockResolvedValue(undefined);
+  vi.mocked(commands.aiKeySet).mockResolvedValue({ persistence: "system" });
+  vi.mocked(commands.aiKeyClear).mockResolvedValue(undefined);
+  vi.mocked(commands.aiModelTest).mockResolvedValue({ latencyMs: 320 });
+  vi.mocked(openUrl).mockResolvedValue(undefined);
 });
 
 describe("settings panel — user story 1", () => {
@@ -323,10 +376,10 @@ describe("settings panel — grouped layout", () => {
     const tabs = within(dialog)
       .getAllByRole("tab")
       .map((tab) => tab.textContent);
-    expect(tabs).toEqual(["外观", "翻译", "关于"]);
+    expect(tabs).toEqual(["外观", "模型", "翻译", "关于"]);
   });
 
-  it("orders all four groups when update state is available", async () => {
+  it("orders all five groups when update state is available", async () => {
     render(
       <AppearanceProvider>
         <SettingsDialog
@@ -356,7 +409,7 @@ describe("settings panel — grouped layout", () => {
     const tabs = within(dialog)
       .getAllByRole("tab")
       .map((tab) => tab.textContent);
-    expect(tabs).toEqual(["外观", "翻译", "更新", "关于"]);
+    expect(tabs).toEqual(["外观", "模型", "翻译", "更新", "关于"]);
   });
 
   it("explains the engine and privacy in the translation group without controls", async () => {
@@ -433,5 +486,224 @@ describe("settings panel — grouped layout", () => {
     expect(
       within(dialog).getByRole("button", { name: "中文字体" }),
     ).toHaveFocus();
+  });
+});
+
+describe("settings panel — model group", () => {
+  async function showModelPanel(user: User, dialog: HTMLElement) {
+    await user.click(within(dialog).getByRole("tab", { name: "模型" }));
+    return within(dialog).getByRole("region", { name: "模型" });
+  }
+
+  it("presents provider, model, key and test controls with guidance", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+
+    expect(within(panel).getByLabelText("服务商")).toBeInTheDocument();
+    expect(within(panel).getByLabelText("模型")).toBeInTheDocument();
+    expect(within(panel).getByLabelText("API Key")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("button", { name: "测试连接" }),
+    ).toBeInTheDocument();
+    expect(panel).toHaveTextContent("密钥仅保存在系统凭据管理器");
+    expect(panel).toHaveTextContent("发送一条固定问候，不含文档内容");
+    // 无地址输入项(规格:无任意地址入口);密码输入不占 textbox 角色。
+    expect(within(panel).queryAllByRole("textbox")).toHaveLength(0);
+    // 底栏「恢复默认」不在模型分组出现。
+    expect(
+      within(dialog).queryByRole("button", { name: "恢复默认" }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).getByText("更改即时生效")).toBeInTheDocument();
+  });
+
+  it("loads a missing directory automatically and retains the selected configuration", async () => {
+    vi.mocked(commands.aiCatalog).mockResolvedValueOnce({ providers: [], fetchedAt: null, stale: true });
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+    await waitFor(() => expect(commands.aiCatalogRefresh).toHaveBeenCalledTimes(1));
+    expect(await within(panel).findByLabelText("服务商")).toHaveValue("deepseek");
+    expect(within(panel).getByLabelText("模型")).toHaveValue("deepseek-chat");
+    expect(commands.aiConfigSet).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the visible models without changing the saved selection", async () => {
+    const providers = AI_PROVIDERS_SAMPLE.map((provider) =>
+      provider.id === "deepseek"
+        ? { ...provider, models: [...provider.models, { id: "new-model", label: "New model" }] }
+        : provider,
+    );
+    vi.mocked(commands.aiCatalogRefresh).mockResolvedValueOnce({ providers, fetchedAt: 2, stale: false });
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+    await user.click(within(panel).getByRole("button", { name: "刷新模型列表" }));
+    expect(await within(panel).findByRole("option", { name: "New model" })).toBeInTheDocument();
+    expect(within(panel).getByLabelText("服务商")).toHaveValue("deepseek");
+    expect(within(panel).getByLabelText("模型")).toHaveValue("deepseek-chat");
+    expect(commands.aiConfigSet).not.toHaveBeenCalled();
+  });
+
+  it("keeps a stale directory when automatic refresh fails and reports explicit errors", async () => {
+    vi.mocked(commands.aiCatalog).mockResolvedValueOnce({ providers: AI_PROVIDERS_SAMPLE, fetchedAt: 1, stale: true });
+    vi.mocked(commands.aiCatalogRefresh).mockRejectedValue({ code: "AI_CATALOG_FAILED", message: "offline" });
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+    await waitFor(() => expect(commands.aiCatalogRefresh).toHaveBeenCalledTimes(1));
+    expect(within(panel).getByLabelText("服务商")).toHaveValue("deepseek");
+    expect(within(panel).queryByRole("alert")).toBeNull();
+    await user.click(within(panel).getByRole("button", { name: "刷新模型列表" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("模型目录获取失败");
+    expect(within(panel).getByLabelText("模型")).toHaveValue("deepseek-chat");
+    expect(commands.aiConfigSet).not.toHaveBeenCalled();
+  });
+
+  it("does not load the ai catalog before the model tab opens", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+
+    // 打开设置、切换其他分组都不读取 AI 配置/目录,更不联网。
+    await user.click(within(dialog).getByRole("tab", { name: "翻译" }));
+    await user.click(within(dialog).getByRole("tab", { name: "关于" }));
+    expect(vi.mocked(commands.aiCatalog)).not.toHaveBeenCalled();
+    expect(vi.mocked(commands.aiConfigGet)).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("tab", { name: "模型" }));
+    await waitFor(() => {
+      expect(vi.mocked(commands.aiCatalog)).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(commands.aiConfigGet)).toHaveBeenCalledTimes(1);
+  });
+
+  it("switching providers refreshes presets and saves the config", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+
+    const model = within(panel).getByLabelText("模型") as HTMLSelectElement;
+    expect(model.value).toBe("deepseek-chat");
+
+    await user.selectOptions(within(panel).getByLabelText("服务商"), "anthropic");
+    expect(model.value).toBe("claude-opus-5-5");
+    expect(
+      Array.from(model.options).map((option) => option.value),
+    ).toEqual(["claude-opus-5-5", "claude-sonnet-5-5", "__custom__"]);
+
+    await waitFor(() => {
+      expect(vi.mocked(commands.aiConfigSet)).toHaveBeenLastCalledWith(
+        "anthropic",
+        "claude-opus-5-5",
+      );
+    });
+  });
+
+  it("submits a custom model and rejects an empty one", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+
+    await user.selectOptions(within(panel).getByLabelText("模型"), "__custom__");
+    const input = within(panel).getByLabelText("自定义模型 ID");
+    await user.type(input, "ep-custom-2026");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => {
+      expect(vi.mocked(commands.aiConfigSet)).toHaveBeenLastCalledWith(
+        "deepseek",
+        "ep-custom-2026",
+      );
+    });
+
+    // 空模型被拒绝:原选择不变,给出就地提示。
+    await user.selectOptions(within(panel).getByLabelText("模型"), "__custom__");
+    const reselected = within(panel).getByLabelText("自定义模型 ID");
+    await user.clear(reselected); // 预填的是上一轮已保存的自定义模型
+    await user.type(reselected, "   ");
+    await user.keyboard("{Enter}");
+    expect(
+      await within(panel).findByRole("alert"),
+    ).toHaveTextContent("模型标识不合法");
+    await waitFor(() => {
+      expect(vi.mocked(commands.aiConfigSet)).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("tracks saved, session-only and cleared key states", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+
+    expect(
+      within(panel).getByRole("button", { name: "测试连接" }),
+    ).toBeDisabled();
+
+    await user.type(within(panel).getByLabelText("API Key"), "sk-test");
+    await user.click(within(panel).getByRole("button", { name: "保存密钥" }));
+    expect(
+      await within(panel).findByText("已保存"),
+    ).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "测试连接" })).toBeEnabled();
+
+    // SessionOnly 回退提示。
+    vi.mocked(commands.aiKeySet).mockResolvedValue({
+      persistence: "sessionOnly",
+    });
+    await user.type(within(panel).getByLabelText("API Key"), "sk-session");
+    await user.click(within(panel).getByRole("button", { name: "保存密钥" }));
+    expect(
+      await within(panel).findByText(/密钥仅本次会话有效/),
+    ).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole("button", { name: "清除" }));
+    await waitFor(() => {
+      expect(within(panel).queryByText("已保存")).toBeNull();
+    });
+    expect(within(panel).getByRole("button", { name: "测试连接" })).toBeDisabled();
+  });
+
+  it("runs the test only on explicit click and reports success and failure", async () => {
+    const user = userEvent.setup();
+    vi.mocked(commands.aiConfigGet).mockResolvedValue({
+      providerId: "deepseek",
+      modelId: "deepseek-chat",
+      configuredProviders: ["deepseek"],
+    });
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+
+    expect(vi.mocked(commands.aiModelTest)).not.toHaveBeenCalled();
+
+    await user.click(within(panel).getByRole("button", { name: "测试连接" }));
+    const success = await within(panel).findByText("连接成功 · 320 ms");
+    expect(success).toHaveAttribute("role", "status");
+    expect(vi.mocked(commands.aiModelTest)).toHaveBeenCalledTimes(1);
+  });
+
+  it("changing configuration never triggers a test", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const panel = await showModelPanel(user, dialog);
+
+    await user.selectOptions(within(panel).getByLabelText("服务商"), "anthropic");
+    await user.selectOptions(
+      within(panel).getByLabelText("模型"),
+      "claude-sonnet-5-5",
+    );
+    await waitFor(() => {
+      expect(vi.mocked(commands.aiConfigSet)).toHaveBeenCalled();
+    });
+    expect(vi.mocked(commands.aiModelTest)).not.toHaveBeenCalled();
   });
 });
