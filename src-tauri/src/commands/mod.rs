@@ -1,3 +1,4 @@
+pub mod ai_chat;
 pub mod ai_dynamic;
 pub mod document;
 pub mod fonts;

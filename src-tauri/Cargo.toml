@@ -1,6 +1,6 @@
 [package]
 name = "osmr"
-version = "0.1.5"
+version = "0.1.6"
 description = "专注 OpenSpec/SDD 文档审阅的桌面阅读器"
 authors = ["OpenSpecMarkdownReader"]
 license = "MIT"

@@ -373,3 +373,27 @@ export interface AiKeySaveResult {
 export interface AiTestResult {
   latencyMs: number;
 }
+
+/** 文档问答的单轮消息：只含角色与纯文本，不含路径或工作区身份。 */
+export type AiChatRole = "user" | "assistant";
+
+export interface AiChatMessage {
+  role: AiChatRole;
+  content: string;
+}
+
+export interface AiChatAskRequest {
+  question: string;
+  /** 当前文档正文全文；超长时由后端裁剪。 */
+  context: string;
+  /** 右键拖选的段落；作为本轮提问的重点上下文。 */
+  selection: string | null;
+  /** 本会话已完成的问答历史。 */
+  history: AiChatMessage[];
+}
+
+export interface AiChatAnswer {
+  text: string;
+  /** 后端因预算裁剪了文档上下文。 */
+  truncated: boolean;
+}

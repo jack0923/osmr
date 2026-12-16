@@ -9,6 +9,8 @@ import {
 } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { readImage } from "../api/commands";
+import { useDocumentChat } from "../features/chat/useDocumentChat";
+import { readinessGuidance, useAiReadiness } from "../features/chat/useAiReadiness";
 import type { ConflictInfo, DocumentMode } from "../features/document/useDocument";
 import type { ReadingWidth } from "../features/settings/readingWidth";
 import { useReadingWidth } from "../features/settings/useReadingWidth";
@@ -30,6 +32,7 @@ import {
 import { ImageCache } from "../lib/images";
 import { notify } from "../lib/toast";
 import type { DocumentContent } from "../types/ipc";
+import { AiChatDialog } from "./AiChatDialog";
 import { ConflictDialog } from "./ConflictDialog";
 import { MarkdownEditor, type EditorActions } from "./MarkdownEditor";
 import { ModeBadge } from "./ModeBadge";
@@ -151,14 +154,19 @@ interface ReadingMenuContentProps {
   onCopy: () => void;
   onSelectAll: () => void;
   onClosed: () => void;
+  /** 传入时显示「问 AI」；未配置或非 Markdown 只读态不传。 */
+  onAskAi?: () => void;
+  canAskAi?: boolean;
 }
 
-/** 阅读态右键菜单:克制保留"复制 / 全选"两项。 */
+/** 阅读态右键菜单:只读态为"复制 / 全选"，Markdown 且模型就绪时追加"问 AI"。 */
 function ReadingMenuContent({
   canCopy,
   onCopy,
   onSelectAll,
   onClosed,
+  onAskAi,
+  canAskAi = false,
 }: ReadingMenuContentProps) {
   return (
     <ContextMenu.Portal>
@@ -170,16 +178,21 @@ function ReadingMenuContent({
           onClosed();
         }}
       >
-        <ContextMenu.Item
-          className="menu-item"
-          disabled={!canCopy}
-          onSelect={onCopy}
-        >
+        <ContextMenu.Item className="menu-item" disabled={!canCopy} onSelect={onCopy}>
           复制
         </ContextMenu.Item>
         <ContextMenu.Item className="menu-item" onSelect={onSelectAll}>
           全选
         </ContextMenu.Item>
+        {onAskAi ? (
+          <ContextMenu.Item
+            className="menu-item"
+            disabled={!canAskAi}
+            onSelect={onAskAi}
+          >
+            问 AI
+          </ContextMenu.Item>
+        ) : null}
       </ContextMenu.Content>
     </ContextMenu.Portal>
   );
@@ -227,6 +240,15 @@ export function DocumentView({
     mode,
     html,
   });
+  // 文档问答仅面向 Markdown 只读态；YAML 与编辑模式不出现入口也不做就绪检查。
+  const chatEligible = mode === "readonly" && doc.kind === "markdown";
+  const { ready: aiReady, check: checkAiReadiness } = useAiReadiness(chatEligible);
+  const chat = useDocumentChat({
+    documentId: chatEligible ? `${doc.path}|${doc.hash}` : null,
+    content: doc.content,
+  });
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatSelection, setChatSelection] = useState<string | null>(null);
 
   // 现场上报与还原共用最新回调,避免重订阅监听。
   const onReadingProgressRef = useRef(onReadingProgress);
@@ -248,8 +270,43 @@ export function DocumentView({
   };
 
   const handleReadingMenuOpenChange = (open: boolean) => {
-    if (open) setReadingSelection(window.getSelection()?.toString() ?? "");
+    if (!open) return;
+    setReadingSelection(window.getSelection()?.toString() ?? "");
+    // 打开菜单时刷新本地就绪状态（只读本地配置，不联网）。
+    if (chatEligible) void checkAiReadiness();
   };
+
+  /** 标题区「问文档」：就绪则打开对话框，未就绪给出引导提示且不发起请求。 */
+  const handleOpenChat = async () => {
+    const state = await checkAiReadiness();
+    if (state === "ready") {
+      setChatSelection(null);
+      setChatOpen(true);
+      return;
+    }
+    notify({ kind: "danger", message: readinessGuidance(state) });
+  };
+
+  /** 阅读区右键「问 AI」：沿用在菜单打开时捕获的选中段作为本轮重点。 */
+  const handleAskAi = () => {
+    const selection = readingSelection.trim();
+    if (!selection) return;
+    setChatSelection(selection);
+    setChatOpen(true);
+  };
+
+  // 离开 Markdown 只读态（进入编辑或切到 YAML）时不保留问答入口与对话框。
+  useEffect(() => {
+    if (chatEligible) return;
+    setChatOpen(false);
+    setChatSelection(null);
+  }, [chatEligible]);
+
+  // 切换文档时清空上一文档遗留的选中段重点，并刷新就绪状态。
+  useEffect(() => {
+    setChatSelection(null);
+    if (chatEligible) void checkAiReadiness();
+  }, [doc.path, chatEligible, checkAiReadiness]);
 
   const handleCopySelection = async () => {
     if (!readingSelection) return;
@@ -401,9 +458,7 @@ export function DocumentView({
     if (!container || !pending.element.isConnected) return;
     const containerTop = container.getBoundingClientRect().top;
     const delta =
-      pending.element.getBoundingClientRect().top -
-      containerTop -
-      pending.offset;
+      pending.element.getBoundingClientRect().top - containerTop - pending.offset;
     if (delta !== 0) container.scrollTop += delta;
   }, [readingWidth]);
 
@@ -537,6 +592,13 @@ export function DocumentView({
                 onShowOriginal={translation.showOriginal}
                 onShowTranslated={translation.showTranslated}
               />
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() => void handleOpenChat()}
+              >
+                问文档
+              </button>
             </div>
           ) : null}
           {mode === "readonly" && doc.kind !== "yaml" && onEdit ? (
@@ -611,6 +673,8 @@ export function DocumentView({
             onCopy={() => void handleCopySelection()}
             onSelectAll={handleSelectAllReading}
             onClosed={() => readonlyRef.current?.focus()}
+            onAskAi={aiReady ? handleAskAi : undefined}
+            canAskAi={readingSelection.trim().length > 0}
           />
         </ContextMenu.Root>
       ) : (
@@ -686,6 +750,23 @@ export function DocumentView({
           </section>
         </div>
       )}
+
+      {chatEligible ? (
+        <AiChatDialog
+          open={chatOpen}
+          onClose={() => setChatOpen(false)}
+          messages={chat.messages}
+          inFlight={chat.inFlight}
+          canRetry={chat.canRetry}
+          selection={chatSelection}
+          onSend={(question, selection) => {
+            const accepted = chat.send(question, selection);
+            if (accepted) setChatSelection(null);
+            return accepted;
+          }}
+          onRetry={chat.retry}
+        />
+      ) : null}
     </div>
   );
 }

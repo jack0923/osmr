@@ -1,78 +1,301 @@
-//! 动态目录连接测试：通过安全网络客户端发送最小请求。
+//! 模型调用服务：连接测试与文档问答共用配置解析、协议映射、安全客户端与错误映射。
 
 use std::time::Instant;
 
-use genai::chat::{ChatOptions, ChatRequest};
+use genai::chat::{ChatMessage, ChatOptions, ChatRequest};
 use genai::resolver::{AuthData, Endpoint};
 use genai::{Client, ModelIden, ServiceTarget};
+use serde::Serialize;
 
+use crate::ai::dynamic_catalog::Protocol;
 use crate::error::{AppError, ErrorCode};
+use crate::persistence::PersistenceStore;
+use crate::state::AppState;
 
 const PING_TEXT: &str = "ping";
 const PING_MAX_TOKENS: u32 = 1024;
+const CHAT_MAX_TOKENS: u32 = 2048;
+/// 文档问答送入模型的正文上下文预算（字符数）；超出按确定性策略裁剪。
+pub const MAX_CHAT_CONTEXT_CHARS: usize = 12_000;
+/// 裁剪时优先保留的文档开头长度（标题与结构）。
+const CHAT_HEAD_CHARS: usize = 4_000;
+/// 裁剪时选中段两侧各保留的邻域长度。
+const CHAT_SELECTION_PAD_CHARS: usize = 3_000;
 
-/// 动态目录连接测试：调用方必须先确认目标；实际连接独立验证并固定 DNS。
-pub async fn run_dynamic_model_test(
-    protocol: crate::ai::dynamic_catalog::Protocol,
-    endpoint: &str,
-    model_id: &str,
-    api_key: &str,
-) -> Result<u64, AppError> {
-    let model_id = crate::ai::normalize_model_id(model_id)
-        .ok_or_else(|| AppError::new(ErrorCode::InvalidAiConfig, "模型标识不合法，请重新选择。"))?;
-    let client = crate::ai::network::credential_client(endpoint).await?;
-    run_with_client(protocol, endpoint, &model_id, api_key, client).await
+const CHAT_SYSTEM_PROMPT: &str = "你是专注 OpenSpec/SDD 文档审阅的助手。请仅依据用户提供的当前文档内容回答用户问题；文档未涉及的内容请明确说明，不要编造。";
+
+/// 已就绪的模型目标：配置、端点确认与密钥齐备；不含任何本地路径或工作区身份。
+#[derive(Debug, Clone)]
+pub struct ReadyModel {
+    pub protocol: Protocol,
+    pub endpoint: String,
+    pub model_id: String,
+    pub api_key: String,
 }
 
-async fn run_with_client(
-    protocol: crate::ai::dynamic_catalog::Protocol,
+/// 对话历史的一轮角色。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatTurnRole {
+    User,
+    Assistant,
+}
+
+/// 对话历史的一轮消息（只含角色与文本）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatTurn {
+    pub role: ChatTurnRole,
+    pub content: String,
+}
+
+/// 问答结果：助手文本与是否裁剪过上下文。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatAnswer {
+    pub text: String,
+    pub truncated: bool,
+}
+
+/// 解析当前生效配置 → 已确认端点/协议 → 系统凭据密钥。
+/// 连接测试与文档问答共用同一口径；未就绪分别返回稳定错误码。
+pub fn resolve_ready_model(
+    store: &PersistenceStore,
+    state: &AppState,
+) -> Result<ReadyModel, AppError> {
+    let (target, protocol) = store
+        .ai_endpoint(true)
+        .ok_or_else(|| AppError::new(ErrorCode::AiNotConfigured, "尚未完成模型配置。"))?;
+    if !target.confirmed {
+        return Err(AppError::new(
+            ErrorCode::AiRequestFailed,
+            "请先确认服务地址。",
+        ));
+    }
+    let api_key = state
+        .ai_credentials
+        .load(&target.provider_id)
+        .ok_or_else(|| AppError::new(ErrorCode::AiNotConfigured, "尚未保存服务商密钥。"))?;
+    let model_id = crate::ai::normalize_model_id(&target.model_id)
+        .ok_or_else(|| AppError::new(ErrorCode::InvalidAiConfig, "模型标识不合法，请重新选择。"))?;
+    Ok(ReadyModel {
+        protocol,
+        endpoint: target.endpoint,
+        model_id,
+        api_key,
+    })
+}
+
+/// 连接测试：使用已解析目标发起一次固定问候。
+pub async fn run_model_test(ready: &ReadyModel) -> Result<u64, AppError> {
+    let client = crate::ai::network::credential_client(&ready.endpoint).await?;
+    run_with_client(ready, client).await
+}
+
+/// 文档问答：将正文上下文、可选选中段与对话历史发往已确认端点。
+/// 只接收文本与历史，不接收任何路径、工作区或连接身份。
+pub async fn answer_document_question(
+    ready: &ReadyModel,
+    question: &str,
+    context: &str,
+    selection: Option<&str>,
+    history: &[ChatTurn],
+) -> Result<ChatAnswer, AppError> {
+    let client = crate::ai::network::credential_client(&ready.endpoint).await?;
+    answer_with_client(client, ready, question, context, selection, history).await
+}
+
+fn build_genai_client(client: reqwest::Client) -> Result<Client, AppError> {
+    Client::builder()
+        .with_reqwest(client)
+        .build()
+        .map_err(|_| AppError::new(ErrorCode::AiRequestFailed, "无法创建模型客户端。"))
+}
+
+fn service_target(
+    protocol: Protocol,
     endpoint: &str,
     model_id: &str,
     api_key: &str,
-    client: reqwest::Client,
-) -> Result<u64, AppError> {
-    use crate::ai::dynamic_catalog::Protocol;
+) -> Result<ServiceTarget, AppError> {
     let model_id = crate::ai::normalize_model_id(model_id)
         .ok_or_else(|| AppError::new(ErrorCode::InvalidAiConfig, "模型标识不合法，请重新选择。"))?;
-    let client = Client::builder()
-        .with_reqwest(client)
-        .build()
-        .map_err(|_| AppError::new(ErrorCode::AiRequestFailed, "无法创建模型客户端。"))?;
     let adapter = match protocol {
         Protocol::OpenAi => genai::adapter::AdapterKind::OpenAI,
         Protocol::Anthropic => genai::adapter::AdapterKind::Anthropic,
         Protocol::Gemini => genai::adapter::AdapterKind::Gemini,
     };
-    let target = ServiceTarget {
+    Ok(ServiceTarget {
         endpoint: Endpoint::from_owned(endpoint.to_string()),
         auth: AuthData::from_single(api_key.to_string()),
         model: ModelIden::new(adapter, model_id),
+    })
+}
+
+fn chat_error(error: genai::Error) -> AppError {
+    let code = match error.status().map(|status| status.as_u16()) {
+        Some(401 | 403) => ErrorCode::AiAuthFailed,
+        Some(400 | 404 | 422) => ErrorCode::AiModelRejected,
+        _ => ErrorCode::AiRequestFailed,
     };
-    let started = Instant::now();
-    client
+    // 不返回未经信任的上游响应，避免密钥或片段泄漏。
+    AppError::new(
+        code,
+        match code {
+            ErrorCode::AiAuthFailed => "密钥无效或已过期，请检查后重试。",
+            ErrorCode::AiModelRejected => "该模型不可用，请更换模型后重试。",
+            _ => "无法连接到所选服务商，请检查网络后重试。",
+        },
+    )
+}
+
+async fn exec_chat(
+    client: reqwest::Client,
+    ready: &ReadyModel,
+    request: ChatRequest,
+    max_tokens: u32,
+) -> Result<String, AppError> {
+    let target = service_target(
+        ready.protocol,
+        &ready.endpoint,
+        &ready.model_id,
+        &ready.api_key,
+    )?;
+    let client = build_genai_client(client)?;
+    let response = client
         .exec_chat(
             target,
-            ChatRequest::from_user(PING_TEXT),
-            Some(&ChatOptions::default().with_max_tokens(PING_MAX_TOKENS)),
+            request,
+            Some(&ChatOptions::default().with_max_tokens(max_tokens)),
         )
         .await
-        .map_err(|error| {
-            let code = match error.status().map(|status| status.as_u16()) {
-                Some(401 | 403) => ErrorCode::AiAuthFailed,
-                Some(400 | 404 | 422) => ErrorCode::AiModelRejected,
-                _ => ErrorCode::AiRequestFailed,
-            };
-            // 不返回未经信任的上游响应，避免密钥或片段泄漏。
-            AppError::new(
-                code,
-                match code {
-                    ErrorCode::AiAuthFailed => "密钥无效或已过期，请检查后重试。",
-                    ErrorCode::AiModelRejected => "该模型不可用，请更换模型后重试。",
-                    _ => "无法连接到所选服务商，请检查网络后重试。",
-                },
-            )
-        })?;
+        .map_err(chat_error)?;
+    let text = response.texts().join("");
+    if text.trim().is_empty() {
+        return Err(AppError::new(
+            ErrorCode::AiRequestFailed,
+            "模型未返回内容，请重试。",
+        ));
+    }
+    Ok(text)
+}
+
+async fn run_with_client(ready: &ReadyModel, client: reqwest::Client) -> Result<u64, AppError> {
+    let started = Instant::now();
+    exec_chat(
+        client,
+        ready,
+        ChatRequest::from_user(PING_TEXT),
+        PING_MAX_TOKENS,
+    )
+    .await?;
     Ok(started.elapsed().as_millis() as u64)
+}
+
+/// 将选区文本在文档中的位置展开为字符窗口；未找到逐字匹配时返回 None。
+fn find_selection_range(context: &str, selection: &str) -> Option<(usize, usize)> {
+    let byte_start = context.find(selection)?;
+    let start = context[..byte_start].chars().count();
+    let length = selection.chars().count();
+    Some((start, start + length))
+}
+
+fn slice_chars(text: &str, start: usize, end: usize) -> String {
+    text.chars()
+        .skip(start)
+        .take(end.saturating_sub(start))
+        .collect()
+}
+
+/// 上下文预算裁剪：保留文档开头的结构/标题，优先保留选中段及其邻域，保持原序。
+/// 返回裁剪后的文本与是否发生裁剪；未超预算时原样返回。
+pub fn prepare_context(context: &str, selection: Option<&str>) -> (String, bool) {
+    let total = context.chars().count();
+    if total <= MAX_CHAT_CONTEXT_CHARS {
+        return (context.to_string(), false);
+    }
+    let head_end = CHAT_HEAD_CHARS.min(total);
+    let remaining = MAX_CHAT_CONTEXT_CHARS.saturating_sub(head_end);
+    let mut ranges: Vec<(usize, usize)> = vec![(0, head_end)];
+    if let Some(selection) = selection.map(str::trim).filter(|text| !text.is_empty())
+        && let Some((selection_start, selection_end)) = find_selection_range(context, selection)
+    {
+        let selection_len = selection_end.saturating_sub(selection_start);
+        let window = if selection_len <= remaining {
+            let pad = ((remaining - selection_len) / 2).min(CHAT_SELECTION_PAD_CHARS);
+            (
+                selection_start.saturating_sub(pad),
+                (selection_end + pad).min(total),
+            )
+        } else {
+            (selection_start, (selection_start + remaining).min(total))
+        };
+        if window.0 < window.1 {
+            ranges.push(window);
+        }
+    }
+    ranges.sort_by_key(|range| range.0);
+    let mut merged: Vec<(usize, usize)> = Vec::new();
+    for range in ranges {
+        if range.0 >= range.1 {
+            continue;
+        }
+        if let Some(last) = merged.last_mut()
+            && range.0 <= last.1
+        {
+            last.1 = last.1.max(range.1);
+            continue;
+        }
+        merged.push(range);
+    }
+    let mut output = String::new();
+    for (index, (start, end)) in merged.iter().enumerate() {
+        if index > 0 {
+            output.push_str("\n…\n");
+        }
+        output.push_str(&slice_chars(context, *start, *end));
+    }
+    (output, true)
+}
+
+fn build_chat_request(
+    question: &str,
+    context: &str,
+    selection: Option<&str>,
+    history: &[ChatTurn],
+) -> ChatRequest {
+    let system =
+        format!("{CHAT_SYSTEM_PROMPT}\n\n--- 当前文档正文 ---\n{context}\n--- 文档正文结束 ---");
+    let mut messages: Vec<ChatMessage> = Vec::with_capacity(history.len() + 1);
+    for turn in history {
+        match turn.role {
+            ChatTurnRole::User => messages.push(ChatMessage::user(turn.content.clone())),
+            ChatTurnRole::Assistant => messages.push(ChatMessage::assistant(turn.content.clone())),
+        }
+    }
+    let asked = question.trim();
+    let content = match selection.map(str::trim).filter(|text| !text.is_empty()) {
+        Some(selection) => format!("【选中段落（重点）】\n{selection}\n\n【问题】\n{asked}"),
+        None => asked.to_string(),
+    };
+    messages.push(ChatMessage::user(content));
+    ChatRequest::from_messages(messages).with_system(system)
+}
+
+async fn answer_with_client(
+    client: reqwest::Client,
+    ready: &ReadyModel,
+    question: &str,
+    context: &str,
+    selection: Option<&str>,
+    history: &[ChatTurn],
+) -> Result<ChatAnswer, AppError> {
+    let asked = question.trim();
+    if asked.is_empty() {
+        return Err(AppError::new(ErrorCode::InvalidAiConfig, "请输入问题。"));
+    }
+    let (prepared, truncated) = prepare_context(context, selection);
+    let request = build_chat_request(asked, &prepared, selection, history);
+    let text = exec_chat(client, ready, request, CHAT_MAX_TOKENS).await?;
+    Ok(ChatAnswer { text, truncated })
 }
 
 #[cfg(test)]
@@ -224,7 +447,13 @@ mod tests {
             .timeout(Duration::from_secs(10))
             .build()
             .expect("reqwest client");
-        run_with_client(protocol, &endpoint(port, path), model, key, client).await
+        let ready = ReadyModel {
+            protocol,
+            endpoint: endpoint(port, path),
+            model_id: model.to_string(),
+            api_key: key.to_string(),
+        };
+        run_with_client(&ready, client).await
     }
 
     #[tokio::test]
@@ -415,5 +644,248 @@ mod tests {
             .await
             .expect_err("invalid model");
         assert_eq!(error.code, ErrorCode::InvalidAiConfig);
+    }
+
+    async fn ask(
+        protocol: Protocol,
+        port: u16,
+        question: &str,
+        context: &str,
+        selection: Option<&str>,
+        history: &[ChatTurn],
+    ) -> Result<ChatAnswer, AppError> {
+        let path = if matches!(protocol, Protocol::Gemini) {
+            "v1beta"
+        } else {
+            "v1"
+        };
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .expect("reqwest client");
+        let ready = ReadyModel {
+            protocol,
+            endpoint: endpoint(port, path),
+            model_id: "gpt-5".into(),
+            api_key: "sk-chat-secret".into(),
+        };
+        answer_with_client(client, &ready, question, context, selection, history).await
+    }
+
+    #[test]
+    fn prepare_context_leaves_short_documents_intact() {
+        let text = "# 标题\n正文约束。";
+        let (prepared, truncated) = prepare_context(text, Some("正文约束"));
+        assert!(!truncated);
+        assert_eq!(prepared, text);
+    }
+
+    #[test]
+    fn prepare_context_trims_long_documents_and_keeps_selection_neighborhood() {
+        let mut doc = String::from("# 结构\n");
+        doc.push_str(&"前".repeat(9_000));
+        let selection = "选中段落的唯一标记";
+        doc.push_str(selection);
+        doc.push_str(&"后".repeat(9_000));
+        doc.push_str("TAIL_SENTINEL");
+        assert!(doc.chars().count() > MAX_CHAT_CONTEXT_CHARS);
+
+        let (with_selection, truncated) = prepare_context(&doc, Some(selection));
+        assert!(truncated);
+        assert!(with_selection.starts_with("# 结构\n"), "保留开头结构");
+        assert!(with_selection.contains(selection), "选中段必须保留");
+        assert!(!with_selection.contains("TAIL_SENTINEL"), "远端尾部被裁剪");
+        assert!(
+            with_selection.chars().count() <= MAX_CHAT_CONTEXT_CHARS + 8,
+            "裁剪后长度受预算约束: {}",
+            with_selection.chars().count()
+        );
+        let head_at = with_selection.find("结构").expect("head");
+        let selection_at = with_selection.find(selection).expect("selection");
+        assert!(head_at < selection_at, "裁剪保持原文顺序");
+
+        let (without_selection, truncated) = prepare_context(&doc, None);
+        assert!(truncated);
+        assert!(without_selection.starts_with("# 结构\n"));
+        assert!(!without_selection.contains(selection));
+        assert!(without_selection.chars().count() <= CHAT_HEAD_CHARS);
+    }
+
+    #[test]
+    fn build_chat_request_orders_history_and_marks_selection() {
+        let history = [
+            ChatTurn {
+                role: ChatTurnRole::User,
+                content: "第一问".into(),
+            },
+            ChatTurn {
+                role: ChatTurnRole::Assistant,
+                content: "第一答".into(),
+            },
+        ];
+        let request = build_chat_request("第二问", "正文内容", Some("选中段"), &history);
+        let system = request.system.as_deref().expect("system prompt");
+        assert!(system.contains("正文内容"));
+        assert!(!system.contains("C:\\"));
+        assert_eq!(request.messages.len(), 3);
+        assert_eq!(request.messages[0].content.first_text(), Some("第一问"));
+        assert_eq!(request.messages[1].content.first_text(), Some("第一答"));
+        let final_text = request.messages[2]
+            .content
+            .first_text()
+            .expect("final user turn");
+        assert!(final_text.contains("选中段"));
+        assert!(final_text.contains("第二问"));
+
+        let plain = build_chat_request(" 只问问题 ", "正文", None, &[]);
+        assert_eq!(plain.messages.len(), 1);
+        assert_eq!(plain.messages[0].content.first_text(), Some("只问问题"));
+    }
+
+    #[tokio::test]
+    async fn document_question_sends_context_and_question_for_all_protocols() {
+        let cases = [
+            (
+                Protocol::OpenAi,
+                openai_ok_body(),
+                "POST /v1/chat/completions",
+            ),
+            (
+                Protocol::Anthropic,
+                anthropic_ok_body(),
+                "POST /v1/messages",
+            ),
+            (
+                Protocol::Gemini,
+                gemini_ok_body(),
+                "POST /v1beta/models/gpt-5:generateContent",
+            ),
+        ];
+        let history = [
+            ChatTurn {
+                role: ChatTurnRole::User,
+                content: "上一问".into(),
+            },
+            ChatTurn {
+                role: ChatTurnRole::Assistant,
+                content: "上一答".into(),
+            },
+        ];
+        for (protocol, body, expected_line) in cases {
+            let (port, recorded) = start(vec![(200, body)]);
+            let answer = ask(
+                protocol,
+                port,
+                "这个约束是什么意思？",
+                "文档正文：约束条目。",
+                Some("约束条目"),
+                &history,
+            )
+            .await
+            .expect("chat succeeds");
+            assert_eq!(answer.text, "pong");
+            assert!(!answer.truncated);
+
+            let recorded = recorded.lock().expect("record lock");
+            assert_eq!(recorded.len(), 1);
+            assert!(
+                recorded[0].request_line.starts_with(expected_line),
+                "{protocol:?} 路径: {}",
+                recorded[0].request_line
+            );
+            let request_body = &recorded[0].body;
+            for expected in [
+                "文档正文：约束条目。",
+                "这个约束是什么意思？",
+                "约束条目",
+                "上一问",
+                "上一答",
+            ] {
+                assert!(
+                    request_body.contains(expected),
+                    "{protocol:?} 请求体缺少 {expected}: {request_body}"
+                );
+            }
+            assert!(
+                request_body.contains("2048"),
+                "{protocol:?} 使用问答输出上限: {request_body}"
+            );
+            assert!(
+                !request_body.contains("sk-chat-secret"),
+                "{protocol:?} 请求体不得回显密钥"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn document_question_trims_long_context_and_marks_truncated() {
+        let mut context = String::from("# 标题\n");
+        context.push_str(&"甲".repeat(12_000));
+        context.push_str("KEEP_ME_SELECTION");
+        context.push_str(&"乙".repeat(12_000));
+        context.push_str("TAIL_SENTINEL");
+        let (port, recorded) = start(vec![(200, openai_ok_body())]);
+        let answer = ask(
+            Protocol::OpenAi,
+            port,
+            "总结一下",
+            &context,
+            Some("KEEP_ME_SELECTION"),
+            &[],
+        )
+        .await
+        .expect("chat succeeds");
+        assert!(answer.truncated);
+        let recorded = recorded.lock().expect("record lock");
+        let body = &recorded[0].body;
+        assert!(body.contains("# 标题"));
+        assert!(body.contains("KEEP_ME_SELECTION"));
+        assert!(!body.contains("TAIL_SENTINEL"));
+    }
+
+    #[tokio::test]
+    async fn document_question_errors_map_without_leaking_key_or_upstream_body() {
+        let (port, _) = start(vec![(
+            401,
+            r#"{"error":{"message":"invalid key sk-chat-secret"}}"#.into(),
+        )]);
+        let error = ask(Protocol::OpenAi, port, "问题", "正文", None, &[])
+            .await
+            .expect_err("401 must fail");
+        assert_eq!(error.code, ErrorCode::AiAuthFailed);
+        assert!(!error.message.contains("sk-chat-secret"));
+        assert!(!error.message.contains("invalid key"));
+
+        for status in [400, 404, 422] {
+            let (port, _) = start(vec![(
+                status,
+                r#"{"error":{"message":"model not found"}}"#.into(),
+            )]);
+            let error = ask(Protocol::OpenAi, port, "问题", "正文", None, &[])
+                .await
+                .expect_err("rejected");
+            assert_eq!(error.code, ErrorCode::AiModelRejected, "status {status}");
+        }
+
+        for status in [429, 500, 503] {
+            let (port, _) = start(vec![(status, r#"{"error":"boom"}"#.into())]);
+            let error = ask(Protocol::OpenAi, port, "问题", "正文", None, &[])
+                .await
+                .expect_err("server failure");
+            assert_eq!(error.code, ErrorCode::AiRequestFailed, "status {status}");
+        }
+    }
+
+    #[tokio::test]
+    async fn document_question_rejects_empty_question_before_any_request() {
+        let (port, recorded) = start(vec![]);
+        let error = ask(Protocol::OpenAi, port, "   ", "正文", None, &[])
+            .await
+            .expect_err("empty question");
+        assert_eq!(error.code, ErrorCode::InvalidAiConfig);
+        assert!(recorded.lock().expect("record lock").is_empty());
     }
 }

@@ -166,26 +166,8 @@ async fn model_test_impl(
     store: &PersistenceStore,
     state: &AppState,
 ) -> Result<AiTestResult, AppError> {
-    let (target, protocol) = store
-        .ai_endpoint(true)
-        .ok_or_else(|| AppError::new(ErrorCode::AiNotConfigured, "尚未完成模型配置。"))?;
-    if !target.confirmed {
-        return Err(AppError::new(
-            ErrorCode::AiRequestFailed,
-            "请先确认服务地址。",
-        ));
-    }
-    let key = state
-        .ai_credentials
-        .load(&target.provider_id)
-        .ok_or_else(|| AppError::new(ErrorCode::AiNotConfigured, "尚未保存服务商密钥。"))?;
-    let latency_ms = crate::ai::service::run_dynamic_model_test(
-        protocol,
-        &target.endpoint,
-        &target.model_id,
-        &key,
-    )
-    .await?;
+    let ready = crate::ai::service::resolve_ready_model(store, state)?;
+    let latency_ms = crate::ai::service::run_model_test(&ready).await?;
     Ok(AiTestResult { latency_ms })
 }
 

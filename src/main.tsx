@@ -8,6 +8,7 @@ import {
 } from "./features/settings/appearance";
 import { AppearanceProvider } from "./features/settings/useAppearance";
 import { ReadingWidthProvider } from "./features/settings/useReadingWidth";
+import { ChatDialogProvider } from "./features/chat/ChatDialogContext";
 import { installNativeContextMenuGuard } from "./lib/context-menu";
 import "./styles/app.css";
 
@@ -23,7 +24,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <AppearanceProvider>
       <ReadingWidthProvider>
-        <App />
+        <ChatDialogProvider>
+          <App />
+        </ChatDialogProvider>
       </ReadingWidthProvider>
     </AppearanceProvider>
   </React.StrictMode>,

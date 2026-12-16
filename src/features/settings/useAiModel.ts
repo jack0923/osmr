@@ -16,6 +16,7 @@ import {
 } from "../../api/commands";
 import { errorMessage, isAppError } from "../../lib/errors";
 import type { AiEndpointView, AiProvider } from "../../types/ipc";
+import { announceAiConfigChanged } from "../chat/useAiReadiness";
 import { aiErrorMessage, normalizeApiKeyInput, normalizeModelIdInput } from "./aiModel";
 
 export type AiLoadStatus = "loading" | "ready" | "error";
@@ -65,14 +66,17 @@ export interface AiModelContextValue {
 
 function feedback(error: unknown): string {
   const code = isAppError(error) ? error.code : null;
-  if (code === "AI_REQUEST_FAILED" && isAppError(error) && error.message) return error.message;
+  if (code === "AI_REQUEST_FAILED" && isAppError(error) && error.message)
+    return error.message;
   if (code) {
     const local = aiErrorMessage(code);
     if (local) return local;
   }
   const message = errorMessage(error);
   // 后端 message 优先于通用兜底;未知文案时用通用提示。
-  return message && message !== "操作失败，请稍后重试。" ? message : "操作失败，请稍后重试。";
+  return message && message !== "操作失败，请稍后重试。"
+    ? message
+    : "操作失败，请稍后重试。";
 }
 
 export function useAiModel(): AiModelContextValue {
@@ -160,7 +164,9 @@ export function useAiModel(): AiModelContextValue {
       setModelId(target?.modelId ?? null);
       persisted.current = target;
       desired.current = null;
-      setLoadStatus(catalog.providers.length === 0 && catalog.stale ? "loading" : "ready");
+      setLoadStatus(
+        catalog.providers.length === 0 && catalog.stale ? "loading" : "ready",
+      );
       if (catalog.stale) void refresh(false);
     } catch (error) {
       if (!mounted.current) return;
@@ -191,6 +197,7 @@ export function useAiModel(): AiModelContextValue {
       try {
         await aiConfigSet(latest.providerId, latest.modelId);
         persisted.current = latest;
+        announceAiConfigChanged();
         if (mounted.current) setSaveError(null);
       } catch (error) {
         if (mounted.current) setSaveError(feedback(error));
@@ -243,6 +250,7 @@ export function useAiModel(): AiModelContextValue {
       if (providerId === null) return false;
       try {
         const result = await aiKeySet(providerId, normalized);
+        announceAiConfigChanged();
         if (!mounted.current) return true;
         setConfiguredProviders((previous) =>
           previous.includes(providerId) ? previous : [...previous, providerId],
@@ -266,10 +274,9 @@ export function useAiModel(): AiModelContextValue {
     } catch {
       // 删除幂等;即使 IPC 失败,本地状态仍复位,下次重试再看后端。
     }
+    announceAiConfigChanged();
     if (!mounted.current) return;
-    setConfiguredProviders((previous) =>
-      previous.filter((id) => id !== providerId),
-    );
+    setConfiguredProviders((previous) => previous.filter((id) => id !== providerId));
     setSessionOnly(false);
     invalidateTest();
   }, [providerId, invalidateTest]);
@@ -284,7 +291,11 @@ export function useAiModel(): AiModelContextValue {
         const target = await aiEndpointGet(true);
         if (!mounted.current) return;
         const expected = desired.current ?? persisted.current;
-        if (!expected || target.providerId !== expected.providerId || target.modelId !== expected.modelId) {
+        if (
+          !expected ||
+          target.providerId !== expected.providerId ||
+          target.modelId !== expected.modelId
+        ) {
           throw new Error("模型配置尚未保存，请重试。");
         }
         if (!target.confirmed) {
@@ -316,7 +327,8 @@ export function useAiModel(): AiModelContextValue {
           await saveQueue.current;
           const target = await aiEndpointGet(false);
           if (!mounted.current) return;
-          if (target.providerId !== providerId) throw new Error("模型配置尚未保存，请重试。");
+          if (target.providerId !== providerId)
+            throw new Error("模型配置尚未保存，请重试。");
           if (!target.confirmed) {
             setEndpointForModel(false);
             setEndpointPending(target);
@@ -341,6 +353,7 @@ export function useAiModel(): AiModelContextValue {
     void (async () => {
       try {
         await aiEndpointConfirm(endpointForModel, target);
+        announceAiConfigChanged();
         if (!endpointForModel) {
           setTestStatus("idle");
           await refresh(true);

@@ -4,6 +4,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AiCatalogView,
+  AiChatAnswer,
+  AiChatAskRequest,
   AiConfigView,
   AiEndpointView,
   AiKeySaveResult,
@@ -224,6 +226,16 @@ export function aiKeyClear(providerId: string): Promise<void> {
 /** 连接测试:发送一次固定问候,仅验证地址、密钥与模型可用。 */
 export function aiModelTest(): Promise<AiTestResult> {
   return invoke<AiTestResult>("ai_model_test");
+}
+
+/** 文档问答:经 Rust 后端发送正文上下文、选中段与历史消息。 */
+export function aiChatAsk(request: AiChatAskRequest): Promise<AiChatAnswer> {
+  return invoke<AiChatAnswer>("ai_chat_ask", {
+    question: request.question,
+    context: request.context,
+    selection: request.selection,
+    history: request.history,
+  });
 }
 
 /** 更新状态快照:当前版本、通道与状态机阶段(自动/手动检查共用)。 */

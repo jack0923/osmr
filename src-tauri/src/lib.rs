@@ -87,6 +87,7 @@ pub fn run() {
             commands::ai_dynamic::ai_endpoint_get,
             commands::ai_dynamic::ai_endpoint_confirm,
             commands::ai_dynamic::ai_model_test,
+            commands::ai_chat::ai_chat_ask,
             commands::document::read_document,
             commands::document::begin_edit,
             commands::document::save_document,
