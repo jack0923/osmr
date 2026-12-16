@@ -3,7 +3,7 @@
 // 会话只存在于内存，不写入 localStorage。
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { aiChatAsk } from "../../api/commands";
+import { aiChatAsk, renderMarkdownInline } from "../../api/commands";
 import { errorMessage, isAppError } from "../../lib/errors";
 import type { AiChatMessage } from "../../types/ipc";
 import { aiErrorMessage } from "../settings/aiModel";
@@ -12,6 +12,8 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  /** 助手回答经内联安全渲染后的 HTML；缺失时回退纯文本呈现。 */
+  html?: string;
   /** 助手消息为可读失败提示（可重试）。 */
   error?: boolean;
   /** 后端返回上下文被裁剪。 */
@@ -63,6 +65,8 @@ export function useDocumentChat({
   const completed = useRef<AiChatMessage[]>([]);
   const inFlightRef = useRef(false);
   const messageSeq = useRef(0);
+  // 按回答内容缓存渲染后的 HTML；文档切换时随会话一并清空。
+  const renderCache = useRef(new Map<string, string | null>());
   const contentRef = useRef(content);
   contentRef.current = content;
   const previousDocument = useRef(documentId);
@@ -83,6 +87,7 @@ export function useDocumentChat({
     activeDocument.current = documentId;
     generation.current += 1;
     completed.current = [];
+    renderCache.current.clear();
     inFlightRef.current = false;
     setMessages([]);
     setFailed(null);
@@ -129,6 +134,22 @@ export function useDocumentChat({
             history,
           });
           if (!mounted.current || generation.current !== runGeneration) return;
+          let html: string | undefined;
+          const cache = renderCache.current;
+          const cached = cache.get(answer.text);
+          if (cached !== undefined) {
+            html = cached ?? undefined;
+          } else {
+            try {
+              const rendered = await renderMarkdownInline(answer.text);
+              cache.set(answer.text, rendered.html);
+              html = rendered.html;
+            } catch {
+              // 渲染失败不阻断对话：回退纯文本呈现。
+              cache.set(answer.text, null);
+            }
+          }
+          if (!mounted.current || generation.current !== runGeneration) return;
           completed.current = [
             ...history,
             { role: "user", content: question },
@@ -141,6 +162,7 @@ export function useDocumentChat({
               id: `assistant-${messageSeq.current}`,
               role: "assistant",
               content: answer.text,
+              html,
               truncated: answer.truncated,
             },
           ]);

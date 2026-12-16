@@ -307,9 +307,10 @@ describe("visual-style reading layout", () => {
     css,
     /\.document-view\[data-reading-width="full"\]\s*\{/,
   ).body;
+  const sheetBlock = findBlock(css, /(?:^|\n)\.document-sheet\s*\{/).body;
   const paperBlock = findBlock(
     css,
-    /\.document-view\s*>\s*\.markdown-body\s*\{/,
+    /\.document-sheet\s*>\s*\.markdown-body\s*\{/,
   ).body;
   const yamlBlock = findBlock(
     css,
@@ -339,7 +340,8 @@ describe("visual-style reading layout", () => {
     expect(comfortable).toBeGreaterThan(0);
     expect(wide).toBeGreaterThan(comfortable);
     expect(fullBlock).toMatch(/--reading-width\s*:\s*calc\(100% - 56px\)/);
-    expect(paperBlock).toMatch(/width\s*:\s*var\(--reading-width\)/);
+    expect(sheetBlock).toMatch(/width\s*:\s*var\(--reading-width\)/);
+    expect(paperBlock).toMatch(/border-top\s*:\s*3px\s+solid\s+var\(--role-primary\)/);
   });
 
   it("keeps YAML on the full-width measure", () => {

@@ -58,6 +58,13 @@ pub fn render_document_remote(
     }))
 }
 
+/// Render standalone Markdown (e.g. an AI answer) to sanitized HTML without
+/// touching the filesystem: images are dropped (alt text kept) and only
+/// http(s) links keep a working href.
+pub fn render_inline(source: &str) -> String {
+    render_with_image_placeholders(source, |_| None)
+}
+
 /// 共享的解析、图片改写与净化管线;`placeholder` 决定图片目标是否保留。
 fn render_with_image_placeholders<F>(source: &str, placeholder: F) -> String
 where

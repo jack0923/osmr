@@ -4,12 +4,14 @@ import type { AiChatAnswer } from "../src/types/ipc";
 
 vi.mock("../src/api/commands", () => ({
   aiChatAsk: vi.fn(),
+  renderMarkdownInline: vi.fn(),
 }));
 
-import { aiChatAsk } from "../src/api/commands";
+import { aiChatAsk, renderMarkdownInline } from "../src/api/commands";
 import { useDocumentChat } from "../src/features/chat/useDocumentChat";
 
 const ask = vi.mocked(aiChatAsk);
+const renderInline = vi.mocked(renderMarkdownInline);
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -27,6 +29,9 @@ function docOne() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  renderInline.mockImplementation(async (content: string) => ({
+    html: `<p>${content}</p>`,
+  }));
 });
 
 describe("useDocumentChat", () => {
@@ -157,6 +162,38 @@ describe("useDocumentChat", () => {
       "assistant",
     ]);
     expect(result.current.canRetry).toBe(false);
+  });
+
+  it("renders assistant answers to HTML, caches by content and falls back on failure", async () => {
+    ask.mockResolvedValueOnce({ text: "**重点**", truncated: false });
+    const { result } = renderHook(() => useDocumentChat(docOne()));
+
+    act(() => {
+      result.current.send("第一问");
+    });
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    expect(result.current.messages[1].html).toBe("<p>**重点**</p>");
+    expect(renderInline).toHaveBeenCalledWith("**重点**");
+
+    // 同一回答内容再次出现时复用缓存，不重复请求渲染。
+    ask.mockResolvedValueOnce({ text: "**重点**", truncated: false });
+    act(() => {
+      result.current.send("第二问");
+    });
+    await waitFor(() => expect(result.current.messages).toHaveLength(4));
+    expect(renderInline).toHaveBeenCalledTimes(1);
+    expect(result.current.messages[3].html).toBe("<p>**重点**</p>");
+
+    // 渲染失败不阻断对话：保留纯文本内容，html 缺失。
+    ask.mockResolvedValueOnce({ text: "纯文本", truncated: false });
+    renderInline.mockRejectedValueOnce(new Error("render failed"));
+    act(() => {
+      result.current.send("第三问");
+    });
+    await waitFor(() => expect(result.current.messages).toHaveLength(6));
+    expect(result.current.messages[5].content).toBe("纯文本");
+    expect(result.current.messages[5].html).toBeUndefined();
+    expect(result.current.inFlight).toBe(false);
   });
 
   it("drops a late response after switching documents and resets the session", async () => {

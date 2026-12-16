@@ -2,7 +2,7 @@
 //! view and the editing preview.
 
 use crate::error::{AppError, ErrorCode};
-use crate::markdown::{render_document, render_document_remote};
+use crate::markdown::{render_document, render_document_remote, render_inline};
 use crate::security::path_guard::{ensure_markdown_extension, resolve_file_in_workspace};
 use crate::state::AppState;
 use serde::Serialize;
@@ -56,4 +56,17 @@ pub fn render_markdown(
     content: String,
 ) -> Result<RenderResponse, AppError> {
     render_markdown_impl(state.inner(), path, content)
+}
+
+/// Render inline Markdown text (e.g. an AI answer) to sanitized HTML.
+/// Accepts plain text only and never touches the filesystem.
+pub fn render_markdown_inline_impl(content: &str) -> RenderResponse {
+    RenderResponse {
+        html: render_inline(content),
+    }
+}
+
+#[tauri::command]
+pub fn render_markdown_inline(content: String) -> RenderResponse {
+    render_markdown_inline_impl(&content)
 }

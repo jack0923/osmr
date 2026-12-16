@@ -19,6 +19,10 @@ const CHAT_DIALOG_TSX = readFileSync(
   join(ROOT, "src", "components", "AiChatDialog.tsx"),
   "utf8",
 );
+const RENDER_RS = readFileSync(
+  join(ROOT, "src-tauri", "src", "commands", "render.rs"),
+  "utf8",
+);
 
 function handlerList(source: string): string {
   const match = /generate_handler!\s*\[([\s\S]*?)\]/.exec(source);
@@ -76,5 +80,19 @@ describe("document AI chat command registration", () => {
       expect(source).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|plugin-http/);
     }
     expect(CHAT_HOOK_TS).not.toMatch(/localStorage\.|window\.localStorage/);
+  });
+
+  it("registers render_markdown_inline as a text-only command without path access", () => {
+    const handlers = handlerList(LIB_RS);
+    expect(handlers).toContain("commands::render::render_markdown_inline");
+    expect(COMMANDS_TS).toContain('invoke<RenderResponse>("render_markdown_inline"');
+
+    const signature =
+      /pub fn render_markdown_inline\s*\(([\s\S]*?)\)\s*->/.exec(RENDER_RS);
+    if (!signature) throw new Error("render_markdown_inline signature not found");
+    expect(signature[1].trim()).toBe("content: String");
+    expect(RENDER_RS).not.toContain("std::fs");
+    expect(CHAT_DIALOG_TSX).not.toContain("position: fixed");
+    expect(CHAT_HOOK_TS).toContain("renderMarkdownInline");
   });
 });

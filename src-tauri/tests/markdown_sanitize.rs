@@ -170,3 +170,51 @@ fn remote_render_at_root_keeps_root_relative_paths() {
     let html = render_document_remote("![x](img/a.png)", "/note.md", "/").expect("render");
     assert!(html.contains("data-local-image=\"img/a.png\""), "{html}");
 }
+
+#[test]
+fn inline_render_keeps_code_heading_and_list_structure() {
+    use osmr_lib::markdown::render_inline;
+
+    let html = render_inline("## 小标题\n\n- 第一项\n- 第二项\n\n```rust\nfn main() {}\n```");
+    assert!(html.contains("<h2>小标题</h2>"), "{html}");
+    assert!(html.contains("<ul>"), "{html}");
+    assert!(html.contains("<li>第一项</li>"), "{html}");
+    assert!(html.contains("<pre><code"), "{html}");
+}
+
+#[test]
+fn inline_render_sanitizes_scripts_and_drops_images() {
+    use osmr_lib::markdown::render_inline;
+
+    let html = render_inline(
+        "<script>alert('xss')</script>\n\n<img src=\"https://example.com/a.png\" onerror=\"alert(1)\">\n\n![远程](https://example.com/b.png)\n\n![本地](assets/x.png)\n\n[外链](https://example.com)\n\n[坏链](javascript:alert(1))",
+    );
+    assert!(!html.contains("<script"), "script leaked: {html}");
+    assert!(!html.contains("onerror"), "event handler leaked: {html}");
+    assert!(
+        !html.contains("javascript:"),
+        "javascript URL leaked: {html}"
+    );
+    // Markdown images collapse to alt text; raw <img> keeps no loadable src.
+    assert!(!html.contains("src="), "no src attribute: {html}");
+    assert!(!html.contains("a.png"), "remote image dropped: {html}");
+    assert!(!html.contains("b.png"), "remote image dropped: {html}");
+    assert!(
+        !html.contains("assets/x.png"),
+        "local image dropped: {html}"
+    );
+    assert!(html.contains("远程"), "alt kept: {html}");
+    assert!(html.contains("本地"), "alt kept: {html}");
+    assert!(html.contains(r#"href="https://example.com""#), "{html}");
+}
+
+#[test]
+fn inline_render_command_takes_only_text_and_touches_no_path() {
+    use osmr_lib::commands::render::{RenderResponse, render_markdown_inline};
+
+    // Type-level assertion: the command signature accepts a single String
+    // and returns RenderResponse (no State, path, or workspace argument).
+    let command: fn(String) -> RenderResponse = render_markdown_inline;
+    let response = command("**加粗**".to_string());
+    assert!(response.html.contains("<strong>加粗</strong>"));
+}

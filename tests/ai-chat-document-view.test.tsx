@@ -18,6 +18,7 @@ vi.mock("../src/api/commands", () => ({
   aiEndpointGet: vi.fn(),
   aiChatAsk: vi.fn(),
   aiCatalogRefresh: vi.fn(),
+  renderMarkdownInline: vi.fn(),
   translationLookup: vi.fn(),
   translationTranslate: vi.fn(),
 }));
@@ -28,13 +29,8 @@ vi.mock("../src/components/MarkdownEditor", () => ({
 
 import * as commands from "../src/api/commands";
 import { DocumentView } from "../src/components/DocumentView";
-import { AiChatDialog } from "../src/components/AiChatDialog";
 import { ToastHost } from "../src/components/ToastHost";
-import { ChatDialogProvider } from "../src/features/chat/ChatDialogContext";
 import { ReadingWidthProvider } from "../src/features/settings/useReadingWidth";
-
-// 避免未使用告警：确认组件已通过 DocumentView 渲染。
-void AiChatDialog;
 
 const DOC: DocumentContent = {
   path: "/ws/doc.md",
@@ -110,12 +106,10 @@ function baseProps(overrides: Partial<Props> = {}): Props {
 
 function viewElement(overrides: Partial<Props> = {}) {
   return (
-    <ChatDialogProvider>
-      <ReadingWidthProvider>
-        <ToastHost />
-        <DocumentView {...baseProps(overrides)} />
-      </ReadingWidthProvider>
-    </ChatDialogProvider>
+    <ReadingWidthProvider>
+      <ToastHost />
+      <DocumentView {...baseProps(overrides)} />
+    </ReadingWidthProvider>
   );
 }
 
@@ -150,6 +144,18 @@ function selectText(node: Node) {
   selection.addRange(range);
 }
 
+function docArticle(name: string): HTMLElement {
+  const node = document.querySelector<HTMLElement>(
+    `article[aria-label="文档内容：${name}"]`,
+  );
+  if (!node) throw new Error(`document article not found: ${name}`);
+  return node;
+}
+
+function chatView(): HTMLElement {
+  return screen.getByTestId("ai-chat-view");
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   dismissToast();
@@ -158,23 +164,47 @@ beforeEach(() => {
     text: "回答",
     truncated: false,
   });
+  vi.mocked(commands.renderMarkdownInline).mockResolvedValue({
+    html: "<p>回答</p>",
+  });
 });
 
 describe("document AI chat entry", () => {
-  it("opens the floating dialog from the title button only after readiness check", async () => {
+  it("switches the reading sheet into an in-place chat view from the title button", async () => {
     mockReady();
     renderView();
     await settleReady();
 
     expect(commands.aiChatAsk).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(chatView()).toHaveAttribute("hidden");
+    const tabs = screen.getByRole("tablist", { name: "阅读视图" });
+    expect(tabs).toBeInTheDocument();
+    expect(tabs).toHaveAttribute("aria-orientation", "horizontal");
+    expect(screen.getByRole("tab", { name: "原文" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "AI提问" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "问文档" }));
-    const dialog = await screen.findByRole("dialog", { name: "文档问答" });
-    expect(dialog).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "AI提问" }));
+
+    await waitFor(() => expect(chatView()).not.toHaveAttribute("hidden"));
+    expect(screen.getByRole("tab", { name: "原文" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+    expect(screen.getByRole("tab", { name: "AI提问" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(docArticle("doc.md")).toHaveAttribute("hidden");
     expect(
-      within(dialog).getByText("提问会将当前文档内容发送给所选模型服务商。"),
+      within(chatView()).getByText("提问会将当前文档内容发送给所选模型服务商。"),
     ).toBeInTheDocument();
     expect(commands.aiChatAsk).not.toHaveBeenCalled();
     expect(commands.aiCatalogRefresh).not.toHaveBeenCalled();
@@ -191,11 +221,15 @@ describe("document AI chat entry", () => {
     await flushMicrotasks();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "问文档" }));
+    await user.click(screen.getByRole("tab", { name: "AI提问" }));
     expect(
       await screen.findByText("请先在设置中完成模型配置后再提问。"),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "AI提问" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+    expect(chatView()).toHaveAttribute("hidden");
     expect(commands.aiChatAsk).not.toHaveBeenCalled();
     expect(commands.aiEndpointGet).not.toHaveBeenCalled();
   });
@@ -210,11 +244,11 @@ describe("document AI chat entry", () => {
     await settleReady();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "问文档" }));
+    await user.click(screen.getByRole("tab", { name: "AI提问" }));
     expect(
       await screen.findByText("请先在设置中确认模型服务端点后再提问。"),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(chatView()).toHaveAttribute("hidden");
     expect(commands.aiChatAsk).not.toHaveBeenCalled();
   });
 
@@ -223,7 +257,8 @@ describe("document AI chat entry", () => {
     const { rerender } = renderView({ document: YAML_DOC, html: "" });
     await flushMicrotasks();
 
-    expect(screen.queryByRole("button", { name: "问文档" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "阅读视图" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ai-chat-view")).not.toBeInTheDocument();
     fireEvent.contextMenu(
       screen.getByRole("article", { name: "文档内容：config.yaml" }),
     );
@@ -236,7 +271,8 @@ describe("document AI chat entry", () => {
 
     rerender(viewElement({ mode: "editing" }));
     await flushMicrotasks();
-    expect(screen.queryByRole("button", { name: "问文档" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "阅读视图" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ai-chat-view")).not.toBeInTheDocument();
     fireEvent.contextMenu(screen.getByTestId("editor-host"));
     await screen.findByRole("menu");
     expect(screen.getAllByRole("menuitem")).toHaveLength(4);
@@ -260,7 +296,7 @@ describe("document AI chat entry", () => {
     expect(screen.queryByRole("menuitem", { name: "问 AI" })).not.toBeInTheDocument();
   });
 
-  it("opens the dialog from the context menu with the selection emphasized", async () => {
+  it("enters the chat view from the context menu with the selection emphasized and renders answer HTML", async () => {
     mockReady();
     renderView();
     await settleReady();
@@ -283,13 +319,13 @@ describe("document AI chat entry", () => {
     expect(askItem).not.toHaveAttribute("data-disabled");
     fireEvent.click(askItem);
 
-    const dialog = await screen.findByRole("dialog", { name: "文档问答" });
-    expect(within(dialog).getByText("本轮重点：")).toBeInTheDocument();
-    expect(within(dialog).getByText("hi")).toBeInTheDocument();
+    expect(chatView()).not.toHaveAttribute("hidden");
+    expect(within(chatView()).getByText("本轮重点：")).toBeInTheDocument();
+    expect(within(chatView()).getByText("hi")).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.type(within(dialog).getByLabelText("输入问题"), "这是什么意思？");
-    await user.click(within(dialog).getByRole("button", { name: "发送" }));
+    await user.type(within(chatView()).getByLabelText("输入问题"), "这是什么意思？");
+    await user.click(within(chatView()).getByRole("button", { name: "发送" }));
     await waitFor(() =>
       expect(commands.aiChatAsk).toHaveBeenCalledWith({
         question: "这是什么意思？",
@@ -298,47 +334,65 @@ describe("document AI chat entry", () => {
         history: [],
       }),
     );
-    expect(await within(dialog).findByText("回答")).toBeInTheDocument();
+    expect(await within(chatView()).findByText("回答")).toBeInTheDocument();
+    expect(chatView().querySelector(".ai-chat-answer p")).not.toBeNull();
     expect(
       JSON.stringify(vi.mocked(commands.aiChatAsk).mock.calls[0][0]),
     ).not.toContain("doc.md");
   });
 
-  it("keeps dialog position across documents while resetting the conversation", async () => {
+  it("keeps answer links on the controlled external opener", async () => {
     mockReady();
-    vi.mocked(commands.aiChatAsk).mockResolvedValueOnce({
-      text: "第一份文档的回答",
-      truncated: false,
+    vi.mocked(commands.renderMarkdownInline).mockResolvedValueOnce({
+      html: '<p><a href="https://example.com/doc">参考</a></p>',
     });
-    const { rerender } = renderView();
+    const onOpenExternal = vi.fn();
+    renderView({ onOpenExternal });
     await settleReady();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "问文档" }));
-    const dialog = await screen.findByRole("dialog", { name: "文档问答" });
-    await user.type(within(dialog).getByLabelText("输入问题"), "第一问");
-    await user.click(within(dialog).getByRole("button", { name: "发送" }));
-    expect(await within(dialog).findByText("第一份文档的回答")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "AI提问" }));
+    await waitFor(() => expect(chatView()).not.toHaveAttribute("hidden"));
+    await user.type(within(chatView()).getByLabelText("输入问题"), "链接");
+    await user.click(within(chatView()).getByRole("button", { name: "发送" }));
+    const link = await within(chatView()).findByRole("link", { name: "参考" });
+    await user.click(link);
+    expect(onOpenExternal).toHaveBeenCalledWith("https://example.com/doc");
+  });
 
-    const header = within(dialog)
-      .getByText("文档问答")
-      .closest("header") as HTMLElement;
-    fireEvent.pointerDown(header, {
-      button: 0,
-      pointerId: 1,
-      clientX: 0,
-      clientY: 0,
-    });
-    fireEvent.pointerMove(header, {
-      pointerId: 1,
-      clientX: 100,
-      clientY: 50,
-    });
-    fireEvent.pointerUp(header, { pointerId: 1 });
-    const left = dialog.style.left;
-    const top = dialog.style.top;
-    expect(left).toBe("116px");
-    expect(top).toBe("66px");
+  it("toggles between original and chat view, preserves reading position and resets per document", async () => {
+    mockReady();
+    const { rerender } = renderView();
+    await settleReady();
+    const article = docArticle("doc.md");
+    article.scrollTop = 180;
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: "AI提问" }));
+    await waitFor(() => expect(chatView()).not.toHaveAttribute("hidden"));
+    expect(article).toHaveAttribute("hidden");
+    expect(screen.getByRole("tab", { name: "AI提问" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    await user.type(within(chatView()).getByLabelText("输入问题"), "第一问");
+    await user.click(within(chatView()).getByRole("button", { name: "发送" }));
+    expect(await within(chatView()).findByText("回答")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "原文" }));
+    expect(article).not.toHaveAttribute("hidden");
+    expect(chatView()).toHaveAttribute("hidden");
+    expect(article.scrollTop).toBe(180);
+    expect(screen.getByRole("tab", { name: "原文" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    await user.click(screen.getByRole("tab", { name: "AI提问" }));
+    await waitFor(() => expect(chatView()).not.toHaveAttribute("hidden"));
+    expect(within(chatView()).getByText("回答")).toBeInTheDocument();
+    expect(within(chatView()).getByText("第一问")).toBeInTheDocument();
 
     rerender(
       viewElement({
@@ -347,17 +401,27 @@ describe("document AI chat entry", () => {
         editorText: DOC_TWO.content,
       }),
     );
+    // 切换文档后回到原文，不自动显示问答视图；书签仍在但选中原文。
+    const nextArticle = docArticle("doc2.md");
+    expect(nextArticle).not.toHaveAttribute("hidden");
+    expect(chatView()).toHaveAttribute("hidden");
+    const tabs = screen.getByRole("tablist", { name: "阅读视图" });
+    expect(tabs).toBeInTheDocument();
+    expect(tabs).toHaveAttribute("aria-orientation", "horizontal");
+    expect(screen.getByRole("tab", { name: "原文" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "AI提问" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
 
-    const nextDialog = await screen.findByRole("dialog", { name: "文档问答" });
-    expect(within(nextDialog).queryByText("第一份文档的回答")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "AI提问" }));
+    await waitFor(() => expect(chatView()).not.toHaveAttribute("hidden"));
+    expect(within(chatView()).queryByText("回答")).not.toBeInTheDocument();
     expect(
-      within(nextDialog).getByText("就当前文档提问，可连续追问。"),
-    ).toBeInTheDocument();
-    expect(nextDialog.style.left).toBe(left);
-    expect(nextDialog.style.top).toBe(top);
-    // 悬浮层存在时正文仍在原位置可访问，不进入文档布局流。
-    expect(
-      screen.getByRole("article", { name: "文档内容：doc2.md" }),
+      within(chatView()).getByText("就当前文档提问，可连续追问。"),
     ).toBeInTheDocument();
   });
 });

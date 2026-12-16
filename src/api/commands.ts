@@ -137,6 +137,11 @@ export function renderMarkdown(path: string, content: string): Promise<RenderRes
   return invoke<RenderResponse>("render_markdown", { path, content });
 }
 
+/** 把内联 Markdown 文本(如助手回答)渲染为安全 HTML;不触碰文件系统。 */
+export function renderMarkdownInline(content: string): Promise<RenderResponse> {
+  return invoke<RenderResponse>("render_markdown_inline", { content });
+}
+
 export function readImage(path: string): Promise<ImageData> {
   return invoke<ImageData>("read_image", { path });
 }

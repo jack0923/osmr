@@ -230,6 +230,7 @@ export function DocumentView({
   const [showSaved, setShowSaved] = useState(false);
   const [readingSelection, setReadingSelection] = useState("");
   const [editorHasSelection, setEditorHasSelection] = useState(false);
+  const [chatPane, setChatPane] = useState<"original" | "chat">("original");
   const editorActionsRef = useRef<EditorActions | null>(null);
   const { width: readingWidth, setWidth: setReadingWidth } = useReadingWidth();
   const widthAnchorRef = useRef<WidthAnchor | null>(null);
@@ -247,8 +248,15 @@ export function DocumentView({
     documentId: chatEligible ? `${doc.path}|${doc.hash}` : null,
     content: doc.content,
   });
-  const [chatOpen, setChatOpen] = useState(false);
   const [chatSelection, setChatSelection] = useState<string | null>(null);
+
+  // 切换文档时回到原文，渲染阶段同步调整避免闪一帧。
+  const [activeDocumentPath, setActiveDocumentPath] = useState(doc.path);
+  if (activeDocumentPath !== doc.path) {
+    setActiveDocumentPath(doc.path);
+    setChatPane("original");
+    setChatSelection(null);
+  }
 
   // 现场上报与还原共用最新回调,避免重订阅监听。
   const onReadingProgressRef = useRef(onReadingProgress);
@@ -260,6 +268,13 @@ export function DocumentView({
   pendingRestoreRef.current =
     restore && appliedRestoreRef.current !== restore ? restore : null;
   const anchorStopRef = useRef<(() => void) | null>(null);
+  /** 进入问答视图前的原文滚动现场；切回原文时恢复。 */
+  const chatReturnRef = useRef<{
+    docPath: string;
+    scrollTop: number;
+    element: Element | null;
+    offset: number;
+  } | null>(null);
 
   const handleCopyPath = async () => {
     const copied = await copyText(doc.relativePath);
@@ -276,12 +291,36 @@ export function DocumentView({
     if (chatEligible) void checkAiReadiness();
   };
 
-  /** 标题区「问文档」：就绪则打开对话框，未就绪给出引导提示且不发起请求。 */
+  /** 记录原文当前滚动现场，供切回原文时恢复。 */
+  const captureReturnAnchor = () => {
+    const container = readonlyRef.current;
+    if (!container) return;
+    const containerTop = container.getBoundingClientRect().top;
+    const element =
+      Array.from(container.children).find(
+        (child) => child.getBoundingClientRect().bottom > containerTop,
+      ) ?? null;
+    chatReturnRef.current = {
+      docPath: doc.path,
+      scrollTop: container.scrollTop,
+      element,
+      offset: element ? element.getBoundingClientRect().top - containerTop : 0,
+    };
+  };
+
+  /** 切换到互斥的问答视图，并保留原文阅读位置。 */
+  const enterChat = () => {
+    if (chatPane === "chat") return;
+    captureReturnAnchor();
+    setChatPane("chat");
+  };
+
+  /** 书签「AI提问」：就绪则进入问答视图，未就绪给出引导提示且不发起请求。 */
   const handleOpenChat = async () => {
     const state = await checkAiReadiness();
     if (state === "ready") {
       setChatSelection(null);
-      setChatOpen(true);
+      enterChat();
       return;
     }
     notify({ kind: "danger", message: readinessGuidance(state) });
@@ -292,21 +331,40 @@ export function DocumentView({
     const selection = readingSelection.trim();
     if (!selection) return;
     setChatSelection(selection);
-    setChatOpen(true);
+    enterChat();
   };
 
-  // 离开 Markdown 只读态（进入编辑或切到 YAML）时不保留问答入口与对话框。
+  // 离开 Markdown 只读态（进入编辑或切到 YAML）时回到原文。
   useEffect(() => {
     if (chatEligible) return;
-    setChatOpen(false);
+    setChatPane("original");
     setChatSelection(null);
   }, [chatEligible]);
 
-  // 切换文档时清空上一文档遗留的选中段重点，并刷新就绪状态。
+  // 切换文档时刷新就绪状态（视图状态已在渲染阶段同步重置）。
   useEffect(() => {
-    setChatSelection(null);
     if (chatEligible) void checkAiReadiness();
   }, [doc.path, chatEligible, checkAiReadiness]);
+
+  // 切回原文时在同一布局帧恢复离开前的滚动位置与首块锚点，避免跳变。
+  useLayoutEffect(() => {
+    if (chatPane !== "original") return;
+    const pending = chatReturnRef.current;
+    if (!pending) return;
+    chatReturnRef.current = null;
+    if (pending.docPath !== doc.path) return;
+    const container = readonlyRef.current;
+    if (!container) return;
+    container.scrollTop = pending.scrollTop;
+    if (pending.element && pending.element.isConnected) {
+      const containerTop = container.getBoundingClientRect().top;
+      const delta =
+        pending.element.getBoundingClientRect().top -
+        containerTop -
+        pending.offset;
+      if (delta !== 0) container.scrollTop += delta;
+    }
+  }, [chatPane, doc.path]);
 
   const handleCopySelection = async () => {
     if (!readingSelection) return;
@@ -466,6 +524,7 @@ export function DocumentView({
   // 上报,文档打开时立即上报;编辑模式不挂监听;恢复应用前不产生任何上报。
   useEffect(() => {
     if (mode !== "readonly") return;
+    if (chatPane !== "original") return;
     const container = readonlyRef.current;
     if (!container) return;
 
@@ -501,19 +560,23 @@ export function DocumentView({
       container.removeEventListener("scroll", onScroll);
       document.removeEventListener("selectionchange", onSelectionChange);
     };
-  }, [doc.path, mode]);
+  }, [doc.path, mode, chatPane]);
 
   // 切换工作区前的同步捕获入口:此刻的 DOM 即离开时的现场。
   const captureReading = useCallback((): ReadingPosition | null => {
-    const container = readonlyRef.current;
-    if (mode !== "readonly" || !container || pendingRestoreRef.current) {
-      return null;
+    if (mode !== "readonly") return null;
+    if (chatPane === "chat") {
+      const saved = chatReturnRef.current;
+      if (!saved || saved.docPath !== doc.path) return null;
+      return { scrollTop: Math.round(saved.scrollTop), selection: null };
     }
+    const container = readonlyRef.current;
+    if (!container || pendingRestoreRef.current) return null;
     return {
       scrollTop: Math.round(container.scrollTop),
       selection: captureSelectionOffsets(container, window.getSelection()),
     };
-  }, [mode]);
+  }, [mode, chatPane, doc.path]);
 
   useEffect(() => {
     if (!captureRef) return;
@@ -523,7 +586,7 @@ export function DocumentView({
     };
   }, [captureRef, captureReading]);
 
-  const handleContentClick = (event: MouseEvent<HTMLDivElement>) => {
+  const handleContentClick = (event: MouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement | null;
     const anchor = target?.closest("a");
     if (!anchor) return;
@@ -592,13 +655,6 @@ export function DocumentView({
                 onShowOriginal={translation.showOriginal}
                 onShowTranslated={translation.showTranslated}
               />
-              <button
-                type="button"
-                className="button ghost"
-                onClick={() => void handleOpenChat()}
-              >
-                问文档
-              </button>
             </div>
           ) : null}
           {mode === "readonly" && doc.kind !== "yaml" && onEdit ? (
@@ -657,26 +713,70 @@ export function DocumentView({
           />
         </ContextMenu.Root>
       ) : mode === "readonly" ? (
-        <ContextMenu.Root onOpenChange={handleReadingMenuOpenChange}>
-          <ContextMenu.Trigger asChild>
-            <article
-              ref={readonlyRef}
-              tabIndex={-1}
-              className="markdown-body"
-              aria-label={`文档内容：${doc.relativePath}`}
-              onClick={handleContentClick}
-              dangerouslySetInnerHTML={{ __html: html }}
+        <div className="document-sheet">
+          <div
+            className="reading-bookmarks"
+            role="tablist"
+            aria-label="阅读视图"
+            aria-orientation="horizontal"
+          >
+            <button
+              type="button"
+              role="tab"
+              className="reading-bookmark"
+              aria-selected={chatPane === "original"}
+              onClick={() => setChatPane("original")}
+            >
+              原文
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className="reading-bookmark"
+              aria-selected={chatPane === "chat"}
+              onClick={() => {
+                if (chatPane !== "chat") void handleOpenChat();
+              }}
+            >
+              AI提问
+            </button>
+          </div>
+          <ContextMenu.Root onOpenChange={handleReadingMenuOpenChange}>
+            <ContextMenu.Trigger asChild>
+              <article
+                ref={readonlyRef}
+                tabIndex={-1}
+                className="markdown-body"
+                aria-label={`文档内容：${doc.relativePath}`}
+                hidden={chatPane === "chat"}
+                onClick={handleContentClick}
+                dangerouslySetInnerHTML={{ __html: html }}
+              />
+            </ContextMenu.Trigger>
+            <ReadingMenuContent
+              canCopy={readingSelection.length > 0}
+              onCopy={() => void handleCopySelection()}
+              onSelectAll={handleSelectAllReading}
+              onClosed={() => readonlyRef.current?.focus()}
+              onAskAi={aiReady ? handleAskAi : undefined}
+              canAskAi={readingSelection.trim().length > 0}
             />
-          </ContextMenu.Trigger>
-          <ReadingMenuContent
-            canCopy={readingSelection.length > 0}
-            onCopy={() => void handleCopySelection()}
-            onSelectAll={handleSelectAllReading}
-            onClosed={() => readonlyRef.current?.focus()}
-            onAskAi={aiReady ? handleAskAi : undefined}
-            canAskAi={readingSelection.trim().length > 0}
+          </ContextMenu.Root>
+          <AiChatDialog
+            active={chatPane === "chat"}
+            messages={chat.messages}
+            inFlight={chat.inFlight}
+            canRetry={chat.canRetry}
+            selection={chatSelection}
+            onContentClick={handleContentClick}
+            onSend={(question, selection) => {
+              const accepted = chat.send(question, selection);
+              if (accepted) setChatSelection(null);
+              return accepted;
+            }}
+            onRetry={chat.retry}
           />
-        </ContextMenu.Root>
+        </div>
       ) : (
         <div className="editor-layout">
           <section className="editor-pane" aria-label="Markdown 源文本">
@@ -750,23 +850,6 @@ export function DocumentView({
           </section>
         </div>
       )}
-
-      {chatEligible ? (
-        <AiChatDialog
-          open={chatOpen}
-          onClose={() => setChatOpen(false)}
-          messages={chat.messages}
-          inFlight={chat.inFlight}
-          canRetry={chat.canRetry}
-          selection={chatSelection}
-          onSend={(question, selection) => {
-            const accepted = chat.send(question, selection);
-            if (accepted) setChatSelection(null);
-            return accepted;
-          }}
-          onRetry={chat.retry}
-        />
-      ) : null}
     </div>
   );
 }

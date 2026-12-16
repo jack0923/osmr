@@ -791,11 +791,20 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.document-view > .markdown-body {
+/* 阅读纸面容器：承载纸面与顶部书签式视图切换。 */
+.document-sheet {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   width: var(--reading-width);
-  margin: 22px auto;
+  margin: 16px auto;
+}
+
+.document-sheet > .markdown-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   padding: 44px 58px 64px;
   background: var(--role-surface);
   border: 1px solid var(--role-line);
@@ -803,6 +812,45 @@ textarea {
   border-radius: 2px;
   box-shadow: var(--shadow);
   overflow: auto;
+}
+
+/* 视图书签：纸面上方靠左的两个极简胶囊标签，上下留白均等，不引入强调色。 */
+.reading-bookmarks {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-bottom: 16px;
+}
+
+.reading-bookmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--role-text-muted);
+  font-family: var(--font-ui-safe);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.reading-bookmark:hover {
+  color: var(--role-text);
+}
+
+/* 选中态只用比底色略深的中性底，不使用主题强调色。 */
+.reading-bookmark[aria-selected="true"] {
+  background: var(--role-surface-muted);
+  color: var(--role-text);
 }
 
 /* YAML read-only view: same paper card as the Markdown body, fixed to full
@@ -1415,12 +1463,27 @@ textarea {
     --reading-width: calc(100% - 36px);
   }
 
-  .document-view > .markdown-body,
+  .document-sheet,
   .document-view > .yaml-view-body {
     width: calc(100% - 36px);
   }
 
-  .document-view > .markdown-body {
+  .document-sheet {
+    margin-top: 12px;
+  }
+
+  .reading-bookmarks {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .reading-bookmark {
+    min-width: 68px;
+    height: 36px;
+    padding: 0 14px;
+  }
+
+  .document-sheet > .markdown-body {
     padding: 34px 34px 48px;
   }
 }
@@ -2355,93 +2418,47 @@ textarea {
   animation: menu-in 90ms ease-out;
 }
 
-/* ---- Document AI chat dialog (document-ai-chat) ---- */
+/* ---- In-place document AI chat view (document-ai-chat) ---- */
 
-.ai-chat-dialog {
-  position: fixed;
-  z-index: 45;
+.document-sheet > .markdown-body[hidden],
+.document-sheet > .ai-chat-view[hidden] {
+  display: none;
+}
+
+/* 问答视图与原文共用同一纸面卡片与正文排版，仅改为纵向布局：
+   消息区占据纸面并滚动，输入区固定在纸面底部。 */
+.document-sheet > .ai-chat-view {
   display: flex;
   flex-direction: column;
-  width: min(380px, calc(100vw - 32px));
-  height: min(480px, calc(100vh - 32px));
   overflow: hidden;
-  background: var(--role-surface);
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-modal);
-  color: var(--role-text);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.ai-chat-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex: 0 0 auto;
-  padding: 10px 10px 10px 14px;
-  background: var(--role-surface-muted);
-  border-bottom: 1px solid var(--role-line);
-  user-select: none;
-}
-
-.ai-chat-title {
-  margin: 0;
-  font-family: var(--font-ui-safe);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--role-text);
 }
 
 .ai-chat-messages {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 1.15em;
   flex: 1 1 auto;
   min-height: 0;
-  padding: 12px 14px;
   overflow-y: auto;
   user-select: text;
 }
 
-.ai-chat-empty {
+.ai-chat-empty,
+.ai-chat-notice {
   margin: 0;
   color: var(--role-text-muted);
-  font-size: 12.5px;
 }
 
 .ai-chat-message {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  max-width: 88%;
-  padding: 8px 10px;
-  border: 1px solid var(--role-line);
-  border-radius: var(--radius);
-  background: var(--role-surface-muted);
-}
-
-.ai-chat-message-user {
-  align-self: flex-end;
-  background: var(--role-primary-soft);
-  border-color: color-mix(in srgb, var(--role-primary) 35%, var(--role-line));
-}
-
-.ai-chat-message-assistant {
-  align-self: flex-start;
-}
-
-.ai-chat-message-error {
-  background: var(--role-danger-soft);
-  border-color: color-mix(in srgb, var(--role-danger) 45%, var(--role-line));
-  color: var(--role-danger);
+  gap: 0.15em;
 }
 
 .ai-chat-role {
-  font-family: var(--font-ui-safe);
-  font-size: 11px;
-  color: var(--role-text-muted);
+  margin: 0;
+  font-weight: 600;
+  color: var(--role-text-soft);
 }
 
 .ai-chat-text {
@@ -2450,42 +2467,49 @@ textarea {
   word-break: break-word;
 }
 
+.ai-chat-answer > :first-child {
+  margin-top: 0;
+}
+
+.ai-chat-answer > :last-child {
+  margin-bottom: 0;
+}
+
+.ai-chat-message-error .ai-chat-text {
+  color: var(--role-danger);
+}
+
 .ai-chat-truncated {
-  align-self: flex-start;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--role-notice-soft);
+  margin: 0;
+  padding-left: 0.7em;
+  border-left: 3px solid var(--role-notice);
   color: var(--role-notice);
-  font-size: 11px;
 }
 
 .ai-chat-pending {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.4em;
   color: var(--role-text-muted);
-  font-size: 12px;
 }
 
 .ai-chat-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.55em;
   flex: 0 0 auto;
-  padding: 10px 14px 12px;
+  margin-top: 1.2em;
+  padding-top: 1em;
   border-top: 1px solid var(--role-line);
-  background: var(--role-surface);
 }
 
 .ai-chat-selection {
   display: flex;
-  gap: 4px;
-  padding: 5px 8px;
-  border: 1px solid var(--role-notice-strong);
-  border-radius: var(--radius);
-  background: var(--role-notice-soft);
+  gap: 0.35em;
+  padding: 0.3em 0.7em;
+  border-left: 3px solid var(--role-notice);
+  background: color-mix(in srgb, var(--role-notice-soft) 55%, transparent);
   color: var(--role-notice);
-  font-size: 12px;
 }
 
 .ai-chat-selection-label {
@@ -2495,23 +2519,21 @@ textarea {
 
 .ai-chat-selection-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .ai-chat-input {
   width: 100%;
-  min-height: 56px;
-  max-height: 120px;
-  padding: 7px 9px;
+  min-height: 3.6em;
+  max-height: 10em;
+  padding: 0.5em 0.7em;
   border: 1px solid var(--role-line-strong);
   border-radius: var(--radius);
   background: var(--role-canvas);
   color: var(--role-text);
-  font-family: var(--font-ui-safe);
-  font-size: 13px;
-  line-height: 1.5;
+  font-family: var(--font-reading);
+  font-size: inherit;
+  line-height: inherit;
   resize: none;
 }
 
@@ -2523,16 +2545,9 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 0.5em;
 }
 
 .ai-chat-retry {
   margin-right: auto;
-}
-
-.ai-chat-notice {
-  margin: 0;
-  color: var(--role-text-muted);
-  font-size: 11.5px;
-  line-height: 1.4;
 }

@@ -93,6 +93,7 @@ pub fn run() {
             commands::document::save_document,
             commands::document::end_edit,
             commands::render::render_markdown,
+            commands::render::render_markdown_inline,
             commands::image::read_image,
             commands::translation::translation_lookup,
             commands::translation::translation_translate,

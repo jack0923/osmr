@@ -2,13 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { AiChatDialog, type AiChatDialogProps } from "../src/components/AiChatDialog";
-import { ChatDialogProvider } from "../src/features/chat/ChatDialogContext";
 import type { ChatMessage } from "../src/features/chat/useDocumentChat";
 
 function baseProps(overrides: Partial<AiChatDialogProps> = {}): AiChatDialogProps {
   return {
-    open: true,
-    onClose: vi.fn(),
     messages: [],
     inFlight: false,
     canRetry: false,
@@ -25,31 +22,54 @@ const MESSAGES: ChatMessage[] = [
     id: "a1",
     role: "assistant",
     content: "第一条回答",
+    html: "<p>第一条回答</p><pre><code>fn main() {}</code></pre>",
     truncated: true,
   },
   { id: "a2", role: "assistant", content: "密钥无效", error: true },
 ];
 
 describe("AiChatDialog", () => {
-  it("renders nothing when closed and dialog content when open", () => {
-    const { rerender } = render(<AiChatDialog {...baseProps({ open: false })} />);
+  it("renders as an in-place article instead of a floating dialog", () => {
+    render(<AiChatDialog {...baseProps()} />);
+    const view = screen.getByTestId("ai-chat-view");
+    expect(view.tagName).toBe("ARTICLE");
+    expect(view).toHaveClass("markdown-body");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    rerender(<AiChatDialog {...baseProps()} />);
-    expect(screen.getByRole("dialog", { name: "文档问答" })).toBeInTheDocument();
+    expect(view).not.toHaveStyle({ position: "fixed" });
   });
 
-  it("renders messages in order with truncation and outbound notice", () => {
+  it("hides itself when inactive while preserving content", () => {
+    render(<AiChatDialog {...baseProps({ active: false, messages: MESSAGES })} />);
+    expect(screen.getByTestId("ai-chat-view")).toHaveAttribute("hidden");
+    expect(screen.queryByRole("log")).not.toBeInTheDocument();
+  });
+
+  it("renders messages in order with rendered answer HTML, truncation and notice", () => {
     render(<AiChatDialog {...baseProps({ messages: MESSAGES })} />);
     const log = screen.getByRole("log", { name: "问答记录" });
-    const texts = Array.from(log.querySelectorAll(".ai-chat-text")).map(
-      (node) => node.textContent,
-    );
-    expect(texts).toEqual(["第一条问题", "第一条回答", "密钥无效"]);
+
+    expect(log.querySelector(".ai-chat-text")?.textContent).toBe("第一条问题");
+    const answer = log.querySelector(".ai-chat-answer");
+    expect(answer?.textContent).toContain("第一条回答");
+    expect(answer?.querySelector("pre code")).not.toBeNull();
+    expect(log.textContent).toContain("密钥无效");
     expect(screen.getByText("文档较长，仅引用部分内容")).toBeInTheDocument();
     expect(
       screen.getByText("提问会将当前文档内容发送给所选模型服务商。"),
     ).toBeInTheDocument();
+  });
+
+  it("falls back to plain text when the assistant HTML is missing", () => {
+    render(
+      <AiChatDialog
+        {...baseProps({
+          messages: [{ id: "a1", role: "assistant", content: "纯文本回答" }],
+        })}
+      />,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("纯文本回答")).toHaveClass("ai-chat-text");
+    expect(document.querySelector(".ai-chat-answer")).toBeNull();
   });
 
   it("shows the empty hint before any turn and the selection emphasis", () => {
@@ -98,89 +118,35 @@ describe("AiChatDialog", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("invokes retry and closes on Escape or close button", async () => {
+  it("invokes retry and routes content link clicks to the controlled handler", async () => {
     const onRetry = vi.fn();
-    const onClose = vi.fn();
+    const onContentClick = vi.fn();
     const user = userEvent.setup();
-    render(<AiChatDialog {...baseProps({ canRetry: true, onRetry, onClose })} />);
+    render(
+      <AiChatDialog
+        {...baseProps({
+          canRetry: true,
+          onRetry,
+          onContentClick: (event) => {
+            event.preventDefault();
+            onContentClick(event);
+          },
+          messages: [
+            {
+              id: "a1",
+              role: "assistant",
+              content: "链接",
+              html: '<p><a href="https://example.com">外链</a></p>',
+            },
+          ],
+        })}
+      />,
+    );
     await user.click(screen.getByRole("button", { name: "重试" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
 
-    await user.keyboard("{Escape}");
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole("button", { name: "关闭问答对话框" }));
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
-  it("drags within viewport bounds and keeps the position across reopen", () => {
-    const { rerender } = render(
-      <ChatDialogProvider>
-        <AiChatDialog {...baseProps()} />
-      </ChatDialogProvider>,
-    );
-    const header = screen.getByText("文档问答").closest("header") as HTMLElement;
-    const dialog = screen.getByRole("dialog");
-
-    fireEvent.pointerDown(header, {
-      button: 0,
-      pointerId: 1,
-      clientX: 0,
-      clientY: 0,
-    });
-    fireEvent.pointerMove(header, {
-      pointerId: 1,
-      clientX: 5000,
-      clientY: 5000,
-    });
-    // 1024x768 视口：380x480 面板的最大 left/top 为 628/272。
-    fireEvent.pointerMove(header, {
-      pointerId: 1,
-      clientX: 5000,
-      clientY: 5000,
-    });
-    expect(dialog).toHaveStyle({ left: "628px", top: "272px" });
-
-    fireEvent.pointerMove(header, {
-      pointerId: 1,
-      clientX: -5000,
-      clientY: -5000,
-    });
-    expect(dialog).toHaveStyle({ left: "16px", top: "16px" });
-    fireEvent.pointerUp(header, { pointerId: 1 });
-
-    fireEvent.pointerDown(header, {
-      button: 0,
-      pointerId: 2,
-      clientX: 0,
-      clientY: 0,
-    });
-    fireEvent.pointerMove(header, {
-      pointerId: 2,
-      clientX: 1000,
-      clientY: 1000,
-    });
-    fireEvent.pointerUp(header, { pointerId: 2 });
-    // 拖动起点为 (16,16)，加 (1000,1000) 后仍收回右下边界。
-    expect(dialog).toHaveStyle({ left: "628px", top: "272px" });
-    const left = dialog.style.left;
-    const top = dialog.style.top;
-    expect(left).not.toBe("");
-    expect(top).not.toBe("");
-
-    rerender(
-      <ChatDialogProvider>
-        <AiChatDialog {...baseProps({ open: false })} />
-      </ChatDialogProvider>,
-    );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    rerender(
-      <ChatDialogProvider>
-        <AiChatDialog {...baseProps()} />
-      </ChatDialogProvider>,
-    );
-    expect(screen.getByRole("dialog").style.left).toBe(left);
-    expect(screen.getByRole("dialog").style.top).toBe(top);
+    onContentClick.mockClear();
+    await user.click(screen.getByRole("link", { name: "外链" }));
+    expect(onContentClick).toHaveBeenCalledTimes(1);
   });
 });
