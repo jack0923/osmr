@@ -2,7 +2,8 @@
 
 use std::time::Instant;
 
-use genai::chat::{ChatMessage, ChatOptions, ChatRequest};
+use genai::adapter::AdapterKind;
+use genai::chat::{ChatMessage, ChatOptions, ChatRequest, ReasoningEffort};
 use genai::resolver::{AuthData, Endpoint};
 use genai::{Client, ModelIden, ServiceTarget};
 use serde::Serialize;
@@ -110,6 +111,14 @@ fn build_genai_client(client: reqwest::Client) -> Result<Client, AppError> {
         .map_err(|_| AppError::new(ErrorCode::AiRequestFailed, "无法创建模型客户端。"))
 }
 
+/// 官方 DeepSeek 端点使用专用适配器，才能下发原生 `thinking: disabled`。
+fn is_deepseek_endpoint(endpoint: &str) -> bool {
+    reqwest::Url::parse(endpoint)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_ascii_lowercase))
+        .is_some_and(|host| host == "api.deepseek.com" || host.ends_with(".deepseek.com"))
+}
+
 fn service_target(
     protocol: Protocol,
     endpoint: &str,
@@ -119,9 +128,10 @@ fn service_target(
     let model_id = crate::ai::normalize_model_id(model_id)
         .ok_or_else(|| AppError::new(ErrorCode::InvalidAiConfig, "模型标识不合法，请重新选择。"))?;
     let adapter = match protocol {
-        Protocol::OpenAi => genai::adapter::AdapterKind::OpenAI,
-        Protocol::Anthropic => genai::adapter::AdapterKind::Anthropic,
-        Protocol::Gemini => genai::adapter::AdapterKind::Gemini,
+        Protocol::OpenAi if is_deepseek_endpoint(endpoint) => AdapterKind::DeepSeek,
+        Protocol::OpenAi => AdapterKind::OpenAI,
+        Protocol::Anthropic => AdapterKind::Anthropic,
+        Protocol::Gemini => AdapterKind::Gemini,
     };
     Ok(ServiceTarget {
         endpoint: Endpoint::from_owned(endpoint.to_string()),
@@ -160,12 +170,12 @@ async fn exec_chat(
         &ready.api_key,
     )?;
     let client = build_genai_client(client)?;
+    // 固定关闭思考模式：连接测试与问答都只需要最终答复，避免等待推理与占用输出额度。
+    let options = ChatOptions::default()
+        .with_max_tokens(max_tokens)
+        .with_reasoning_effort(ReasoningEffort::Zero);
     let response = client
-        .exec_chat(
-            target,
-            request,
-            Some(&ChatOptions::default().with_max_tokens(max_tokens)),
-        )
+        .exec_chat(target, request, Some(&options))
         .await
         .map_err(chat_error)?;
     let text = response.texts().join("");
@@ -480,7 +490,36 @@ mod tests {
             "自定义模型 ID 原样进入请求体: {body}"
         );
         assert!(body.contains(r#""max_tokens":1024"#), "{body}");
+        assert!(
+            body.contains(r#""reasoning_effort":"none""#),
+            "关闭思考: {body}"
+        );
         assert!(body.contains("ping"), "固定问候语进入请求体");
+    }
+
+    #[test]
+    fn deepseek_endpoint_selects_native_adapter_for_thinking_control() {
+        let deepseek = service_target(
+            Protocol::OpenAi,
+            "https://api.deepseek.com/",
+            "deepseek-flash",
+            "sk-test",
+        )
+        .expect("deepseek target");
+        assert_eq!(deepseek.model.adapter_kind, AdapterKind::DeepSeek);
+
+        let generic = service_target(
+            Protocol::OpenAi,
+            "https://api.example.com/v1/",
+            "ep-custom-1",
+            "sk-test",
+        )
+        .expect("generic target");
+        assert_eq!(generic.model.adapter_kind, AdapterKind::OpenAI);
+
+        assert!(is_deepseek_endpoint("https://api.deepseek.com/v1/"));
+        assert!(!is_deepseek_endpoint("https://api.deepseek.com.evil.test/"));
+        assert!(!is_deepseek_endpoint("http://127.0.0.1:1234/v1/"));
     }
 
     #[tokio::test]
