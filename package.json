@@ -1,7 +1,7 @@
 {
   "name": "osmr",
   "private": true,
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "专注 OpenSpec/SDD 文档审阅（Tauri 2 + React）",
   "license": "MIT",
   "repository": {
