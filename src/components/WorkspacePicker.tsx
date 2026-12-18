@@ -596,20 +596,15 @@ export function WorkspacePicker({
                 {view === "remote" ? "打开远程文件夹" : "打开工作区"}
               </DialogTitle>
             </div>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="关闭工作区选择器"
-                  onClick={onClose}
-                >
-                  <XIcon aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>关闭工作区选择器</TooltipContent>
-            </Tooltip>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="关闭工作区选择器"
+              onClick={onClose}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
           </DialogHeader>
 
           <DialogBody>
@@ -640,7 +635,7 @@ export function WorkspacePicker({
                               key={entry.key}
                               variant="default"
                               size="sm"
-                              className="group/item gap-0.5 rounded-control border-0 bg-transparent p-0.5 hover:bg-secondary"
+                              className="group/item gap-2 rounded-control border-0 bg-transparent px-2 py-1.5 hover:bg-secondary"
                               data-active={index === activeIndex ? "true" : undefined}
                             >
                               <div className="min-w-0 flex-1">
@@ -652,7 +647,7 @@ export function WorkspacePicker({
                                   }}
                                   variant="ghost"
                                   size="sm"
-                                  className="h-auto min-h-0 w-full justify-start gap-2 rounded-control p-1.5 text-left font-normal whitespace-normal hover:bg-transparent"
+                                  className="h-auto min-h-0 w-full items-start justify-start gap-2 rounded-control p-0 text-left font-normal whitespace-normal hover:bg-transparent"
                                   disabled={
                                     (!entry.available && !remote) ||
                                     recentBusyKey !== null
@@ -662,7 +657,7 @@ export function WorkspacePicker({
                                 >
                                   <ItemMedia
                                     variant="icon"
-                                    className="size-6 border-0 bg-transparent text-text-muted"
+                                    className="mt-0.5 size-5 shrink-0 border-0 bg-transparent text-text-muted"
                                   >
                                     {remote ? (
                                       <ServerIcon aria-hidden="true" />
@@ -755,7 +750,7 @@ export function WorkspacePicker({
                             key={connection.id}
                             variant="default"
                             size="sm"
-                            className="gap-0.5 rounded-control border-0 bg-transparent p-0.5 hover:bg-secondary data-[selected=true]:bg-primary-soft"
+                            className="gap-2 rounded-control border-0 bg-transparent px-2 py-1.5 hover:bg-secondary data-[selected=true]:bg-primary-soft"
                             data-selected={
                               selectedId === connection.id ? "true" : undefined
                             }
@@ -764,13 +759,13 @@ export function WorkspacePicker({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="h-auto min-h-0 flex-1 justify-start gap-2 rounded-control p-1.5 text-left font-normal whitespace-normal hover:bg-transparent"
+                              className="h-auto min-h-0 flex-1 items-start justify-start gap-2 rounded-control p-0 text-left font-normal whitespace-normal hover:bg-transparent"
                               aria-pressed={selectedId === connection.id}
                               onClick={() => setSelectedId(connection.id)}
                             >
                               <ItemMedia
                                 variant="icon"
-                                className="size-6 border-0 bg-transparent text-text-muted"
+                                className="mt-0.5 size-5 shrink-0 border-0 bg-transparent text-text-muted"
                               >
                                 <ServerIcon aria-hidden="true" />
                               </ItemMedia>

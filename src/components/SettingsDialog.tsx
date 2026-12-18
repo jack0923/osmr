@@ -17,9 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
   ScrollArea,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
 } from "@/components/ui";
 import { AiModelPanel } from "./AiModelPanel";
 import { FontPicker } from "./FontPicker";
@@ -348,40 +345,30 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       >
         <DialogHeader className="mb-2.5 flex-row items-center justify-between gap-4">
           <DialogTitle>设置</DialogTitle>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="关闭设置"
-                onClick={onClose}
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>关闭设置</TooltipContent>
-          </Tooltip>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="关闭设置"
+            onClick={onClose}
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
         </DialogHeader>
 
         <DialogBody ref={bodyRef}>
           {notice ? (
             <Alert variant="notice" role="status" className="mb-2.5">
               <span>{notice}</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="关闭提示"
-                    onClick={clearNotice}
-                  >
-                    <XIcon aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>关闭提示</TooltipContent>
-              </Tooltip>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="关闭提示"
+                onClick={clearNotice}
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
             </Alert>
           ) : null}
 

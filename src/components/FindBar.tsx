@@ -122,20 +122,15 @@ export function FindBar({
         </TooltipTrigger>
         <TooltipContent>下一个匹配（Enter）</TooltipContent>
       </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            aria-label="关闭查找"
-          >
-            <X aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>关闭查找（Esc）</TooltipContent>
-      </Tooltip>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={onClose}
+        aria-label="关闭查找"
+      >
+        <X aria-hidden="true" />
+      </Button>
     </div>
   );
 }
