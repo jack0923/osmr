@@ -40,18 +40,23 @@
 #### Scenario: 设置与扫描排除项写入新命名空间
 
 - **WHEN** 用户保存外观设置或工作区扫描排除项
-- **THEN** 数据写入以 osmr 开头的键（如 osmr.appearance.v1、osmr:scan-exclude:<路径>），文件数据位于应用数据目录下的 osmr 子目录
+- **THEN** 外观设置写入以 osmr 开头的本地存储键（`osmr.appearance.v1`），文件数据位于应用数据目录下的 `osmr` 子目录：工作区私有数据容器存放于 `<app_data>/osmr/workspaces/<key>/data.json`，扫描排除项写入其中的 `scan-exclude` 命名空间
 
 #### Scenario: 旧命名空间数据不被读取
 
 - **WHEN** 同一 Windows 用户此前保存过更名前应用的数据，随后运行更名后的应用
 - **THEN** 应用不读取旧命名空间中的键与文件，以默认状态启动
 
-### Requirement: 内置字体别名使用 OSMR 前缀
+### Requirement: 内置字体 CSS 别名使用 OSMR 前缀
 
-内置默认字体在界面与设置面板中的别名 SHALL 以 OSMR 为前缀（OSMR HarmonyOS Sans SC、OSMR JetBrains Mono），字体文件本身保持原样。
+内置默认字体的 CSS 字体族别名 SHALL 以 OSMR 为前缀（`OSMR HarmonyOS Sans SC`、`OSMR JetBrains Mono`），字体文件本身保持原样；字体选择器与设置面板等界面中显示的名称 SHALL 保持原始字体名（`HarmonyOS Sans SC`、`JetBrains Mono`），不追加前缀。
 
-#### Scenario: 字体选择器中展示新别名
+#### Scenario: CSS 字体栈使用带前缀别名
 
-- **WHEN** 用户在字体设置中选择或预览内置默认字体
-- **THEN** 内置字体以 OSMR 前缀别名呈现，渲染效果与更名前一致
+- **WHEN** 应用加载或切换使用内置默认字体
+- **THEN** CSS 字体族别名以 OSMR 为前缀，渲染效果与更名前一致
+
+#### Scenario: 字体选择器中展示原始字体名
+
+- **WHEN** 用户在字体设置中查看或选择内置默认字体
+- **THEN** 字体选择器显示 `HarmonyOS Sans SC` 与 `JetBrains Mono` 原始名称，不带 OSMR 前缀

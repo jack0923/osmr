@@ -2,7 +2,7 @@
 
 ## Why
 
-workspace-watching 落地后,目录树会实时反映磁盘变更,但用户仍无从得知"哪些条目刚刚变过":需要一层弱标注让变更可被看见、可被确认阅读,以及一处克制的提示让变更即时可感知。趁监听管线尚未实现,现在定义消费侧契约成本最低,也可避免未来在数据模型上返工。
+workspace-watching 已落地:目录树会实时反映磁盘变更,`watch://changed` 事件线已暴露内容修改(带 `openedAt` 世代与路径级 `created`/`modified` 语义),前端 `subscribeWatchEvents` 已订阅但 `onChanged` 目前为空操作。用户仍无从得知"哪些条目刚刚变过":需要一层弱标注让变更可被看见、可被确认阅读,以及一处克制的提示让变更即时可感知。在既有事件流上定义消费侧契约可直接复用其语义,避免在数据模型上返工。
 
 ## What Changes
 
@@ -25,17 +25,17 @@ workspace-watching 落地后,目录树会实时反映磁盘变更,但用户仍�
 ## Impact
 
 - 前端:新增读者状态层(标注 Map 与变更摘要,独立于 entries);`useWorkspace` 或新 hook 消费 watch 事件流并驱动标注与提示;目录树条目渲染角标;一处克制的变更提示组件。配套 vitest 测试。
-- 后端:新增/改名/删除可零接口变更消费(事件来源即语义:scan:// 为基线、watch:// 为会话内变更,均带 openedAt 世代令牌);内容修改经 `watch://changed` 事件线同时暴露给前端(workspace-watching 已落地该线,路径 + created/modified 语义),标注"内容被修改"由此直接消费;后续若需深度处理(哈希/解析)再接入 Rust 侧 `AnalyzerSink` 预留管线,消费端需按 watch.rs 注释约定跳过活跃 EditSession 的文件。
-- 依赖关系:必须以 workspace-watching 的落地与归档为先(事件族是本能力的输入),实现顺序上排在其后。
+- 后端:新增/改名/删除与内容修改均可零接口变更消费(事件来源即语义:scan:// 为基线、watch:// 为会话内变更,均带 openedAt 世代令牌);`watch://changed` 已由 watch.rs 发出并写入 workspace-watching 规格(路径 + `created`/`modified` 语义),前端 `onChanged` 为空位直接消费;后续若需深度处理(哈希/解析)再接入 Rust 侧 `AnalyzerSink` 预留管线,消费端需按 watch.rs 注释约定跳过活跃 EditSession 的文件。
+- 依赖关系:workspace-watching 已落地,事件族与前端订阅(`subscribeWatchEvents`)均已就绪,本能力直接在既有事件流上实现消费层,无待完成前置依赖。
 - 交互:正在查看的文档被外部修改时,标注与提示照常出现,但预览内容不自动刷新(后续独立 change)。
 
 ## 待研究问题(设计阶段解决)
 
 以下风险与未决项在探索阶段已确认(证据见 src-tauri/src/watch.rs 与 src/api/events.ts),仅在提案处记录问题本身,方案在设计阶段逐步收敛。
 
-1. **内容修改事件线缺失**:watch.rs 中 Modified 语义只投递预留管线(D8,当前 NoopAnalyzer 消费后丢弃),前端无事件可订阅。标注"内容被修改的文档"需要新增事件(如 `watch://changed`)或改造现有树事件。新增与改名可零改动消费,依据"事件来源即语义":`scan://*` 为基线、`watch://*` 为会话内变更(Rust 侧保证扫描期间事件缓冲、finished 后 flush)。
+1. **内容修改事件线已就绪**:`watch://changed` 已由 watch.rs 写入 workspace-watching 规格并发出,事件携带 `openedAt` 与路径级 `created`/`modified` 语义;前端 `subscribeWatchEvents` 已订阅,`useWorkspace` 的 `onChanged` 仍为空操作。本变更新增的是消费逻辑:如何把同一路径的 `created`/`modified` 合批为一次标注/提示,以及如何与树增删改事件去重。
 2. **自编辑噪声**:应用内编辑保存会触发真实磁盘事件。watch.rs 的管线注释明确要求未来消费者跳过活跃 EditSession 的文件,但管线本身不过滤;跳过逻辑落在 Rust 消费端还是前端消费层待定。若不过滤,正在编辑且已打开的文档会自我标注,与"点击确认阅读即清除"的语义冲突。
 3. **折叠树的可见性**:角标打在文件条目上,树折叠时深层改动不可见,而聚合提示不含位置。是否让祖先目录条目向上冒泡弱标记(dot/count)待定。
 4. **聚合摘要的生命周期**:标注逐文件点击清除,但"N 个文件已变更"摘要的消失时机未定(全部点开?提供克制的"标记已读"动作?);删除是否计入 N、摘要是否需要明细(含已删除项)也未定。
 5. **溢出兜底与"海量变更折叠"互斥**:海量变更(分支切换等)最可能触发 notify 溢出 → 全量重扫 → 按"重扫重置标注"语义,最大的一波变更反而零标注。接受该简化,但需有意识地声明此场景放弃标注。
-6. **依赖顺序**:消费层依赖 workspace-watching 任务 4.x(前端接线:subscribeWatchEvents 与增量合并)先行;两个 change 设计可并行,实现须排队。
+6. **依赖顺序**:事件线与前端订阅(`subscribeWatchEvents` 与增量合并)已就绪,消费逻辑可直接在 `onChanged` 空位接入;若同时调整标注模型,需在设计阶段一并收敛。

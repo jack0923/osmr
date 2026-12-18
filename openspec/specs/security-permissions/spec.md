@@ -2,7 +2,7 @@
 
 ## Purpose
 
-跨命令的全局安全边界:统一路径约束、最小命令面、内容安全策略与稳定错误码。网络严格受限:出站请求仅限后端访问用户配置的远程工作区、更新检查/下载与用户显式触发的正文翻译端点;渲染不发起远程资源请求,远程图片仅经受控通道按工作区路径读取。
+跨命令的全局安全边界:统一路径约束、最小命令面、内容安全策略与稳定错误码。网络严格受限:出站请求仅限后端访问用户配置的远程工作区、构建期固定端点的更新与聚合模型目录、用户显式触发的正文翻译,以及经确认或协议默认的模型服务端点与文档问答;渲染不发起远程资源请求,远程图片仅经受控通道按工作区路径读取。
 
 ## Requirements
 
@@ -19,7 +19,12 @@
 
 ### Requirement: 命令面必须最小化
 
-应用必须(SHALL)只暴露固定的命令白名单(工作区打开/扫描/取消、连接注册表读取/创建/修改/删除、连接与模型密钥写入、工作区注册表读取/条目移除、工作区数据读取/写入、文档读取/编辑会话、渲染、图片读取、字体枚举、模型目录读取/刷新、模型服务端点确认、模型配置读取/写入、模型密钥清除、模型连接测试、翻译查询/翻译、文档问答、关闭确认、更新检查/下载/安装);不得启用 Tauri fs 插件或自定义 URI scheme,前端不得有直接访问文件系统或网络的途径。
+应用必须(SHALL)只暴露固定的 44 个命令白名单，覆盖打开请求、工作区、连接、模型、文档查询与编辑、渲染、图片、翻译、字体、关闭确认与更新；不得启用 Tauri fs 插件或自定义 URI scheme，前端不得有直接访问文件系统或网络的途径。
+
+#### Scenario: 固定命令白名单与实现一致
+
+- **WHEN** 审查后端注册的固定命令集合
+- **THEN** 恰好为 44 个命令：打开请求与打开（`take_open_requests`、`open_file`、`resolve_open_path`）；工作区（`open_workspace`、`scan_workspace`、`cancel_scan`、`open_remote_workspace`）；工作区注册表与数据（`workspace_registry`、`workspace_registry_remove`、`workspace_registry_mark_unavailable`、`workspace_data_get`、`workspace_data_set`）；连接注册表与密钥（`connections_list`、`connection_create`、`connection_update`、`connection_delete`、`connection_set_credential`、`connection_probe`、`connection_probe_input`、`connection_trust_host`）；模型目录、配置与测试（`ai_catalog`、`ai_catalog_refresh`、`ai_config_get`、`ai_config_set`、`ai_key_set`、`ai_key_clear`、`ai_endpoint_get`、`ai_endpoint_confirm`、`ai_model_test`）；文档问答（`ai_chat_ask`）；文档读取与编辑会话（`read_document`、`begin_edit`、`save_document`、`end_edit`）；渲染与图片（`render_markdown`、`render_markdown_inline`、`read_image`）；翻译（`translation_lookup`、`translation_translate`）；系统字体（`list_system_fonts`）；关闭确认（`acknowledge_close_request`）；更新（`update_status`、`update_check`、`update_install`）
 
 #### Scenario: 前端能力边界
 
@@ -42,8 +47,8 @@
 
 #### Scenario: 更新请求只发往构建期端点
 
-- **WHEN** 更新检查或下载发起
-- **THEN** 请求只发往构建期固定的通道端点前缀
+- **WHEN** 自动检查或用户手动触发 `update_check`(检查并下载新版本)或 `update_install`(安装重启)
+- **THEN** 检查与下载请求只发往构建期固定的通道端点前缀,下载在 `update_check` 内完成,安装重启由 `update_install` 执行
 
 #### Scenario: 翻译请求只发往构建期端点
 
@@ -98,11 +103,15 @@
 - **THEN** CSP 与净化管线双重阻止其加载,运行时不产生网络请求
 
 ### Requirement: 外链与对话框必须受限
-外链打开插件必须(SHALL)只允许 http/https 链接;对话框能力只用于选择文件夹。
+外链打开插件必须(SHALL)只允许 http/https 链接;对话框能力 SHALL 仅允许打开文件/文件夹选择对话框(`dialog:allow-open`),用于选择工作区文件夹与打开受支持的文档文件,不得开放保存、消息等其他对话框能力。
 
 #### Scenario: 非 http(s) 外链不能打开
 - **WHEN** 渲染内容包含非 http(s) 协议的外链
 - **THEN** 系统不会调用外部打开器,链接无法被打开
+
+#### Scenario: 对话框仅用于选择文件或文件夹
+- **WHEN** 用户打开工作区或通过应用内入口打开文档文件
+- **THEN** 仅调用文件/文件夹选择对话框,不开放保存对话框或其他对话框命令
 
 ### Requirement: 稳定错误码契约
 所有命令失败必须(SHALL)返回统一错误形状:机器可读 code(SNAKE_CASE 枚举)、简短 message 与可选 details;前端依赖 code 分流处理(如 CONFLICT 提示重新加载)。
