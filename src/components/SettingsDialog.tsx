@@ -16,11 +16,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Field,
+  FieldLabel,
   ScrollArea,
 } from "@/components/ui";
 import { AiModelPanel } from "./AiModelPanel";
 import { FontPicker } from "./FontPicker";
 import { Tabs, type TabItem } from "./Tabs";
+import { ThemeControl } from "./ThemeControl";
 
 /** 设置面板"关于/更新"区所需的状态与动作(由 App 的 useUpdate 提供)。 */
 export interface UpdatePanelState {
@@ -207,6 +210,7 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
     notice,
     setChinese,
     setLatin,
+    setTheme,
     reset,
     retryFonts,
     clearNotice,
@@ -251,6 +255,11 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       label: "外观",
       content: (
         <div className="mt-3 min-w-0">
+          <Field className="mb-4 gap-1.5">
+            <FieldLabel>外观模式</FieldLabel>
+            <ThemeControl value={settings.theme} onChange={setTheme} />
+          </Field>
+
           <p className="m-0 mb-1.5 text-dialog-hint leading-normal text-text-muted">
             默认字体随应用提供，无需安装；字体切换只影响显示，不会修改文档。
           </p>

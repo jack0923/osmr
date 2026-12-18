@@ -6,6 +6,9 @@
 
 import type { SystemFontFamily } from "../../types/ipc";
 
+/** 外观模式：跟随系统 / 强制浅色 / 强制深色。 */
+export type ThemeMode = "system" | "light" | "dark";
+
 export type BundledFontId = "harmonyos-sans-sc" | "jetbrains-mono";
 
 export type FontRef =
@@ -16,6 +19,7 @@ export interface AppearanceSettings {
   version: 1;
   chinese: FontRef;
   latin: FontRef;
+  theme: ThemeMode;
 }
 
 export interface BundledFontInfo {
@@ -50,6 +54,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   version: 1,
   chinese: { source: "bundled", id: "harmonyos-sans-sc" },
   latin: { source: "bundled", id: "jetbrains-mono" },
+  theme: "system",
 };
 
 export const STORAGE_KEY = "osmr.appearance.v1";
@@ -89,6 +94,7 @@ function copyAppearance(settings: AppearanceSettings): AppearanceSettings {
     version: 1,
     chinese: copyRef(settings.chinese),
     latin: copyRef(settings.latin),
+    theme: settings.theme,
   };
 }
 
@@ -122,6 +128,10 @@ function stripControlCharacters(value: string): string {
 
 function isBundledId(value: unknown): value is BundledFontId {
   return value === "harmonyos-sans-sc" || value === "jetbrains-mono";
+}
+
+export function isThemeMode(value: unknown): value is ThemeMode {
+  return value === "system" || value === "light" || value === "dark";
 }
 
 /** Trims and validates a system family; returns null when unusable. */
@@ -160,10 +170,14 @@ export function validateAppearance(value: unknown): AppearanceLoadResult {
 
   const chinese = parseFontRef(value.chinese);
   const latin = parseFontRef(value.latin);
+  const theme = isThemeMode(value.theme)
+    ? value.theme
+    : DEFAULT_APPEARANCE.theme;
   const settings: AppearanceSettings = {
     version: 1,
     chinese: chinese ?? copyRef(DEFAULT_APPEARANCE.chinese),
     latin: latin ?? copyRef(DEFAULT_APPEARANCE.latin),
+    theme,
   };
 
   return {
@@ -320,4 +334,16 @@ export function applyFontStacks(
   element.style.setProperty("--font-code", stacks.code);
   element.style.setProperty("--font-stack", stacks.stack);
   element.style.setProperty("--font-code-stack", stacks.codeStack);
+}
+
+/**
+ * Applies the color-scheme preference to a root element (document root by
+ * default). `system` removes the override so the CSS media query decides;
+ * `light`/`dark` set an explicit `data-theme` attribute the CSS honors.
+ */
+export function applyTheme(mode: ThemeMode, target?: HTMLElement): void {
+  if (!target && typeof document === "undefined") return;
+  const element = target ?? document.documentElement;
+  if (mode === "system") element.removeAttribute("data-theme");
+  else element.setAttribute("data-theme", mode);
 }

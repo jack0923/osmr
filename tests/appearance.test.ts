@@ -4,6 +4,8 @@ import {
   BUNDLED_FONTS,
   DEFAULT_APPEARANCE,
   NOTICE_CORRUPT,
+  applyTheme,
+  isThemeMode,
   NOTICE_MISSING,
   NOTICE_PARTIAL,
   STORAGE_KEY,
@@ -52,7 +54,7 @@ function withFonts(
   chinese: FontRef = DEFAULT_APPEARANCE.chinese,
   latin: FontRef = DEFAULT_APPEARANCE.latin,
 ): AppearanceSettings {
-  return { version: 1, chinese, latin };
+  return { version: 1, chinese, latin, theme: "system" };
 }
 
 describe("appearance defaults and storage", () => {
@@ -61,6 +63,7 @@ describe("appearance defaults and storage", () => {
       version: 1,
       chinese: { source: "bundled", id: "harmonyos-sans-sc" },
       latin: { source: "bundled", id: "jetbrains-mono" },
+      theme: "system",
     });
     expect(BUNDLED_FONTS["harmonyos-sans-sc"].cssFamily).toBe(
       "OSMR HarmonyOS Sans SC",
@@ -223,5 +226,48 @@ describe("family quoting", () => {
       '"Some \\"Font\\" \\\\ Name"',
     );
     expect(cssFontFamily("\u0000bad\u001f name")).toBe('"bad name"');
+  });
+});
+
+describe("theme mode", () => {
+  it("recognizes only the three supported modes", () => {
+    expect(isThemeMode("system")).toBe(true);
+    expect(isThemeMode("light")).toBe(true);
+    expect(isThemeMode("dark")).toBe(true);
+    expect(isThemeMode("auto")).toBe(false);
+    expect(isThemeMode(undefined)).toBe(false);
+  });
+
+  it("keeps a valid saved mode and falls back to system for an invalid one", () => {
+    const saved = { ...withFonts(), theme: "dark" as const };
+    const { storage } = memoryStorage(JSON.stringify(saved));
+    expect(loadAppearance(storage).settings.theme).toBe("dark");
+
+    const bad = memoryStorage(
+      JSON.stringify({ ...withFonts(), theme: "sepia" }),
+    );
+    expect(loadAppearance(bad.storage).settings.theme).toBe("system");
+    // 旧版本存档（无 theme 字段）也应回退到 system。
+    const legacy = memoryStorage(
+      JSON.stringify({ version: 1, chinese: DEFAULT_APPEARANCE.chinese, latin: DEFAULT_APPEARANCE.latin }),
+    );
+    expect(loadAppearance(legacy.storage).settings.theme).toBe("system");
+  });
+
+  it("persists the theme alongside font settings", () => {
+    const { storage, writes } = memoryStorage();
+    const settings = { ...withFonts(), theme: "light" as const };
+    expect(saveAppearance(settings, storage)).toBe(true);
+    expect(JSON.parse(writes[0]).theme).toBe("light");
+  });
+
+  it("sets or clears the data-theme attribute on the target element", () => {
+    const target = document.createElement("html");
+    applyTheme("dark", target);
+    expect(target.getAttribute("data-theme")).toBe("dark");
+    applyTheme("light", target);
+    expect(target.getAttribute("data-theme")).toBe("light");
+    applyTheme("system", target);
+    expect(target.hasAttribute("data-theme")).toBe(false);
   });
 });

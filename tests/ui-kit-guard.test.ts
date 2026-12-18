@@ -228,6 +228,7 @@ function stripTokenDefinitions(source: string): string {
   result = result.replace(/url\([^)]*\)/g, "url()");
   result = result.replace(/@media[^{]+\{/g, "{");
   result = stripBlocks(result, /:root\s*\{/g);
+  result = stripBlocks(result, /:root\[data-theme[^\]]*\]\s*\{/g);
   result = stripBlocks(result, /@theme(?:\s+inline)?\s*\{/g);
   return result;
 }

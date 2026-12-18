@@ -14,6 +14,7 @@ import { errorMessage } from "../../lib/errors";
 import type { SystemFontFamily } from "../../types/ipc";
 import {
   applyFontStacks,
+  applyTheme,
   buildFontStacks,
   DEFAULT_APPEARANCE,
   loadAppearance,
@@ -23,6 +24,7 @@ import {
   type AppearanceSettings,
   type FontRef,
   type FontStacks,
+  type ThemeMode,
 } from "./appearance";
 import {
   buildFontOptions,
@@ -41,6 +43,7 @@ export interface AppearanceContextValue {
   notice: string | null;
   setChinese: (ref: FontRef) => void;
   setLatin: (ref: FontRef) => void;
+  setTheme: (mode: ThemeMode) => void;
   reset: () => void;
   retryFonts: () => void;
   clearNotice: () => void;
@@ -54,6 +57,7 @@ function defaultSettings(): AppearanceSettings {
     version: 1,
     chinese: { ...DEFAULT_APPEARANCE.chinese },
     latin: { ...DEFAULT_APPEARANCE.latin },
+    theme: DEFAULT_APPEARANCE.theme,
   };
 }
 
@@ -81,6 +85,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     applyFontStacks(stacks);
   }, [stacks]);
 
+  useLayoutEffect(() => {
+    applyTheme(settings.theme);
+  }, [settings.theme]);
+
   const commit = useCallback(
     (next: AppearanceSettings, clearNotice = false) => {
       settingsRef.current = next;
@@ -104,6 +112,13 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const setLatin = useCallback(
     (ref: FontRef) => {
       commit({ ...settingsRef.current, latin: ref });
+    },
+    [commit],
+  );
+
+  const setTheme = useCallback(
+    (mode: ThemeMode) => {
+      commit({ ...settingsRef.current, theme: mode });
     },
     [commit],
   );
@@ -168,6 +183,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       notice,
       setChinese,
       setLatin,
+      setTheme,
       reset,
       retryFonts: () => void loadFonts(),
       clearNotice,
@@ -182,6 +198,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       notice,
       setChinese,
       setLatin,
+      setTheme,
       reset,
       loadFonts,
       clearNotice,

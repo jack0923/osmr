@@ -131,6 +131,29 @@ beforeEach(() => {
   vi.mocked(openUrl).mockResolvedValue(undefined);
 });
 
+describe("settings panel — appearance mode", () => {
+  it("switches the theme mode and persists it", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+
+    const toggle = within(dialog).getByRole("radiogroup", { name: "外观模式" });
+    const system = within(toggle).getByRole("radio", { name: "跟随系统" });
+    const dark = within(toggle).getByRole("radio", { name: "深色" });
+    expect(system).toHaveAttribute("data-state", "on");
+
+    await user.click(dark);
+    expect(dark).toHaveAttribute("data-state", "on");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(
+      JSON.parse(window.localStorage.getItem("osmr.appearance.v1")!).theme,
+    ).toBe("dark");
+
+    await user.click(system);
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  });
+});
+
 describe("settings panel — user story 1", () => {
   it("shows the embedded defaults on first run", async () => {
     renderSettings();
@@ -407,6 +430,7 @@ describe("settings panel — user story 3", () => {
       version: 1,
       chinese: { source: "bundled", id: "harmonyos-sans-sc" },
       latin: { source: "bundled", id: "jetbrains-mono" },
+      theme: "system",
     });
   });
 });
@@ -548,6 +572,10 @@ describe("settings panel — grouped layout", () => {
       "-1",
     );
 
+    await user.tab();
+    expect(
+      within(dialog).getByRole("radio", { name: "跟随系统" }),
+    ).toHaveFocus();
     await user.tab();
     expect(
       within(dialog).getByRole("button", { name: "中文字体" }),
