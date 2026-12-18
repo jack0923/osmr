@@ -12,6 +12,7 @@ import {
 import { errorMessage } from "../../lib/errors";
 import { notify } from "../../lib/toast";
 import type {
+  OpenPathResolution,
   TreeEntry,
   WorkspaceInfo,
   WorkspaceRegistryEntry,
@@ -32,6 +33,10 @@ import {
   pruneEmptyAncestors,
   removePaths,
 } from "./treePatch";
+import {
+  IGNORED_OPEN_PATHS_MESSAGE,
+  resolveFirstSupportedOpenPath,
+} from "./openPaths";
 
 export interface ScanProgress {
   directoriesScanned: number;
@@ -232,7 +237,7 @@ export function useWorkspace(): UseWorkspaceResult {
     const selection = await open({
       directory: true,
       multiple: false,
-      title: "选择 Markdown 工作区",
+      title: "选择工作区",
     });
     if (typeof selection === "string") return selection;
     if (Array.isArray(selection) && typeof selection[0] === "string") {
@@ -245,7 +250,7 @@ export function useWorkspace(): UseWorkspaceResult {
     const selection = await open({
       directory: false,
       multiple: false,
-      title: "选择 Markdown 文件",
+      title: "选择 Markdown / YAML 文件",
       filters: [
         {
           name: "Markdown / YAML",
@@ -431,9 +436,8 @@ export function useWorkspace(): UseWorkspaceResult {
 
   // 启动打开请求:目录按普通工作区打开;文件按归属路由,独立文件进入
 // 单文件会话。打开失败返回 false,由调用方回退到常规恢复并提示。
-  const openStartupRequest = useCallback(
-    async (path: string): Promise<boolean> => {
-      const resolution = await commands.resolveOpenPath(path);
+  const openStartupResolution = useCallback(
+    async (resolution: OpenPathResolution): Promise<boolean> => {
       switch (resolution.kind) {
         case "directory":
           return openWorkspace(resolution.path, { quiet: true });
@@ -464,14 +468,15 @@ export function useWorkspace(): UseWorkspaceResult {
 
         const requests = await commands.takeOpenRequests();
         if (disposed) return;
-        if (requests.length > 1) {
-          notify({ kind: "danger", message: "一次只能打开一个文件或文件夹" });
-        }
-        const request = requests[0];
-        if (request) {
+        if (requests.length > 0) {
           let opened = false;
           try {
-            opened = await openStartupRequest(request);
+            // 多路径时跳过不受支持项,只处理首个受支持路径。
+            const resolution = await resolveFirstSupportedOpenPath(requests);
+            if (requests.length > 1) {
+              notify({ kind: "danger", message: IGNORED_OPEN_PATHS_MESSAGE });
+            }
+            opened = await openStartupResolution(resolution);
           } catch (reason) {
             console.error("startup open request failed", reason);
           }
@@ -506,7 +511,7 @@ export function useWorkspace(): UseWorkspaceResult {
     openWorkspace,
     openRemoteWorkspace,
     markUnavailable,
-    openStartupRequest,
+    openStartupResolution,
   ]);
 
   const refresh = useCallback(async (): Promise<void> => {

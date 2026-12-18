@@ -145,7 +145,7 @@ export function WorkspaceTree({
       ref={scrollRef}
       className="min-h-0 flex-1 overflow-auto px-2 pt-0.5 pb-4"
       role="tree"
-      aria-label="Markdown 文件树"
+      aria-label="文档文件树"
     >
       <div
         className="w-full"

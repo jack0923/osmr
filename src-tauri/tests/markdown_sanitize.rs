@@ -85,6 +85,23 @@ fn local_images_become_workspace_relative_placeholders() {
 }
 
 #[test]
+fn non_http_links_have_no_href() {
+    let html =
+        render("[本地](docs/a.md)\n\n[坏链](javascript:alert(1))\n\n[外链](https://example.com)\n");
+    assert!(
+        html.contains(r#"<a rel="noopener noreferrer">本地</a>"#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<a rel="noopener noreferrer">坏链</a>"#),
+        "{html}"
+    );
+    assert!(html.contains(r#"href="https://example.com""#), "{html}");
+    assert!(!html.contains(r#"href="docs/a.md""#), "{html}");
+    assert!(!html.contains("javascript:"), "{html}");
+}
+
+#[test]
 fn keeps_http_links_and_task_checkboxes() {
     let html = render(SOURCE);
     assert!(html.contains(r#"href="https://example.com""#));

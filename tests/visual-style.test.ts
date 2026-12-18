@@ -500,10 +500,13 @@ describe("visual-style cursor semantics", () => {
     }
   });
 
-  it("keeps pointer on clickable links and off the editor gutters", () => {
-    const linkBlocks = cursorBlocks(css, /\.markdown-body\s+a\s*\{/);
+  it("keeps pointer on clickable links with href and off the editor gutters", () => {
+    const linkBlocks = cursorBlocks(css, /\.markdown-body\s+a\[href\]\s*\{/);
     expect(linkBlocks).toHaveLength(1);
     expect(linkBlocks[0].body).toMatch(/cursor\s*:\s*pointer/);
+    expect(css).not.toMatch(
+      /\.markdown-body\s+a\s*\{[^}]*cursor\s*:\s*pointer/,
+    );
 
     const summaryBlocks = cursorBlocks(css, /\.markdown-body\s+summary\s*\{/);
     expect(summaryBlocks).toHaveLength(1);

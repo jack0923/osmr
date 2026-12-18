@@ -30,7 +30,6 @@ pub struct OpenFileResponse {
 
 /// 打开单文件会话:以文件所在目录为授权根,不扫描、不登记最近工作区。
 pub fn open_file_impl(state: &AppState, path: String) -> Result<OpenFileResponse, AppError> {
-    reset_active_sessions(state);
     let canonical = canonicalize_content_file(&path)?;
     let parent = canonical
         .parent()
@@ -41,6 +40,9 @@ pub fn open_file_impl(state: &AppState, path: String) -> Result<OpenFileResponse
         .and_then(|name| name.to_str())
         .ok_or_else(|| AppError::invalid_path("文件名不是有效的 Unicode"))?
         .to_string();
+
+    // 校验通过、真正切换时再清理旧扫描与编辑会话;失败路径保持旧状态。
+    reset_active_sessions(state);
     let display = display_path(&parent);
     let opened_at = now_millis();
 
@@ -340,6 +342,95 @@ mod tests {
         let error = open_file_impl(&state, dir.path().to_string_lossy().to_string())
             .expect_err("directory rejected");
         assert_eq!(error.code, ErrorCode::NotAFile);
+    }
+
+    #[test]
+    fn open_file_failure_preserves_active_scan_and_edit_session() {
+        use crate::encoding::Eol;
+        use crate::security::edit_session::EditSession;
+        use crate::state::ActiveScan;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let dir = tempfile::tempdir().expect("temp dir");
+        let canonical_dir = fs::canonicalize(dir.path()).expect("canonical dir");
+        let state = state_with_root(Some(&canonical_dir), None);
+        let before = state
+            .workspace
+            .read()
+            .expect("workspace lock")
+            .as_ref()
+            .map(|workspace| (workspace.display_path().to_string(), workspace.opened_at()));
+        let cancel = Arc::new(AtomicBool::new(false));
+        *state.scan.lock().expect("scan lock") = Some(ActiveScan {
+            scan_id: "scan-1".into(),
+            root_path: canonical_dir.clone(),
+            cancel: cancel.clone(),
+        });
+        *state.edit_session.lock().expect("edit session lock") = Some(EditSession {
+            session_id: "s1".into(),
+            document_path: canonical_dir.join("a.md"),
+            base_hash: "hash".into(),
+            eol: Eol::Lf,
+            had_bom: false,
+            created_at: 1,
+        });
+
+        let txt = dir.path().join("a.txt");
+        fs::write(&txt, "x").expect("write");
+        let error =
+            open_file_impl(&state, txt.to_string_lossy().to_string()).expect_err("txt rejected");
+        assert_eq!(error.code, ErrorCode::UnsupportedMediaType);
+        assert!(!cancel.load(Ordering::SeqCst));
+        assert_eq!(
+            state
+                .scan
+                .lock()
+                .expect("scan lock")
+                .as_ref()
+                .map(|scan| scan.scan_id.as_str()),
+            Some("scan-1")
+        );
+        assert_eq!(
+            state
+                .edit_session
+                .lock()
+                .expect("edit session lock")
+                .as_ref()
+                .map(|session| session.session_id.as_str()),
+            Some("s1")
+        );
+        assert_eq!(
+            state
+                .workspace
+                .read()
+                .expect("workspace lock")
+                .as_ref()
+                .map(|workspace| (workspace.display_path().to_string(), workspace.opened_at())),
+            before
+        );
+
+        let missing = dir.path().join("missing.md");
+        let error = open_file_impl(&state, missing.to_string_lossy().to_string())
+            .expect_err("missing rejected");
+        assert_eq!(error.code, ErrorCode::NotFound);
+        assert!(!cancel.load(Ordering::SeqCst));
+        assert!(
+            state
+                .edit_session
+                .lock()
+                .expect("edit session lock")
+                .is_some()
+        );
+        assert_eq!(
+            state
+                .workspace
+                .read()
+                .expect("workspace lock")
+                .as_ref()
+                .map(|workspace| (workspace.display_path().to_string(), workspace.opened_at())),
+            before
+        );
     }
 
     #[test]

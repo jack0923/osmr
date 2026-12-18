@@ -299,7 +299,7 @@ describe("工作现场恢复", () => {
     await settleScan();
 
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText("从左侧选择一个 Markdown 文件")).toBeInTheDocument();
+    expect(screen.getByText("从左侧选择一个文档文件")).toBeInTheDocument();
     expect(commands.workspaceDataSet).not.toHaveBeenCalled();
   });
 
@@ -443,7 +443,7 @@ describe("工作现场恢复", () => {
     await waitFor(() => expect(commands.scanWorkspace).toHaveBeenCalledTimes(2));
     await settleScan();
     expect(
-      await screen.findByText("从左侧选择一个 Markdown 文件"),
+      await screen.findByText("从左侧选择一个文档文件"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });

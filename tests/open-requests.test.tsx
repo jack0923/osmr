@@ -238,7 +238,7 @@ describe("运行中打开请求", () => {
     );
   });
 
-  it("多个路径只处理第一个并提示", async () => {
+  it("多个路径只处理首个受支持者并提示其余被忽略", async () => {
     vi.mocked(resolveOpenPath).mockResolvedValue({
       kind: "directory",
       path: "D:\\one",
@@ -247,12 +247,54 @@ describe("运行中打开请求", () => {
 
     await triggerOpenRequest(["D:\\one", "D:\\two"]);
 
-    expect(await screen.findByText("一次只能打开一个文件或文件夹")).toBeInTheDocument();
+    expect(
+      await screen.findByText("一次只能打开一个文件或文件夹，其余已忽略"),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(harness.workspaceState.openWorkspace).toHaveBeenCalledWith("D:\\one"),
     );
     expect(resolveOpenPath).toHaveBeenCalledTimes(1);
     expect(resolveOpenPath).toHaveBeenCalledWith("D:\\one");
+  });
+
+  it("首个路径不受支持时处理后续受支持路径并提示其余被忽略", async () => {
+    vi.mocked(resolveOpenPath).mockImplementation(async (path) => {
+      if (path === "D:\\notes.txt") {
+        throw Object.assign(new Error("unsupported"), {
+          code: "UNSUPPORTED_MEDIA_TYPE",
+        });
+      }
+      return { kind: "directory", path };
+    });
+    render(<App />);
+
+    await triggerOpenRequest(["D:\\notes.txt", "D:\\one", "D:\\two"]);
+
+    expect(
+      await screen.findByText("一次只能打开一个文件或文件夹，其余已忽略"),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(harness.workspaceState.openWorkspace).toHaveBeenCalledWith("D:\\one"),
+    );
+    expect(resolveOpenPath).toHaveBeenCalledTimes(2);
+    expect(resolveOpenPath).toHaveBeenNthCalledWith(1, "D:\\notes.txt");
+    expect(resolveOpenPath).toHaveBeenNthCalledWith(2, "D:\\one");
+  });
+
+  it("单个不受支持路径给出错误提示且不切换会话", async () => {
+    vi.mocked(resolveOpenPath).mockRejectedValue({
+      code: "NOT_FOUND",
+      message: "路径不存在",
+    });
+    render(<App />);
+
+    await triggerOpenRequest(["D:\\gone.md"]);
+
+    expect(
+      await screen.findByText("文件或目录不存在，可能已被移动或删除。"),
+    ).toBeInTheDocument();
+    expect(harness.workspaceState.openWorkspace).not.toHaveBeenCalled();
+    expect(harness.workspaceState.openFileSession).not.toHaveBeenCalled();
   });
 
   it("有未保存修改时先确认,取消则请求不再执行", async () => {

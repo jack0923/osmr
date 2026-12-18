@@ -81,6 +81,24 @@ fn only_one_document_can_be_edited_at_a_time() {
 }
 
 #[test]
+fn active_session_takes_precedence_over_hash_conflict() {
+    let (fixture, state, a) = setup(b"# a\n");
+    fixture.write("b.md", b"# b\n");
+    let b = read_document_impl(
+        &state,
+        fixture.canonical("b.md").to_string_lossy().to_string(),
+    )
+    .unwrap();
+
+    let session = begin_edit_impl(&state, a.path.clone(), a.hash.clone()).unwrap();
+    let error = begin_edit_impl(&state, b.path.clone(), "stale-hash".into()).unwrap_err();
+    assert_eq!(error.code, ErrorCode::EditSessionActive);
+    let stored = state.edit_session.lock().unwrap().clone().unwrap();
+    assert_eq!(stored.session_id, session.session_id);
+    assert_eq!(stored.document_path, fixture.canonical("doc.md"));
+}
+
+#[test]
 fn save_without_a_session_is_rejected() {
     let (_fixture, state, _document) = setup(b"# hi\n");
     let error = save_document_impl(&state, "unknown".to_string(), "text".to_string()).unwrap_err();

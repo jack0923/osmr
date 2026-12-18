@@ -137,8 +137,6 @@ pub fn open_workspace_impl(
     store: &PersistenceStore,
     path: String,
 ) -> Result<WorkspaceResponse, AppError> {
-    reset_active_sessions(state);
-
     let canonical = canonicalize_workspace(&path)?;
     let display = path.trim().to_string();
     let opened_at = now_millis();
@@ -148,6 +146,9 @@ pub fn open_workspace_impl(
     // 新根校验通过后才写 state,扫描与监听共享这一份规则。
     let key = PersistenceStore::derive_key(&canonical);
     let exclude_patterns = persistence::resolve_scan_exclude(store, &key);
+
+    // 校验通过、真正切换时再清理旧扫描与编辑会话;失败路径保持旧状态。
+    reset_active_sessions(state);
     *state
         .scan_exclude
         .lock()
@@ -700,4 +701,98 @@ pub async fn scan_workspace(
 #[tauri::command]
 pub fn cancel_scan(state: State<'_, AppState>, scan_id: String) -> Result<(), AppError> {
     cancel_scan_impl(state.inner(), scan_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::encoding::Eol;
+    use crate::security::edit_session::EditSession;
+
+    fn workspace_snapshot(state: &AppState) -> Option<(String, u64, PathBuf)> {
+        state
+            .workspace
+            .read()
+            .expect("workspace lock poisoned")
+            .as_ref()
+            .map(|workspace| {
+                (
+                    workspace.display_path().to_string(),
+                    workspace.opened_at(),
+                    workspace
+                        .local_root()
+                        .map(Path::to_path_buf)
+                        .unwrap_or_default(),
+                )
+            })
+    }
+
+    #[test]
+    fn rejected_workspace_open_preserves_scan_and_edit_session() {
+        let store_dir = tempfile::tempdir().expect("store dir");
+        let store = PersistenceStore::at(store_dir.path().to_path_buf());
+        let workspace_dir = tempfile::tempdir().expect("workspace dir");
+        let file = workspace_dir.path().join("a.md");
+        fs::write(&file, "# a").expect("write document");
+        let state = AppState::default();
+        open_workspace_impl(
+            &state,
+            &store,
+            workspace_dir.path().to_string_lossy().to_string(),
+        )
+        .expect("open workspace");
+        let before = workspace_snapshot(&state);
+        let cancel = Arc::new(AtomicBool::new(false));
+        *state.scan.lock().expect("scan lock") = Some(ActiveScan {
+            scan_id: "scan-1".into(),
+            root_path: workspace_dir.path().to_path_buf(),
+            cancel: cancel.clone(),
+        });
+        *state.edit_session.lock().expect("edit session lock") = Some(EditSession {
+            session_id: "s1".into(),
+            document_path: file.clone(),
+            base_hash: "hash".into(),
+            eol: Eol::Lf,
+            had_bom: false,
+            created_at: 1,
+        });
+
+        let missing = workspace_dir.path().join("missing-subdir");
+        let error = open_workspace_impl(&state, &store, missing.to_string_lossy().to_string())
+            .expect_err("missing path rejected");
+        assert_eq!(error.code, ErrorCode::NotADirectory);
+        assert!(!cancel.load(Ordering::SeqCst));
+        assert_eq!(
+            state
+                .scan
+                .lock()
+                .expect("scan lock")
+                .as_ref()
+                .map(|scan| scan.scan_id.as_str()),
+            Some("scan-1")
+        );
+        assert_eq!(
+            state
+                .edit_session
+                .lock()
+                .expect("edit session lock")
+                .as_ref()
+                .map(|session| session.session_id.as_str()),
+            Some("s1")
+        );
+        assert_eq!(workspace_snapshot(&state), before);
+
+        let error = open_workspace_impl(&state, &store, file.to_string_lossy().to_string())
+            .expect_err("file rejected as workspace");
+        assert_eq!(error.code, ErrorCode::NotADirectory);
+        assert!(!cancel.load(Ordering::SeqCst));
+        assert!(
+            state
+                .edit_session
+                .lock()
+                .expect("edit session lock")
+                .is_some()
+        );
+        assert_eq!(workspace_snapshot(&state), before);
+    }
 }

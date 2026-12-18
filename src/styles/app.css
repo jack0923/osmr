@@ -334,7 +334,7 @@ textarea:disabled {
   user-select: text;
 }
 
-.markdown-body a {
+.markdown-body a[href] {
   cursor: pointer;
 }
 

@@ -207,14 +207,47 @@ describe("启动打开请求", () => {
     await waitFor(() => expect(commands.openWorkspace).toHaveBeenCalledWith("D:\\ws"));
   });
 
-  it("多个启动路径只处理第一个", async () => {
-    vi.mocked(commands.takeOpenRequests).mockResolvedValue(["a.md", "b.md"]);
+  it("多个启动路径跳过不受支持项并处理首个受支持者", async () => {
+    vi.mocked(commands.takeOpenRequests).mockResolvedValue([
+      "a.txt",
+      "C:\\notes\\b.md",
+      "c.md",
+    ]);
+    vi.mocked(commands.resolveOpenPath).mockImplementation(async (path) => {
+      if (path === "a.txt") {
+        throw Object.assign(new Error("unsupported"), {
+          code: "UNSUPPORTED_MEDIA_TYPE",
+        });
+      }
+      return { kind: "standaloneFile", path };
+    });
+
+    renderHook(() => useWorkspace());
+
+    await waitFor(() =>
+      expect(commands.openFile).toHaveBeenCalledWith("C:\\notes\\b.md"),
+    );
+    expect(commands.resolveOpenPath).toHaveBeenCalledTimes(2);
+    expect(commands.resolveOpenPath).toHaveBeenNthCalledWith(1, "a.txt");
+    expect(commands.resolveOpenPath).toHaveBeenNthCalledWith(
+      2,
+      "C:\\notes\\b.md",
+    );
+  });
+
+  it("多个启动路径均无效时回退到最近工作区恢复", async () => {
+    vi.mocked(commands.workspaceRegistry).mockResolvedValue({
+      entries: [entry()],
+    });
+    vi.mocked(commands.takeOpenRequests).mockResolvedValue(["a.txt", "b.md"]);
     vi.mocked(commands.resolveOpenPath).mockRejectedValue(new Error("unknown"));
 
     renderHook(() => useWorkspace());
 
-    await waitFor(() => expect(commands.resolveOpenPath).toHaveBeenCalledTimes(1));
-    expect(commands.resolveOpenPath).toHaveBeenCalledWith("a.md");
+    await waitFor(() => expect(commands.resolveOpenPath).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(commands.openWorkspace).toHaveBeenCalledWith("D:\\ws"),
+    );
   });
 });
 

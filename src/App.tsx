@@ -10,7 +10,6 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { XIcon } from "lucide-react";
 import {
   acknowledgeCloseRequest,
-  resolveOpenPath,
   takeOpenRequests,
   workspaceDataGet,
   workspaceDataSet,
@@ -41,6 +40,10 @@ import { useFind } from "./features/find/useFind";
 import { useAppearance } from "./features/settings/useAppearance";
 import { useUpdate } from "./features/update/useUpdate";
 import { useWorkspace } from "./features/workspace/useWorkspace";
+import {
+  IGNORED_OPEN_PATHS_MESSAGE,
+  resolveFirstSupportedOpenPath,
+} from "./features/workspace/openPaths";
 import {
   LAST_DOCUMENT_NAMESPACE,
   isSafeRelativePath,
@@ -132,7 +135,7 @@ export function App() {
   // 确认框开启期间到达的新打开请求最多保留最新一条,确认结束后再处理。
   const pendingRef = useRef<PendingAction | null>(null);
   pendingRef.current = pending;
-  const queuedOpenRef = useRef<string | null>(null);
+  const queuedOpenRef = useRef<string[] | null>(null);
   // 当前确认框是否由打开请求触发(用于确认期间被更新的请求取代)。
   const pendingOpenRef = useRef(false);
   // 只读正文的同步捕获入口(DocumentView 注册),切换工作区前取现场。
@@ -353,18 +356,18 @@ export function App() {
   const handleOpenPaths = useCallback(
     async (paths: string[]) => {
       if (paths.length === 0) return;
-      if (paths.length > 1) {
-        notify({ kind: "danger", message: "一次只能打开一个文件或文件夹" });
-      }
-      const path = paths[0];
       // 外部打开请求到达时收起选择器,避免旧弹窗遮挡新会话。
       setPickerOpen(false);
       if (pendingRef.current) {
-        queuedOpenRef.current = path;
+        queuedOpenRef.current = [...paths];
         return;
       }
       try {
-        const resolution = await resolveOpenPath(path);
+        // 多路径时只处理首个受支持路径,不受支持的路径不阻塞后续候选。
+        const resolution = await resolveFirstSupportedOpenPath(paths);
+        if (paths.length > 1) {
+          notify({ kind: "danger", message: IGNORED_OPEN_PATHS_MESSAGE });
+        }
         switch (resolution.kind) {
           case "directory":
             await runLocalOpen(resolution.path);
@@ -403,7 +406,7 @@ export function App() {
   const processQueuedOpen = useCallback(() => {
     const queued = queuedOpenRef.current;
     queuedOpenRef.current = null;
-    if (queued) void handleOpenPaths([queued]);
+    if (queued) void handleOpenPaths(queued);
   }, [handleOpenPaths]);
 
   /** 应用内“打开文件”入口:原生文件选择器 + 统一归属路由。 */
@@ -825,7 +828,7 @@ export function App() {
       <EmptyState
         kind="scanning"
         title="正在扫描工作区…"
-        description={`已发现 ${workspace.progress.filesFound} 个 Markdown 文件，界面保持可用。`}
+        description={`已发现 ${workspace.progress.filesFound} 个文档文件，界面保持可用。`}
         action={
           <Button
             type="button"
@@ -841,8 +844,8 @@ export function App() {
     content = (
       <EmptyState
         kind="empty"
-        title="这里没有 Markdown 文件"
-        description="所选文件夹中没有 .md 或 .markdown 文件。可以刷新后重试，或选择其他文件夹。"
+        title="这里没有文档文件"
+        description="所选文件夹中没有 .md、.markdown、.yml 或 .yaml 文件。可以刷新后重试，或选择其他文件夹。"
         action={
           <Button
             type="button"
@@ -858,7 +861,7 @@ export function App() {
     content = (
       <EmptyState
         kind="prompt"
-        title="从左侧选择一个 Markdown 文件"
+        title="从左侧选择一个文档文件"
         description="文档默认以只读模式打开；点击“编辑”后才会进入编辑模式并显式保存。"
       />
     );
@@ -886,7 +889,7 @@ export function App() {
             >
               {workspace.workspace
                 ? workspace.workspace.displayPath
-                : "本地 Markdown 阅读与编辑"}
+                : "本地文档阅读与编辑"}
             </p>
           </div>
         </div>
@@ -983,7 +986,7 @@ export function App() {
             <span>文档</span>
             <span
               className="rounded-full border border-line-strong bg-card px-2 py-0.5 font-mono text-xs tracking-normal text-text-soft"
-              title="Markdown 文件总数"
+              title="文档文件总数"
             >
               {workspace.fileCount}
             </span>
@@ -1037,7 +1040,7 @@ export function App() {
               {workspace.workspace
                 ? workspace.isScanning
                   ? "正在扫描…"
-                  : "没有 Markdown 文件"
+                  : "没有文档文件"
                 : "尚未打开文件夹"}
             </div>
           )}

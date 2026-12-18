@@ -1021,6 +1021,45 @@ where
     (out, server_result)
 }
 
+/// 同 [`with_server`],但把服务端任务的中止句柄交给客户端闭包:
+/// 调用 `abort()` 立即取消服务端并释放监听端口(模拟服务器彻底下线)。
+pub async fn with_server_abort<T, F, Fut>(fs: VirtualFs, client: F) -> (T, io::Result<()>)
+where
+    F: FnOnce(SocketAddr, Arc<AtomicUsize>, tokio::task::AbortHandle) -> Fut,
+    Fut: Future<Output = T>,
+{
+    let probe = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .expect("bind probe");
+    let addr = probe.local_addr().expect("probe addr");
+    drop(probe);
+    let active = Arc::new(AtomicUsize::new(0));
+    let server_active = Arc::clone(&active);
+    let config = Arc::new(russh::server::Config {
+        keys: vec![PrivateKey::from_openssh(TEST_HOST_KEY).expect("parse test host key")],
+        auth_rejection_time: Duration::from_millis(0),
+        auth_rejection_time_initial: Some(Duration::from_millis(0)),
+        ..Default::default()
+    });
+    let join = tokio::spawn(async move {
+        let mut server = TestSshServer {
+            fs,
+            active: server_active,
+        };
+        server.run_on_address(config, addr).await
+    });
+    let abort = join.abort_handle();
+    let client_fut = client(addr, active, abort);
+    let server_done = async move {
+        match join.await {
+            Ok(result) => result,
+            Err(error) if error.is_cancelled() => Ok(()),
+            Err(error) => Err(io::Error::other(error)),
+        }
+    };
+    tokio::join!(client_fut, server_done)
+}
+
 /// 同 [`with_server`],并把服务端活动会话计数交给客户端闭包,
 /// 用于断言"关闭/切换后连接确实断开"。
 pub async fn with_server_counted<T, F, Fut>(fs: VirtualFs, client: F) -> (T, io::Result<()>)

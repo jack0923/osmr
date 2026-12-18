@@ -15,6 +15,7 @@ use crate::security::path_guard::{
     relative_slash, resolve_file_in_workspace,
 };
 use crate::state::{AppState, now_millis};
+use russh_sftp::client::SftpSession;
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::protocol::StatusCode;
 use serde::Serialize;
@@ -188,17 +189,29 @@ pub async fn read_document_remote_impl(
         )
     })?;
 
-    // 取得共享句柄后立即释放会话锁:读取期间不阻塞轮询/扫描。
-    let sftp = {
-        let guard = state.remote_session.lock().await;
-        guard
-            .as_ref()
-            .and_then(|session| session.sftp().ok())
-            .ok_or_else(|| AppError::new(ErrorCode::ConnectionFailed, "远程连接已断开"))?
+    // 连接已断开时按需有界重连;读取期间不持有会话锁,不阻塞轮询/扫描。
+    let first = {
+        let sftp = super::remote_sftp_for_read(state).await?;
+        read_remote_document_with(&sftp, &remote_root, &remote_path, kind).await
     };
+    match first {
+        Err(error) if error.code == ErrorCode::ConnectionFailed => {
+            // 传输中断:丢弃旧连接重建后重试一次,重连失败返回 CONNECTION_FAILED。
+            let sftp = super::reconnect_remote_sftp_for_read(state).await?;
+            read_remote_document_with(&sftp, &remote_root, &remote_path, kind).await
+        }
+        other => other,
+    }
+}
 
+async fn read_remote_document_with(
+    sftp: &SftpSession,
+    remote_root: &str,
+    remote_path: &str,
+    kind: &'static str,
+) -> Result<DocumentContent, AppError> {
     let attributes = sftp
-        .symlink_metadata(&remote_path)
+        .symlink_metadata(remote_path)
         .await
         .map_err(map_remote_read_error)?;
     if attributes.is_symlink() {
@@ -216,7 +229,7 @@ pub async fn read_document_remote_impl(
     ensure_size_limit(attributes.size.unwrap_or(0), MAX_DOCUMENT_BYTES)?;
 
     let bytes = sftp
-        .read(&remote_path)
+        .read(remote_path)
         .await
         .map_err(map_remote_read_error)?;
     ensure_size_limit(bytes.len() as u64, MAX_DOCUMENT_BYTES)?;
@@ -224,8 +237,8 @@ pub async fn read_document_remote_impl(
     let mtime = attributes.mtime.unwrap_or(0) as u64;
 
     Ok(DocumentContent {
-        path: remote_path.clone(),
-        relative_path: remote_relative(&remote_root, &remote_path),
+        path: remote_path.to_string(),
+        relative_path: remote_relative(remote_root, remote_path),
         content: decoded.content,
         hash: decoded.hash,
         eol: decoded.eol,
@@ -260,6 +273,19 @@ pub fn begin_edit_impl(
     }
 
     let root = require_root(state)?;
+    // 编辑会话全局唯一:已有活动会话时先返回 EDIT_SESSION_ACTIVE,
+    // 不再读取磁盘或比较哈希基线(editing-sessions 规格)。
+    let mut guard = state
+        .edit_session
+        .lock()
+        .expect("edit session lock poisoned");
+    if guard.is_some() {
+        return Err(AppError::new(
+            ErrorCode::EditSessionActive,
+            "已有其他文档处于编辑状态，请先结束当前编辑",
+        ));
+    }
+
     let read = read_markdown(&root, &path)?;
     // Editing stays Markdown-only: YAML documents are view-only, so an edit
     // session can never be created for them regardless of UI state.
@@ -274,17 +300,6 @@ pub fn begin_edit_impl(
             "expectedHash": expected_hash,
             "actualHash": read.decoded.hash,
         })));
-    }
-
-    let mut guard = state
-        .edit_session
-        .lock()
-        .expect("edit session lock poisoned");
-    if guard.is_some() {
-        return Err(AppError::new(
-            ErrorCode::EditSessionActive,
-            "已有其他文档处于编辑状态，请先结束当前编辑",
-        ));
     }
 
     let session = EditSession {

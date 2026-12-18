@@ -9,6 +9,7 @@ use crate::error::{AppError, ErrorCode};
 use crate::security::path_guard::{has_parent_dir, has_root_component, is_within};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
+use russh_sftp::client::SftpSession;
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::protocol::StatusCode;
 use serde::Serialize;
@@ -177,17 +178,28 @@ pub async fn read_image_remote_impl(
         )
     })?;
 
-    // 取得共享句柄后立即释放会话锁:读取期间不阻塞轮询/扫描。
-    let sftp = {
-        let guard = state.remote_session.lock().await;
-        guard
-            .as_ref()
-            .and_then(|session| session.sftp().ok())
-            .ok_or_else(|| AppError::new(ErrorCode::ConnectionFailed, "远程连接已断开"))?
+    // 连接已断开时按需有界重连;读取期间不持有会话锁,不阻塞轮询/扫描。
+    let first = {
+        let sftp = super::remote_sftp_for_read(state).await?;
+        read_remote_image_with(&sftp, &remote_path, mime).await
     };
+    match first {
+        Err(error) if error.code == ErrorCode::ConnectionFailed => {
+            // 传输中断:丢弃旧连接重建后重试一次,重连失败返回 CONNECTION_FAILED。
+            let sftp = super::reconnect_remote_sftp_for_read(state).await?;
+            read_remote_image_with(&sftp, &remote_path, mime).await
+        }
+        other => other,
+    }
+}
 
+async fn read_remote_image_with(
+    sftp: &SftpSession,
+    remote_path: &str,
+    mime: &str,
+) -> Result<ImageData, AppError> {
     let attributes = sftp
-        .symlink_metadata(&remote_path)
+        .symlink_metadata(remote_path)
         .await
         .map_err(map_remote_image_error)?;
     if attributes.is_symlink() || !attributes.is_regular() {
@@ -204,7 +216,7 @@ pub async fn read_image_remote_impl(
     }
 
     let bytes = sftp
-        .read(&remote_path)
+        .read(remote_path)
         .await
         .map_err(map_remote_image_error)?;
     if bytes.len() as u64 > MAX_IMAGE_BYTES {
