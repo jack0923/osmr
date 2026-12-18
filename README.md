@@ -31,11 +31,12 @@ release exe 并存。日常调试用 dev 模式替代重建 exe；`build:app` �
 
 | 入口                      | 产物                                    | 说明                |
 | ------------------------- | --------------------------------------- | ------------------- |
-| `npm run build:app`       | `src-tauri/target/release/osmr.exe` | 发布产物验证，跳过 NSIS |
+| `npm run build:app`       | Windows release exe（跳过 NSIS）        | 发布产物验证        |
 | `npm run build:installer` | 上述 exe + NSIS 安装包                  | 发布用              |
-| 双击 `build.cmd`          | 与 `build:app` 相同                     | 不打开终端时使用    |
 
-- 构建前请**关闭正在运行的 OpenSpecMarkdownReader**，否则 Windows 会因 exe 被占用而拒绝覆盖。
+- 构建入口为跨平台 Node 脚本 `scripts/build.mjs`：Windows 原生构建，其余平台用
+  `cargo-xwin` 交叉编译 Windows 目标（产物在 `src-tauri/target/x86_64-pc-windows-msvc/release/`）。
+- 在 Windows 原生构建前请**关闭正在运行的 OpenSpecMarkdownReader**，否则 exe 被占用会拒绝覆盖。
 - 前端输入未变化时会跳过前端构建（内容哈希门控），无变更构建通常在数秒内完成。
 - `npm run build` 仍只构建前端（发布门禁使用）；`npm run tauri build` 仍为 Tauri
   原始命令。
@@ -48,13 +49,14 @@ npm run bench:build -- -Label optimized -Scenarios no-change,frontend,rust
 ### 更新通道与发布
 
 安装包与更新通道在构建期固定；`build:installer` 需要对应通道的签名私钥。
-在 PowerShell 中先设置环境变量，再执行构建：
+先设置环境变量，再执行构建（PowerShell / bash 任选）：
 
-```powershell
-$env:OSMR_CHANNEL = "dev"                                 # stable（缺省）或 dev
-$env:OSMR_UPDATE_BASE = "http://<内网主机>:8730"          # 检查/下载端点前缀
-$env:TAURI_SIGNING_PRIVATE_KEY = "C:\keys\osmr-dev.key"  # 构建机密钥，不入库
+```bash
+export OSMR_CHANNEL=dev                                   # stable（缺省）或 dev
+export OSMR_UPDATE_BASE="http://<内网主机>:8730"           # 检查/下载端点前缀
+export TAURI_SIGNING_PRIVATE_KEY="/path/to/osmr-dev.key"  # 构建机密钥，不入库
 npm run build:installer
+# PowerShell: $env:OSMR_CHANNEL="dev" 等，再执行同一 npm 命令
 ```
 
 - `OSMR_UPDATE_BASE` 缺失时应用静默禁用更新；`OSMR_CHANNEL=dev` 的构建在设置
@@ -198,8 +200,8 @@ cargo run --example fixture_sftp_server -- 127.0.0.1:2222 D:\path\to\workspace
 - `scripts/publish-update.mjs`：生成并发布更新静态清单（`latest.json`）。
 - `scripts/update-server.mjs`：本地验收用的零依赖静态更新服务（`npm run updater`）。
 - `tools/update-server/`：内网静态更新服务的目录布局、systemd 单元与保留策略。
-- `scripts/build.ps1`、`scripts/build-frontend.mjs`、`scripts/bench-build.ps1`、`build.cmd`：
-  构建入口、前端内容哈希门控与构建耗时基准。
+- `scripts/build.mjs`、`scripts/build-frontend.mjs`、`scripts/bench-build.ps1`、`build.cmd`：
+  跨平台构建入口、前端内容哈希门控与构建耗时基准。
 
 ## 许可证
 

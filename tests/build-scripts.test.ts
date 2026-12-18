@@ -16,6 +16,14 @@ import {
   releaseBuildLock,
   shouldSkipFrontendBuild,
 } from "../scripts/build-frontend.mjs";
+import {
+  WINDOWS_TARGET,
+  buildArgs,
+  buildEnv,
+  isCrossCompile,
+  resolveChannel,
+  validateBase,
+} from "../scripts/build.mjs";
 
 const fixtures: string[] = [];
 
@@ -181,5 +189,51 @@ describe("frontend build lock", () => {
 
     const handle = acquireBuildLock(lockFile);
     releaseBuildLock(handle);
+  });
+});
+
+describe("cross-platform build entry", () => {
+  it("cross-compiles the Windows target off Windows, builds natively on Windows", () => {
+    expect(isCrossCompile("linux")).toBe(true);
+    expect(isCrossCompile("darwin")).toBe(true);
+    expect(isCrossCompile("win32")).toBe(false);
+    expect(buildArgs("app", "linux")).toEqual([
+      "run", "tauri", "--", "build",
+      "--runner", "cargo-xwin", "--target", WINDOWS_TARGET,
+      "--no-bundle",
+    ]);
+    expect(buildArgs("installer", "linux")).toEqual([
+      "run", "tauri", "--", "build",
+      "--runner", "cargo-xwin", "--target", WINDOWS_TARGET,
+    ]);
+    expect(buildArgs("installer", "win32")).toEqual(["run", "tauri", "--", "build"]);
+  });
+
+  it("resolves and validates the update channel", () => {
+    expect(resolveChannel("")).toBe("stable");
+    expect(resolveChannel(undefined)).toBe("stable");
+    expect(resolveChannel(" dev ")).toBe("dev");
+    expect(() => resolveChannel("beta")).toThrow(/OSMR_CHANNEL/);
+  });
+
+  it("validates the update base prefix", () => {
+    expect(validateBase("")).toBe("");
+    expect(validateBase(" http://10.0.0.5:8730 ")).toBe("http://10.0.0.5:8730");
+    expect(validateBase("https://updates.example.com")).toBe("https://updates.example.com");
+    expect(() => validateBase("10.0.0.5:8730")).toThrow(/OSMR_UPDATE_BASE/);
+  });
+
+  it("injects cross-compile and channel env without dropping the base", () => {
+    const env = buildEnv(
+      { OSMR_CHANNEL: "dev", OSMR_UPDATE_BASE: "http://10.0.0.5:8730" },
+      "linux",
+    );
+    expect(env).toMatchObject({
+      OSMR_CHANNEL: "dev",
+      OSMR_UPDATE_BASE: "http://10.0.0.5:8730",
+      CI: "true",
+      XWIN_ARCH: "x86_64",
+    });
+    expect(buildEnv({}, "win32")).toEqual({ OSMR_CHANNEL: "stable" });
   });
 });
