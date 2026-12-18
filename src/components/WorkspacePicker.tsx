@@ -722,7 +722,7 @@ export function WorkspacePicker({
                       role="status"
                       className="items-center gap-1.5 border-0 bg-transparent px-0 py-0 text-text-soft"
                     >
-                      <Spinner aria-hidden="true" className="size-3.5" />
+                      <Spinner aria-hidden="true" className="size-4" />
                       正在读取连接…
                     </Alert>
                   ) : null}
@@ -789,7 +789,7 @@ export function WorkspacePicker({
                               </ItemContent>
                               {connection.hostKeyFingerprint ? (
                                 <LockIcon
-                                  className="size-3.5 shrink-0 text-text-muted"
+                                  className="size-4 shrink-0 text-text-muted"
                                   aria-hidden="true"
                                 />
                               ) : null}
@@ -1002,7 +1002,7 @@ export function WorkspacePicker({
                       role="status"
                       className="items-center gap-1.5 border-0 bg-transparent px-0 py-0 text-text-soft"
                     >
-                      <Spinner aria-hidden="true" className="size-3.5" />
+                      <Spinner aria-hidden="true" className="size-4" />
                       {busyLabel}
                     </Alert>
                   ) : null}

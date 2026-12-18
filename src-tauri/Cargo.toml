@@ -1,6 +1,6 @@
 [package]
 name = "osmr"
-version = "0.1.10"
+version = "0.1.11"
 description = "专注 OpenSpec/SDD 文档审阅的桌面阅读器"
 authors = ["OpenSpecMarkdownReader"]
 license = "MIT"
@@ -92,6 +92,10 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# 集成测试会各自链接出完整应用：关闭 debug info，避免每个测试二进制 ~500M。
+[profile.test]
+debug = 0
 
 [profile.release]
 codegen-units = 16

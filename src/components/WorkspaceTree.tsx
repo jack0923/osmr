@@ -97,9 +97,9 @@ function TreeRowItem({
           >
             {isDirectory ? (
               row.expanded ? (
-                <ChevronDown className="size-3" />
+                <ChevronDown className="size-2" />
               ) : (
-                <ChevronRight className="size-3" />
+                <ChevronRight className="size-2" />
               )
             ) : (
               "·"

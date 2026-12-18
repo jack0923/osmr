@@ -469,10 +469,9 @@ describe("AiModelPanel — connection test", () => {
 });
 
 describe("AiModelPanel — privacy and links", () => {
-  it("shows storage and connectivity guidance", async () => {
+  it("shows storage guidance", async () => {
     const panel = await renderPanel();
     expect(panel).toHaveTextContent("密钥仅保存在系统凭据管理器");
-    expect(panel).toHaveTextContent("发送一条固定问候，不含文档内容");
   });
 
   it("opens only the provider key page via the opener plugin", async () => {

@@ -429,7 +429,13 @@ export function scanSource(file: string, rawSource: string): Violation[] {
           matches: hardcodedIconStroke,
         });
       }
-      const numericIconSize = matchAll(rawSource, /\bsize\s*=\s*\{\s*\d+\s*\}/g);
+      // A global LucideProvider may set a numeric size for all icons; only
+      // per-icon numeric sizes are banned (icons use CSS classes for sizing).
+      const iconScanSource = rawSource.replace(
+        /<LucideProvider\b[^>]*\bsize\s*=\s*\{\s*\d+\s*\}[^>]*>/g,
+        "",
+      );
+      const numericIconSize = matchAll(iconScanSource, /\bsize\s*=\s*\{\s*\d+\s*\}/g);
       if (numericIconSize.length > 0) {
         violations.push({
           file: normalized,

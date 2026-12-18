@@ -182,7 +182,6 @@ describe("ui theme mapping", () => {
     for (const token of [
       "--motion-fast",
       "--motion-normal",
-      "--icon-stroke",
       "--control-height",
       "--dialog-stable-height",
       "--dialog-settings-width",
@@ -191,17 +190,20 @@ describe("ui theme mapping", () => {
     ]) {
       expect(themeRootTokens.has(token), token).toBe(true);
     }
-    expect(themeRootTokens.get("--icon-stroke")).toBe("1.5");
     expect(themeCss).not.toMatch(/@keyframes\s+(?:overlay-in|dialog-in|menu-in)/);
     expect(themeCss).not.toContain("--animate-overlay-in");
     expect(themeCss).not.toContain("--animate-dialog-in");
     expect(themeCss).not.toContain("--animate-menu-in");
   });
 
-  it("keeps reduced motion and shared icon stroke rules", () => {
+  it("keeps reduced motion and drives icon stroke from the provider", () => {
     expect(appCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
     expect(appCss).toContain("var(--motion-reduced)");
-    expect(themeCss).toMatch(/svg\.lucide\s*\{[^}]*stroke-width:\s*var\(--icon-stroke\)/);
+    // lucide emits stroke-width itself (absoluteStrokeWidth via LucideProvider);
+    // a CSS override would beat the presentation attribute, so it must be absent.
+    expect(themeCss).not.toMatch(/svg\.lucide\s*\{[^}]*stroke-width/);
+    expect(mainTsx).toMatch(/<LucideProvider[^>]*absoluteStrokeWidth/);
+    expect(mainTsx).toMatch(/<LucideProvider[^>]*size=\{16\}/);
   });
 
   it("uses only the kept component-layer utilities", () => {

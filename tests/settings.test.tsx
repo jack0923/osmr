@@ -602,7 +602,6 @@ describe("settings panel — model group", () => {
       within(panel).getByRole("button", { name: "测试连接" }),
     ).toBeInTheDocument();
     expect(panel).toHaveTextContent("密钥仅保存在系统凭据管理器");
-    expect(panel).toHaveTextContent("发送一条固定问候，不含文档内容");
     // 无地址输入项(规格:无任意地址入口);密码输入不占 textbox 角色。
     expect(within(panel).queryAllByRole("textbox")).toHaveLength(0);
     // 底栏「恢复默认」不在模型分组出现。

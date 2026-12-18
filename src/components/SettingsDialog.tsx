@@ -260,10 +260,6 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
             <ThemeControl value={settings.theme} onChange={setTheme} />
           </Field>
 
-          <p className="m-0 mb-1.5 text-dialog-hint leading-normal text-text-muted">
-            默认字体随应用提供，无需安装；字体切换只影响显示，不会修改文档。
-          </p>
-
           <FontPicker
             label="中文字体"
             value={settings.chinese}

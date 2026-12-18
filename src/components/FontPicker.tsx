@@ -85,7 +85,7 @@ export function FontPicker({
               </Badge>
             ) : null}
             <span className="ml-auto text-text-muted" aria-hidden="true">
-              <ChevronDown className="size-3" />
+              <ChevronDown className="size-2" />
             </span>
           </Button>
         </PopoverTrigger>

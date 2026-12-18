@@ -483,9 +483,6 @@ export function AiModelPanel() {
         </p>
       ) : null}
 
-      <p className={`${HINT_CLASS} mt-2.5`}>
-        测试连接会向所选服务商发送一条固定问候，不含文档内容。
-      </p>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { LucideProvider } from "lucide-react";
 import App from "./App";
 import {
   applyFontStacks,
@@ -21,10 +22,12 @@ applyFontStacks(buildFontStacks(initialAppearance.settings, []));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <AppearanceProvider>
-      <ReadingWidthProvider>
-        <App />
-      </ReadingWidthProvider>
-    </AppearanceProvider>
+    <LucideProvider size={16} absoluteStrokeWidth>
+      <AppearanceProvider>
+        <ReadingWidthProvider>
+          <App />
+        </ReadingWidthProvider>
+      </AppearanceProvider>
+    </LucideProvider>
   </React.StrictMode>,
 );

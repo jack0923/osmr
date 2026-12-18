@@ -141,7 +141,6 @@
     --textarea-min-height: 64px;
     --radius-kbd: 3px;
     --text-kbd: 10px;
-    --icon-stroke: 1.5;
   }
 
   *,
@@ -151,9 +150,8 @@
     outline-color: color-mix(in srgb, var(--role-primary) 50%, transparent);
   }
 
-  svg.lucide {
-    stroke-width: var(--icon-stroke);
-  }
+  /* Icon stroke is emitted by lucide itself (absoluteStrokeWidth via
+     LucideProvider) so it lands on whole pixels; do not override it here. */
 
   button,
   input,
