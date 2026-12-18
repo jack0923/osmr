@@ -644,46 +644,41 @@ export function WorkspacePicker({
                               data-active={index === activeIndex ? "true" : undefined}
                             >
                               <div className="min-w-0 flex-1">
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      ref={(element) => {
-                                        if (element) rowRefs.current.set(entry.key, element);
-                                        else rowRefs.current.delete(entry.key);
-                                      }}
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-auto min-h-0 w-full justify-start gap-2 rounded-control p-1.5 text-left font-normal whitespace-normal hover:bg-transparent"
-                                      disabled={
-                                        (!entry.available && !remote) ||
-                                        recentBusyKey !== null
-                                      }
-                                      onFocus={() => setActiveIndex(index)}
-                                      onClick={() => activateRecent(entry)}
-                                    >
-                                      <ItemMedia
-                                        variant="icon"
-                                        className="size-6 border-0 bg-transparent text-text-muted"
-                                      >
-                                        {remote ? (
-                                          <ServerIcon aria-hidden="true" />
-                                        ) : (
-                                          <FolderIcon aria-hidden="true" />
-                                        )}
-                                      </ItemMedia>
-                                      <ItemContent className="min-w-0 gap-0.5 text-left">
-                                        <ItemTitle className="max-w-full truncate text-control font-normal text-text">
-                                          {entry.displayPath}
-                                        </ItemTitle>
-                                        <ItemDescription className="truncate text-label text-text-muted">
-                                          {meta}
-                                        </ItemDescription>
-                                      </ItemContent>
-                                    </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>{entry.displayPath}</TooltipContent>
-                                </Tooltip>
+                                <Button
+                                  type="button"
+                                  ref={(element) => {
+                                    if (element) rowRefs.current.set(entry.key, element);
+                                    else rowRefs.current.delete(entry.key);
+                                  }}
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-auto min-h-0 w-full justify-start gap-2 rounded-control p-1.5 text-left font-normal whitespace-normal hover:bg-transparent"
+                                  disabled={
+                                    (!entry.available && !remote) ||
+                                    recentBusyKey !== null
+                                  }
+                                  onFocus={() => setActiveIndex(index)}
+                                  onClick={() => activateRecent(entry)}
+                                >
+                                  <ItemMedia
+                                    variant="icon"
+                                    className="size-6 border-0 bg-transparent text-text-muted"
+                                  >
+                                    {remote ? (
+                                      <ServerIcon aria-hidden="true" />
+                                    ) : (
+                                      <FolderIcon aria-hidden="true" />
+                                    )}
+                                  </ItemMedia>
+                                  <ItemContent className="min-w-0 gap-0.5 text-left">
+                                    <ItemTitle className="max-w-full truncate text-control font-normal text-text">
+                                      {entry.displayPath}
+                                    </ItemTitle>
+                                    <ItemDescription className="truncate text-label text-text-muted">
+                                      {meta}
+                                    </ItemDescription>
+                                  </ItemContent>
+                                </Button>
                                 {rowError ? (
                                   <FieldError className="px-2 pb-1 text-label">
                                     {rowError}

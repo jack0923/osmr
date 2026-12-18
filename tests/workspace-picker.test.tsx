@@ -126,10 +126,9 @@ describe("工作区选择器:最近列表", () => {
     const remoteRow = screen.getByRole("button", { name: /^dev@build-01/ });
     expect(remoteRow).toBeInTheDocument();
     expect(remoteRow).not.toHaveAttribute("title");
+    // 行内已显示完整连接信息，悬停不再弹出遮挡标题的工具提示。
     await user.hover(remoteRow);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "dev@build-01 /srv/project",
-    );
+    expect(screen.queryByRole("tooltip")).toBeNull();
     await user.click(
       screen.getByText("D:\\ws", { selector: '[data-slot="item-title"]' }),
     );

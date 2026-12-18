@@ -237,7 +237,22 @@ input {
   color: inherit;
 }
 
+/* shadcn 组件依赖 Preflight 的表单控件基线；本项目跳过 Preflight，
+   这里只补齐控件所需的最小 reset，不触碰阅读内容与标题排版。
+   border 设为 0 solid 后 Tailwind 的 border 工具类只负责宽度，边框风格保持实线。 */
+button,
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+  background-color: transparent;
+  background-image: none;
+}
+
 button {
+  appearance: none;
   cursor: pointer;
 }
 
