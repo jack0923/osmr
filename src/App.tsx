@@ -941,20 +941,16 @@ export function App() {
           className="flex-none rounded-none border-x-0 border-t-0 px-4 py-2"
         >
           <span>{displayedError}</span>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={dismissErrors}
-                aria-label="关闭错误提示"
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>关闭错误提示</TooltipContent>
-          </Tooltip>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="hover:bg-secondary hover:text-text"
+            onClick={dismissErrors}
+            aria-label="关闭错误提示"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
         </Alert>
       ) : null}
 
@@ -965,20 +961,16 @@ export function App() {
           className="flex-none rounded-none border-x-0 border-t-0 px-4 py-2"
         >
           <span>{appearance.notice}</span>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={appearance.clearNotice}
-                aria-label="关闭字体提示"
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>关闭字体提示</TooltipContent>
-          </Tooltip>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="hover:bg-secondary hover:text-text"
+            onClick={appearance.clearNotice}
+            aria-label="关闭字体提示"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
         </Alert>
       ) : null}
 

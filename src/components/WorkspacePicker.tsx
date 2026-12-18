@@ -599,6 +599,7 @@ export function WorkspacePicker({
               type="button"
               variant="ghost"
               size="icon"
+              className="hover:bg-secondary hover:text-text"
               aria-label="关闭工作区选择器"
               onClick={onClose}
             >
@@ -607,7 +608,7 @@ export function WorkspacePicker({
           </DialogHeader>
 
           <DialogBody>
-            <div className="flex flex-col gap-2.5 pr-1">
+            <div className="flex flex-col gap-2.5 pr-5">
               {view === "recent" ? (
                 <>
                   {recent.length === 0 ? (
@@ -693,23 +694,16 @@ export function WorkspacePicker({
                                 ) : null}
                               </div>
                               <ItemActions className="gap-0.5">
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon-xs"
-                                      className="opacity-0 group-hover/item:opacity-100 group-data-[active=true]/item:opacity-100 focus-visible:opacity-100"
-                                      aria-label={`移除最近记录：${entry.displayPath}`}
-                                      onClick={() => onRemoveRecent(entry.key)}
-                                    >
-                                      <XIcon aria-hidden="true" />
-                                    </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    移除最近记录：{entry.displayPath}
-                                  </TooltipContent>
-                                </Tooltip>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  className="opacity-0 hover:bg-secondary hover:text-text group-hover/item:opacity-100 group-data-[active=true]/item:opacity-100 focus-visible:opacity-100"
+                                  aria-label={`移除最近记录：${entry.displayPath}`}
+                                  onClick={() => onRemoveRecent(entry.key)}
+                                >
+                                  <XIcon aria-hidden="true" />
+                                </Button>
                               </ItemActions>
                             </Item>
                           );
@@ -807,6 +801,7 @@ export function WorkspacePicker({
                                     type="button"
                                     variant="ghost"
                                     size="icon-xs"
+                                    className="hover:bg-secondary hover:text-text"
                                     aria-label={`编辑连接：${label}`}
                                     onClick={() => beginEdit(connection)}
                                   >
@@ -821,6 +816,7 @@ export function WorkspacePicker({
                                     type="button"
                                     variant="ghost"
                                     size="icon-xs"
+                                    className="hover:bg-secondary hover:text-text"
                                     aria-label={`删除连接：${label}`}
                                     onClick={() => {
                                       setPendingDelete(connection);
@@ -1016,7 +1012,7 @@ export function WorkspacePicker({
           </DialogBody>
 
           {view === "recent" ? (
-            <DialogFooter className="mt-0 gap-2">
+            <DialogFooter className="mt-3 gap-2 pr-5">
               <Button type="button" variant="outline" onClick={onOpenFile}>
                 打开文件
               </Button>
@@ -1041,7 +1037,7 @@ export function WorkspacePicker({
               </Button>
             </DialogFooter>
           ) : (
-            <DialogFooter className="mt-0 flex-1 flex-wrap items-end justify-end gap-2.5">
+            <DialogFooter className="mt-3 flex-1 flex-wrap items-end justify-end gap-2.5 pr-5">
               <Field className="min-w-45 flex-1 gap-1">
                 <FieldLabel htmlFor="picker-remote-path">远程路径</FieldLabel>
                 <Input
