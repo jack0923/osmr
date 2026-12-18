@@ -42,20 +42,6 @@ function optionValue(option: FontOption): string {
   return `${option.ref.source}-${option.cssFamily}`;
 }
 
-function filterFontCommand(
-  _value: string,
-  search: string,
-  keywords?: string[],
-): number {
-  const needle = search.trim().toLowerCase();
-  if (!needle) return 1;
-  return (keywords ?? []).some((keyword) =>
-    keyword.toLowerCase().includes(needle),
-  )
-    ? 1
-    : 0;
-}
-
 export function FontPicker({
   label,
   value,
@@ -110,11 +96,7 @@ export function FontPicker({
             searchRef.current?.focus();
           }}
         >
-          <Command
-            label={`搜索${label}`}
-            filter={filterFontCommand}
-            shouldFilter
-          >
+          <Command label={`搜索${label}`}>
             <CommandInput
               ref={searchRef}
               aria-label={`搜索${label}`}

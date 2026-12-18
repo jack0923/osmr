@@ -1,4 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { ChevronDown } from "lucide-react";
 import {
   Alert,
   AlertDialog,
@@ -8,15 +9,22 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
   Field,
   FieldError,
   FieldLabel,
   Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui";
@@ -70,6 +78,9 @@ export function AiModelPanel() {
   const customInputRef = useRef<HTMLInputElement>(null);
 
   const [keyDraft, setKeyDraft] = useState("");
+
+  const [providerOpen, setProviderOpen] = useState(false);
+  const providerSearchRef = useRef<HTMLInputElement>(null);
 
   // 服务商变化时,丢弃未提交的自定义输入。
   useEffect(() => {
@@ -243,41 +254,77 @@ export function AiModelPanel() {
       <div className="my-2.5 flex min-w-0 flex-wrap items-end gap-2.5">
         <Field className="min-w-45 flex-1 gap-1.5">
           <FieldLabel htmlFor="ai-model-provider">服务商</FieldLabel>
-          <Select
-            value={providerId ?? ""}
-            onValueChange={selectProvider}
-          >
-            <SelectTrigger id="ai-model-provider">
-              <SelectValue placeholder="选择服务商" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__provider_placeholder__" disabled>
-                选择服务商
-              </SelectItem>
-              {configuredProviders.length > 0 ? (
-                <SelectGroup>
-                  <SelectLabel>已保存密钥</SelectLabel>
-                  {providers
-                    .filter((entry) => configuredProviders.includes(entry.id))
-                    .map((entry) => (
-                      <SelectItem key={entry.id} value={entry.id}>
-                        {entry.name}
-                      </SelectItem>
-                    ))}
-                </SelectGroup>
-              ) : null}
-              <SelectGroup>
-                <SelectLabel>其他服务商</SelectLabel>
-                {providers
-                  .filter((entry) => !configuredProviders.includes(entry.id))
-                  .map((entry) => (
-                    <SelectItem key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </SelectItem>
-                  ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <Popover open={providerOpen} onOpenChange={setProviderOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                id="ai-model-provider"
+                type="button"
+                variant="outline"
+                role="combobox"
+                aria-expanded={providerOpen}
+                className="h-8 w-full justify-between font-normal text-form hover:bg-background hover:text-text"
+              >
+                <span>{provider?.name ?? "选择服务商"}</span>
+                <ChevronDown className="size-4 opacity-50" aria-hidden="true" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              onOpenAutoFocus={(event) => {
+                event.preventDefault();
+                providerSearchRef.current?.focus();
+              }}
+            >
+              <Command label="搜索服务商">
+                <CommandInput
+                  ref={providerSearchRef}
+                  aria-label="搜索服务商"
+                  placeholder="搜索服务商…"
+                />
+                <CommandList label="服务商列表">
+                  <CommandEmpty>没有匹配的服务商</CommandEmpty>
+                  {configuredProviders.length > 0 ? (
+                    <CommandGroup heading="已保存密钥">
+                      {providers
+                        .filter((entry) => configuredProviders.includes(entry.id))
+                        .map((entry) => (
+                          <CommandItem
+                            key={entry.id}
+                            value={entry.id}
+                            keywords={[entry.name]}
+                            current={providerId === entry.id}
+                            onSelect={() => {
+                              selectProvider(entry.id);
+                              setProviderOpen(false);
+                            }}
+                          >
+                            {entry.name}
+                          </CommandItem>
+                        ))}
+                    </CommandGroup>
+                  ) : null}
+                  <CommandGroup heading="其他服务商">
+                    {providers
+                      .filter((entry) => !configuredProviders.includes(entry.id))
+                      .map((entry) => (
+                        <CommandItem
+                          key={entry.id}
+                          value={entry.id}
+                          keywords={[entry.name]}
+                          current={providerId === entry.id}
+                          onSelect={() => {
+                            selectProvider(entry.id);
+                            setProviderOpen(false);
+                          }}
+                        >
+                          {entry.name}
+                        </CommandItem>
+                      ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
         </Field>
 
         <Field className="min-w-45 flex-1 gap-1.5">

@@ -151,8 +151,8 @@ describe("AiModelPanel — discovery states", () => {
       within(otherGroup).getByRole("option", { name: "Anthropic" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("option", { name: "选择服务商" }),
-    ).toHaveAttribute("aria-disabled", "true");
+      screen.getByRole("combobox", { name: "搜索服务商" }),
+    ).toHaveFocus();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 
@@ -160,6 +160,30 @@ describe("AiModelPanel — discovery states", () => {
     expect(
       await screen.findByRole("option", { name: "Account model" }),
     ).toBeInTheDocument();
+  });
+
+  it("filters the provider list with the native combobox search", async () => {
+    const user = userEvent.setup();
+    const panel = await renderPanel();
+
+    await user.click(combo(panel, "服务商"));
+    const search = await screen.findByRole("combobox", { name: "搜索服务商" });
+    expect(search).toHaveFocus();
+
+    await user.type(search, "Anthropic");
+    expect(
+      screen.queryByRole("option", { name: "DeepSeek" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Anthropic" }),
+    ).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "zzzzzz");
+    expect(screen.getByText("没有匹配的服务商")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
   });
 
   it("retains and displays a saved model absent from the catalog", async () => {
