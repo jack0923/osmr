@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionEntry, WorkspaceRegistryEntry } from "../src/types/ipc";
@@ -279,10 +279,16 @@ describe("工作区选择器:远程视图", () => {
     await waitFor(() =>
       expect(commands.connectionProbe).toHaveBeenCalledWith("c1"),
     );
-    expect(await screen.findByText("SHA256:new-host")).toBeInTheDocument();
+    const confirmation = await screen.findByRole("alertdialog", {
+      name: "主机指纹确认",
+    });
+    expect(confirmation).toHaveAttribute("aria-modal", "true");
+    expect(confirmation).toHaveTextContent("SHA256:new-host");
     expect(props.requestRemoteOpen).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "确认并打开" }));
+    await user.click(
+      within(confirmation).getByRole("button", { name: "确认并打开" }),
+    );
     await waitFor(() =>
       expect(commands.connectionTrustHost).toHaveBeenCalledWith(
         "c1",
@@ -294,22 +300,70 @@ describe("工作区选择器:远程视图", () => {
     );
   });
 
+  it("主机指纹确认可取消并归还焦点", async () => {
+    vi.mocked(commands.connectionsList).mockResolvedValue([
+      { ...CONNECTION, hostKeyFingerprint: null },
+    ]);
+    const props = setup();
+    await openRemoteView(user);
+    const pathInput = screen.getByLabelText("远程路径");
+    await user.clear(pathInput);
+    await user.type(pathInput, "/srv/new");
+    const trigger = screen.getByRole("button", { name: "连接并打开" });
+    trigger.focus();
+    await user.click(trigger);
+
+    const confirmation = await screen.findByRole("alertdialog", {
+      name: "主机指纹确认",
+    });
+    await user.click(
+      within(confirmation).getByRole("button", { name: "取消" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).toBeNull(),
+    );
+    expect(commands.connectionTrustHost).not.toHaveBeenCalled();
+    expect(props.requestRemoteOpen).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
+  });
+
   it("删除连接前确认级联范围并刷新最近列表", async () => {
     const props = setup({ recent: [REMOTE_ENTRY] });
     await openRemoteView(user);
 
-    await user.click(
-      screen.getByRole("button", { name: "删除连接：build-01" }),
-    );
-    expect(
-      screen.getByText(/1 个最近记录与私有数据/),
-    ).toBeInTheDocument();
+    const trigger = screen.getByRole("button", {
+      name: "删除连接：build-01",
+    });
+    await user.click(trigger);
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "删除连接确认",
+    });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveTextContent(/1 个最近记录与私有数据/);
 
-    await user.click(screen.getByRole("button", { name: "删除连接" }));
+    await user.click(within(dialog).getByRole("button", { name: "删除连接" }));
     await waitFor(() =>
       expect(commands.connectionDelete).toHaveBeenCalledWith("c1"),
     );
     expect(props.onRegistryChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("删除连接确认支持 Escape 取消并归还焦点", async () => {
+    setup({ recent: [REMOTE_ENTRY] });
+    await openRemoteView(user);
+    const trigger = screen.getByRole("button", {
+      name: "删除连接：build-01",
+    });
+    trigger.focus();
+    await user.click(trigger);
+    await screen.findByRole("alertdialog", { name: "删除连接确认" });
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).toBeNull(),
+    );
+    expect(commands.connectionDelete).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
   });
 
   it("新建连接保存后进入连接列表", async () => {
@@ -334,6 +388,39 @@ describe("工作区选择器:远程视图", () => {
     );
     await waitFor(() =>
       expect(screen.queryByLabelText("主机")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("认证方式切换到密钥文件并提交路径", async () => {
+    setup();
+    await openRemoteView(user);
+
+    await user.click(screen.getByRole("button", { name: /新建连接/ }));
+    const trigger = screen.getByRole("combobox", { name: "认证方式" });
+    expect(trigger).toHaveTextContent("密码");
+    await user.click(trigger);
+    const listbox = await screen.findByRole("listbox");
+    await user.click(within(listbox).getByRole("option", { name: "密钥文件" }));
+
+    expect(screen.getByRole("combobox", { name: "认证方式" })).toHaveTextContent(
+      "密钥文件",
+    );
+    expect(screen.getByLabelText("密钥文件路径")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("主机"), "10.0.0.5");
+    await user.type(screen.getByLabelText("用户名"), "me");
+    await user.type(
+      screen.getByLabelText("密钥文件路径"),
+      "/home/me/.ssh/id_ed25519",
+    );
+    await user.click(screen.getByRole("button", { name: "保存连接" }));
+
+    await waitFor(() =>
+      expect(commands.connectionCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          auth: "keyFile",
+          keyPath: "/home/me/.ssh/id_ed25519",
+        }),
+      ),
     );
   });
 

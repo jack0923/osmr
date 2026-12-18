@@ -110,7 +110,10 @@ describe("document mode state machine", () => {
   it("opens documents read-only and enters editing only on explicit action", async () => {
     render(<Harness path={DOC.path} />);
 
-    expect(await screen.findByText("只读")).toBeInTheDocument();
+    const readonlyBadge = await screen.findByText("只读");
+    expect(readonlyBadge).toHaveAttribute("data-slot", "badge");
+    expect(readonlyBadge).toHaveAttribute("role", "status");
+    expect(readonlyBadge).toHaveAttribute("aria-label", "当前处于只读模式");
     expect(screen.queryByLabelText("编辑器")).not.toBeInTheDocument();
     expect(commands.beginEdit).not.toHaveBeenCalled();
 
@@ -130,7 +133,7 @@ describe("document mode state machine", () => {
     const editor = await screen.findByLabelText("编辑器");
     fireEvent.change(editor, { target: { value: "# hi changed" } });
 
-    expect(screen.getByText("未保存")).toBeInTheDocument();
+    expect(screen.getByText("未保存")).toHaveAttribute("data-slot", "badge");
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(commands.saveDocument).not.toHaveBeenCalled();
 
@@ -170,7 +173,10 @@ describe("document mode state machine", () => {
     fireEvent.click(screen.getByRole("button", { name: "完成编辑" }));
 
     await waitFor(() => expect(commands.endEdit).toHaveBeenCalledWith("session-1"));
-    expect(await screen.findByText("只读")).toBeInTheDocument();
+    const readonlyBadge = await screen.findByText("只读");
+    expect(readonlyBadge).toHaveAttribute("data-slot", "badge");
+    expect(readonlyBadge).toHaveAttribute("role", "status");
+    expect(readonlyBadge).toHaveAttribute("aria-label", "当前处于只读模式");
     expect(screen.queryByLabelText("编辑器")).not.toBeInTheDocument();
   });
 });

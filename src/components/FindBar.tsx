@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { Button, Input } from "@/components/ui";
 
 interface FindBarProps {
   query: string;
@@ -46,9 +47,9 @@ export function FindBar({
       role="search"
       aria-label={`文档内查找（作用域：${scopeLabel}）`}
     >
-      <input
+      <Input
         ref={inputRef}
-        className="find-input"
+        size="find"
         type="search"
         value={query}
         placeholder={`在${scopeLabel}中查找`}
@@ -76,35 +77,38 @@ export function FindBar({
       <span className="find-scope" title="查找作用域">
         {scopeLabel}
       </span>
-      <button
+      <Button
         type="button"
-        className="icon-button"
+        variant="ghost"
+        size="icon"
         onClick={onPrevious}
         disabled={matchCount === 0}
         aria-label="上一个匹配"
         title="上一个匹配（Shift+Enter）"
       >
         <ArrowUp size={16} strokeWidth={1.5} aria-hidden="true" />
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="icon-button"
+        variant="ghost"
+        size="icon"
         onClick={onNext}
         disabled={matchCount === 0}
         aria-label="下一个匹配"
         title="下一个匹配（Enter）"
       >
         <ArrowDown size={16} strokeWidth={1.5} aria-hidden="true" />
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="icon-button"
+        variant="ghost"
+        size="icon"
         onClick={onClose}
         aria-label="关闭查找"
         title="关闭查找（Esc）"
       >
         <X size={16} strokeWidth={1.5} aria-hidden="true" />
-      </button>
+      </Button>
     </div>
   );
 }

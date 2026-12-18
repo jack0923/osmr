@@ -156,10 +156,6 @@ html {
   user-select: none;
 }
 
-summary {
-  cursor: pointer;
-}
-
 input:not([type="checkbox"]):not(:disabled),
 textarea:not(:disabled) {
   cursor: text;
@@ -168,6 +164,13 @@ textarea:not(:disabled) {
 input,
 textarea {
   user-select: text;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  cursor: default;
 }
 
 .markdown-body,
@@ -274,122 +277,6 @@ textarea {
   flex: 0 0 auto;
 }
 
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 13px;
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  background: var(--role-surface);
-  color: var(--role-text);
-  font-size: 13px;
-  font-weight: 500;
-  transition:
-    background 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
-}
-
-.button:hover:not(:disabled) {
-  background: var(--role-surface-muted);
-  border-color: var(--role-text-muted);
-}
-
-.button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.button.primary {
-  background: var(--role-primary);
-  border-color: var(--role-primary);
-  color: var(--role-on-primary);
-}
-
-.button.primary:hover:not(:disabled) {
-  background: var(--role-primary-strong);
-  border-color: var(--role-primary-strong);
-}
-
-.button.danger {
-  color: var(--role-danger);
-  border-color: var(--role-danger);
-  background: transparent;
-}
-
-.button.danger:hover:not(:disabled) {
-  background: var(--role-danger-soft);
-}
-
-.button.ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--role-text-soft);
-}
-
-.button.ghost:hover:not(:disabled) {
-  background: var(--role-surface-muted);
-  border-color: var(--role-line);
-}
-
-.button kbd {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  padding: 1px 5px;
-  border: 1px solid var(--role-line-strong);
-  border-radius: 3px;
-  background: var(--role-surface-muted);
-  color: var(--role-text-muted);
-}
-
-.icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--role-text-soft);
-  font-size: 15px;
-  line-height: 1;
-}
-
-.icon-button:hover:not(:disabled) {
-  background: var(--role-surface-muted);
-  border-color: var(--role-line);
-}
-
-.icon-button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.link-button {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: var(--role-primary);
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.error-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 18px;
-  background: var(--role-danger-soft);
-  border-bottom: 1px solid var(--role-danger);
-  color: var(--role-danger);
-  font-size: 13px;
-  flex: 0 0 auto;
-}
-
 /* ---------- Body layout ---------- */
 
 .app-body {
@@ -432,18 +319,6 @@ textarea {
   background: var(--role-surface);
 }
 
-.scan-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 12px 8px;
-  padding: 7px 10px;
-  font-size: 12px;
-  color: var(--role-primary-strong);
-  background: var(--role-primary-soft);
-  border-radius: var(--radius);
-}
-
 .spinner {
   display: inline-block;
   animation: spin 1.1s linear infinite;
@@ -462,11 +337,6 @@ textarea {
   background: var(--role-notice-soft);
   border-radius: var(--radius);
   padding: 6px 10px;
-}
-
-.scan-warnings summary {
-  cursor: pointer;
-  font-weight: 600;
 }
 
 .scan-warnings ul {
@@ -618,34 +488,6 @@ textarea {
   white-space: nowrap;
 }
 
-.document-title-row > .mode-badge,
-.document-title-row > .dirty-badge,
-.document-title-row > .saved-badge {
-  flex: 0 0 auto;
-}
-
-.document-path {
-  display: block;
-  max-width: 100%;
-  margin: 3px 0 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--role-text-muted);
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.document-path:hover {
-  color: var(--role-text-soft);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
 .document-actions {
   display: flex;
   align-items: center;
@@ -661,124 +503,6 @@ textarea {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-}
-
-/* 阅读宽度三档控件：紧凑分段按钮，选中态使用主色角色。 */
-.reading-width-control {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border: 1px solid var(--role-line);
-  border-radius: 999px;
-  background: var(--role-surface-muted);
-}
-
-.reading-width-option {
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--role-text-soft);
-  cursor: pointer;
-}
-
-.reading-width-option:hover {
-  color: var(--role-text);
-}
-
-.reading-width-option[aria-pressed="true"] {
-  color: var(--role-primary-strong);
-  background: var(--role-primary-soft);
-}
-
-/* 翻译视图切换:与阅读宽度控件同一分段按钮语言。 */
-.translation-control {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border: 1px solid var(--role-line);
-  border-radius: 999px;
-  background: var(--role-surface-muted);
-}
-
-.translation-option {
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--role-text-soft);
-  cursor: pointer;
-}
-
-.translation-option:hover {
-  color: var(--role-text);
-}
-
-.translation-option[aria-pressed="true"] {
-  color: var(--role-primary-strong);
-  background: var(--role-primary-soft);
-}
-
-.translation-progress {
-  color: var(--role-text-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.mode-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  border: 1px solid transparent;
-}
-
-.mode-badge::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.mode-readonly {
-  color: var(--role-primary-strong);
-  background: var(--role-primary-soft);
-  border-color: color-mix(in srgb, var(--role-primary) 22%, transparent);
-}
-
-.mode-editing {
-  color: var(--role-notice);
-  background: var(--role-notice-soft);
-  border-color: color-mix(in srgb, var(--role-notice) 30%, transparent);
-}
-
-.dirty-badge {
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--role-notice);
-  background: var(--role-notice-soft);
-}
-
-.saved-badge {
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--role-primary-strong);
-  background: var(--role-primary-soft);
 }
 
 /* ---------- Reading sheet (signature) ---------- */
@@ -801,7 +525,19 @@ textarea {
   margin: 16px auto;
 }
 
-.document-sheet > .markdown-body {
+.document-sheet > [data-slot="tabs-content"] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.document-sheet > [data-slot="tabs-content"][hidden] {
+  display: none;
+}
+
+.document-sheet > [data-slot="tabs-content"] > .markdown-body {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -812,44 +548,6 @@ textarea {
   border-radius: 2px;
   box-shadow: var(--shadow);
   overflow: auto;
-}
-
-/* 视图书签：纸面上方靠左的两个极简胶囊标签，上下留白均等，不引入强调色。 */
-.reading-bookmarks {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  flex: 0 0 auto;
-  margin-bottom: 16px;
-}
-
-.reading-bookmark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 72px;
-  height: 36px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--role-text-muted);
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-}
-
-.reading-bookmark:hover {
-  color: var(--role-text);
-}
-
-/* 选中态只用比底色略深的中性底，不使用主题强调色。 */
-.reading-bookmark[aria-selected="true"] {
-  background: var(--role-surface-muted);
-  color: var(--role-text);
 }
 
 /* YAML read-only view: same paper card as the Markdown body, fixed to full
@@ -867,17 +565,6 @@ textarea {
   border-radius: 2px;
   box-shadow: var(--shadow);
   overflow: auto;
-}
-
-.yaml-view-body .yaml-error {
-  margin: 18px 24px 0;
-  padding: 10px 14px;
-  font-family: var(--font-code-stack);
-  font-size: 13px;
-  color: var(--role-danger);
-  background: var(--role-danger-soft);
-  border: 1px solid var(--role-danger);
-  border-radius: var(--radius);
 }
 
 .yaml-source {
@@ -1258,21 +945,9 @@ textarea {
   flex: 0 0 auto;
 }
 
-.find-input {
+.find-bar > [data-slot="input"] {
   flex: 0 1 300px;
   min-width: 120px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  background: var(--role-surface);
-  font-size: 13px;
-}
-
-.find-input:focus {
-  outline: none;
-  border-color: var(--role-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--role-primary) 20%, transparent);
 }
 
 .find-status {
@@ -1391,18 +1066,7 @@ textarea {
     margin-top: 12px;
   }
 
-  .reading-bookmarks {
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-
-  .reading-bookmark {
-    min-width: 68px;
-    height: 36px;
-    padding: 0 14px;
-  }
-
-  .document-sheet > .markdown-body {
+  .document-sheet > [data-slot="tabs-content"] > .markdown-body {
     padding: 34px 34px 48px;
   }
 }
@@ -1488,19 +1152,6 @@ textarea {
 
 /* ---------- Appearance settings ---------- */
 
-.notice-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 18px;
-  background: var(--role-notice-soft);
-  border-bottom: 1px solid var(--role-notice);
-  color: var(--role-notice);
-  font-size: 13px;
-  flex: 0 0 auto;
-}
-
 .settings-header {
   display: flex;
   align-items: flex-start;
@@ -1522,33 +1173,6 @@ textarea {
   color: var(--role-text-muted);
   font-size: 12.5px;
   line-height: 1.65;
-}
-
-.settings-notice,
-.settings-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 10px 0;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  font-size: 12.5px;
-}
-
-.settings-notice {
-  background: var(--role-notice-soft);
-  color: var(--role-notice);
-}
-
-.settings-error {
-  background: var(--role-danger-soft);
-  color: var(--role-danger);
-}
-
-.settings-status {
-  color: var(--role-text-muted);
-  font-size: 12px;
 }
 
 .settings-update {
@@ -1606,19 +1230,6 @@ textarea {
   min-width: 180px;
 }
 
-.settings-ai-label {
-  color: var(--role-text-soft);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.settings-ai-hint {
-  color: var(--role-danger);
-  font-size: 12.5px;
-  line-height: 1.5;
-  padding-bottom: 7px;
-}
-
 .settings-ai-key-actions {
   display: inline-flex;
   align-items: center;
@@ -1637,27 +1248,13 @@ textarea {
   font-size: 12.5px;
 }
 
-.settings-ai-confirm {
-  padding: 10px;
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  font-size: 12.5px;
-}
-
-.settings-ai-confirm p {
-  margin: 0 0 8px;
-}
-
 .settings-ai-endpoint {
+  display: block;
   overflow-wrap: anywhere;
 }
 
 .settings-ai-test-row {
   align-items: center;
-}
-
-.settings-ai-test-row .settings-status {
-  margin: 0;
 }
 
 .settings-ai-key-url {
@@ -1681,102 +1278,9 @@ textarea {
   font-weight: 600;
 }
 
-.font-picker-trigger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  background: var(--role-surface);
-  color: var(--role-text);
-  font-size: 13.5px;
-  text-align: left;
-}
-
-.font-picker-trigger:hover {
-  border-color: var(--role-primary);
-}
-
 .font-picker-chevron {
   margin-left: auto;
   color: var(--role-text-muted);
-}
-
-.font-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--role-primary-soft);
-  color: var(--role-primary-strong);
-  font-size: 10.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.font-badge.warning {
-  background: var(--role-notice-soft);
-  color: var(--role-notice);
-}
-
-.font-picker-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  left: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--role-surface);
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.font-picker-search {
-  margin: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--role-line);
-  border-radius: 5px;
-  background: var(--role-surface);
-  color: var(--role-text);
-  font-size: 13px;
-}
-
-.font-picker-list {
-  max-height: 230px;
-  margin: 0;
-  padding: 0 4px 4px;
-  overflow: auto;
-  list-style: none;
-}
-
-.font-picker-option {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 9px;
-  border-radius: 5px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.font-picker-option.active,
-.font-picker-option:hover {
-  background: var(--role-primary-soft);
-}
-
-.font-picker-option[aria-selected="true"] {
-  box-shadow: inset 2px 0 0 var(--role-primary);
-}
-
-.font-picker-empty {
-  padding: 12px 9px;
-  color: var(--role-text-muted);
-  font-size: 12.5px;
 }
 
 .settings-footer {
@@ -1808,11 +1312,6 @@ textarea {
 
 .settings-license-note {
   margin: 0 0 8px;
-}
-
-.settings-licenses summary {
-  cursor: pointer;
-  color: var(--role-primary-strong);
 }
 
 .settings-licenses h3 {
@@ -1907,39 +1406,6 @@ textarea {
   background: var(--role-surface-muted);
 }
 
-.picker-recent-row,
-.picker-connection-select {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.picker-recent-row:focus-visible,
-.picker-connection-select:focus-visible {
-  outline: 2px solid var(--role-primary);
-  outline-offset: -2px;
-}
-
-.picker-recent-item[data-active="true"] {
-  background: var(--role-surface-muted);
-  box-shadow: inset 2px 0 var(--role-primary);
-}
-
-.picker-recent-row:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
 .picker-row-icon {
   display: grid;
   place-items: center;
@@ -1972,12 +1438,6 @@ textarea {
   font-size: 12px;
 }
 
-.picker-row-error {
-  color: var(--role-danger);
-  font-size: 12px;
-  white-space: normal;
-}
-
 .picker-row-remove {
   opacity: 0;
 }
@@ -1999,9 +1459,6 @@ textarea {
 
 .picker-add-connection {
   align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .picker-actions {
@@ -2025,26 +1482,6 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
-  color: var(--role-text-muted);
-}
-
-.picker-field input,
-.picker-field select {
-  padding: 7px 9px;
-  border: 1px solid var(--role-line);
-  border-radius: var(--radius);
-  background: var(--role-surface);
-  color: var(--role-text);
-  font: inherit;
-  font-size: 13px;
-}
-
-.picker-field input:focus,
-.picker-field select:focus {
-  outline: none;
-  border-color: var(--role-line-strong);
-  box-shadow: 0 0 0 2px var(--role-primary-soft);
 }
 
 .picker-field-narrow {
@@ -2077,23 +1514,6 @@ textarea {
   flex-wrap: wrap;
 }
 
-.picker-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--role-line);
-  border-radius: var(--radius);
-  background: var(--role-surface-muted);
-}
-
-.picker-confirm p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--role-text-soft);
-}
-
 .picker-fingerprint {
   display: block;
   overflow-wrap: anywhere;
@@ -2105,43 +1525,18 @@ textarea {
   font-size: 11.5px;
 }
 
-.picker-error {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  background: var(--role-danger-soft);
-  color: var(--role-danger);
-  font-size: 12.5px;
-}
-
-.picker-notice {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  background: var(--role-notice-soft);
-  color: var(--role-notice-strong);
-  font-size: 12.5px;
-}
-
-.picker-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--role-text-muted);
-  font-size: 12.5px;
-}
-
 /* ---- In-place document AI chat view (document-ai-chat) ---- */
 
-.document-sheet > .markdown-body[hidden],
-.document-sheet > .ai-chat-view[hidden] {
+.document-sheet
+  > [data-slot="tabs-content"]
+  > .markdown-body[hidden],
+.document-sheet > [data-slot="tabs-content"] > .ai-chat-view[hidden] {
   display: none;
 }
 
 /* 问答视图与原文共用同一纸面卡片与正文排版，仅改为纵向布局：
    消息区占据纸面并滚动，输入区固定在纸面底部。 */
-.document-sheet > .ai-chat-view {
+.document-sheet > [data-slot="tabs-content"] > .ai-chat-view {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2157,8 +1552,7 @@ textarea {
   user-select: text;
 }
 
-.ai-chat-empty,
-.ai-chat-notice {
+.ai-chat-empty {
   margin: 0;
   color: var(--role-text-muted);
 }
@@ -2200,13 +1594,6 @@ textarea {
   color: var(--role-notice);
 }
 
-.ai-chat-pending {
-  display: flex;
-  align-items: center;
-  gap: 0.4em;
-  color: var(--role-text-muted);
-}
-
 .ai-chat-form {
   display: flex;
   flex-direction: column;
@@ -2236,32 +1623,9 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.ai-chat-input {
-  width: 100%;
-  min-height: 3.6em;
-  max-height: 10em;
-  padding: 0.5em 0.7em;
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  background: var(--role-canvas);
-  color: var(--role-text);
-  font-family: var(--font-reading);
-  font-size: inherit;
-  line-height: inherit;
-  resize: none;
-}
-
-.ai-chat-input::placeholder {
-  color: var(--role-text-muted);
-}
-
 .ai-chat-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5em;
-}
-
-.ai-chat-retry {
-  margin-right: auto;
 }

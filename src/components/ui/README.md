@@ -1,6 +1,6 @@
 # UI 组件层（shadcn/ui）
 
-本目录是应用内交互困难型控件的唯一来源：Dialog、AlertDialog、Tabs、ContextMenu、Toast（Sonner），以及按钮、输入、标签与分隔线的基础实现。源码内化在仓库中，遵循 shadcn/ui 的 `data-slot` 与 `className` 约定，但视觉只使用既有 `--role-*` 语义 token。
+本目录是应用内交互与展示控件的唯一来源：Dialog、AlertDialog、Select、Collapsible、Popover、Command、ToggleGroup/Toggle、Tabs、Badge、ContextMenu、Toast（Sonner），以及按钮、输入、文本域、标签、提示与分隔线的基础实现。源码内化在仓库中，遵循 shadcn/ui 的 `data-slot` 与 `className` 约定，但视觉只使用既有 `--role-*` 语义 token。
 
 ## 全局控制入口
 
@@ -10,9 +10,20 @@
 
 ## 语义变体与受控扩展
 
-- 业务组件从 `@/components/ui` 导入，按语义选择变体：例如 `Button` 使用 `variant="primary"` / `"danger"` / `"ghost"` / `"link"`，`Toast` 使用 `toastVariants({ kind: "success" | "danger" })`。
+- 业务组件从 `@/components/ui` 导入，按语义选择变体：
+  - `Button`：`variant="default" | "primary" | "danger" | "ghost" | "link" | "path" | "trigger" | "row"`，`size="default" | "inline" | "icon" | "path" | "trigger" | "row"`。旧 `.button`→`default`，`.button.primary`→`primary`，`.button.danger`→`danger`，`.button.ghost`→`ghost`，`.icon-button`→`ghost + icon`，`.link-button`→`link + inline`；路径、选择器入口与列表行分别使用对应组件层变体，`kbd` 快捷键样式由 `control-kbd` 统一提供。
+  - `Alert`：`variant="default" | "destructive" | "notice" | "status"`，`size="default" | "banner" | "inline" | "plain" | "code" | "scan"`。错误横幅/块/行内错误用 `destructive`，提示用 `notice`，无框弱化状态用 `status`；`role="alert"` / `role="status"` 由调用处按语义传入，关闭或重试按钮仍使用 `Button`。
+  - `Input`：`size="default" | "compact" | "find" | "picker" | "search"`；`Textarea`：`size="default" | "chat"`；`Label`：`variant="default" | "muted"`。输入控件仍渲染原生 `<input>` / `<textarea>` / `<label>`，多行输入最小高度由 `--textarea-min-height` 控制。
+  - `Select`：基于 `@radix-ui/react-select`，`SelectTrigger` 提供 `size="default" | "compact" | "picker"`，支持 `SelectGroup` / `SelectLabel`、禁用项与受控值；弹出层宽度、层级、圆角与选中态由 `select-content-width` 和 `ui-theme.css` token 统一控制。
+  - `Collapsible`：基于 `@radix-ui/react-collapsible`，`CollapsibleTrigger` 提供 `variant="default" | "strong"` 与 `tone="inherit" | "primary"`，内置 `ChevronDown` 指示图标并按 `data-state` 旋转；`CollapsibleContent` 承载展开内容，默认折叠与无障碍语义由 Radix 提供。
+  - `ToggleGroup` / `Toggle`：基于 `@radix-ui/react-toggle-group` 与 `@radix-ui/react-toggle`，`layout="default" | "segment"` 与 `variant`/`size` 变体由 `toggle-segment-size` 等 token 驱动；单选取值分段控件（阅读宽度、原文/译文）使用 `ToggleGroup`，标准选中语义由 Radix 提供。
+  - `Tabs`：`TabsList`/`TabsTrigger` 提供 `variant="default" | "bookmark"`，阅读视图书签使用 `bookmark` 变体及 `reading-tablist`/`bookmark-size` 布局工具。
+  - `Badge`：`variant="default" | "secondary" | "destructive" | "outline" | "primary" | "primary-outline" | "notice" | "notice-outline" | "warning"`，`size="default" | "sm" | "xs"` 与可选 `dot` 指示点由 `badge-*` 工具和 `--role-*` token 驱动；模式、未保存/已保存及字体属性标记均使用 Badge。
+  - `Popover` + `Command`：基于 `@radix-ui/react-popover` 与 `cmdk` 的官方 shadcn 组合框结构（`Popover`/`PopoverTrigger`/`PopoverContent` 与 `Command`/`CommandInput`/`CommandList`/`CommandEmpty`/`CommandGroup`/`CommandItem` 等）；浮层宽度与背景/边框/阴影、搜索框、列表高度、激活项与当前选中态分别由 `popover-width`、`command-*` 工具与 `--role-*` token 统一控制。
+  - `Toast` 使用 `toastVariants({ kind: "success" | "danger" })`，保留 Sonner 标准布局、宽度与动效，仅通过 `ui-theme.css` 把底色、边框、文字、圆角与宽度映射到 `--role-*` 与 toast token。
+- 业务组件不得自行拼装按钮、提示、输入框、下拉、折叠区、组合框、分段按钮、标签页、徽标或确认弹窗样式，也不得继续使用 legacy 类名（如 `.button`、`.icon-button`、`.link-button`、`.error-banner`、`.notice-banner`、`.settings-error`、`.picker-error`、`.yaml-error`、`.ai-chat-notice`、`.find-input`、`.ai-chat-input`、`.font-picker-popover`、`.font-picker-list`、`.font-picker-option`、`.font-picker-empty`、`.reading-bookmarks`、`.mode-badge`、`.dirty-badge`、`.saved-badge`、`.font-badge`、`.scan-status` 等）或手写 `role="tablist"`/`role="tab"`/`role="option"`/`role="listbox"` 控件；调整外观只能修改本目录组件变体或 `ui-theme.css` 的 token/全局工具。
 - 基础组件保留 `data-slot` 标识与 `className` 扩展口；`className` 仅用于外部布局（宽度、位置、间距编排等不改变视觉语言的需求）。局部扩展不得改写全局 token 或其他实例。
-- 原生语义控件（`<select>`、原生输入与按钮）保持原生元素；仅使用组件层导出的语义变体或类名统一外观。`AiModelPanel` 等服务商/模型选择保持原生 `<select>`，不替换为组合框。
+- 业务代码不得直接出现 `<select>`、`<details>`、`<summary>`、`<button>`、`<input>`、`<textarea>` 等原生控件标签；组件层内部保留标准元素与可访问语义（如 `Select` 渲染 Radix 组合框、`Collapsible` 渲染按钮触发）。Markdown 阅读正文内的 `details` / `summary` 属于文档内容渲染，不在此限。
 
 ## 禁止项（自动校验拦截）
 
@@ -24,7 +35,11 @@
 
 ```tsx
 // ❌ 原始色值与任意值
-<button className="bg-[#0f766e] rounded-[3px] p-[13px]">保存</button>
+<Button className="bg-[#0f766e] rounded-[3px] p-[13px]">保存</Button>
+
+// ❌ 业务代码裸写原生控件
+<select value={value} onChange={onChange} />
+<details><summary>更多</summary></details>
 
 // ❌ 绕过组件层直接引入 Radix
 import * as Dialog from "@radix-ui/react-dialog";

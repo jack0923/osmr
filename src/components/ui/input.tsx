@@ -4,12 +4,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const inputVariants = cva(
-  "w-full control-height px-2 rounded-control border border-input bg-card text-text text-form placeholder:text-text-muted focus-visible:border-line-strong focus-visible:outline-none disabled:bg-secondary disabled:text-text-muted disabled:cursor-default",
+  "w-full border border-input bg-card type-form text-text placeholder:text-text-muted focus-visible:border-line-strong focus-visible:outline-none disabled:bg-secondary disabled:text-text-muted disabled:cursor-default",
   {
     variants: {
       size: {
-        default: "",
-        compact: "px-2",
+        default: "rounded-control control-height px-2",
+        compact: "rounded-control control-height px-2",
+        find: "rounded-control control-height px-2.5 focus-visible:border-primary",
+        picker: "field-control rounded-control h-auto border-line",
+        search: "input-search-box w-auto self-stretch rounded-icon border-line",
       },
     },
     defaultVariants: {
@@ -23,7 +26,8 @@ function Input({
   type = "text",
   size,
   ...props
-}: React.ComponentProps<"input"> & VariantProps<typeof inputVariants>) {
+}: Omit<React.ComponentProps<"input">, "size"> &
+  VariantProps<typeof inputVariants>) {
   return (
     <input
       type={type}

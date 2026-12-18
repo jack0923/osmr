@@ -1,0 +1,72 @@
+/* eslint-disable react-refresh/only-export-components */
+import * as React from "react";
+import * as CollapsiblePrimitive from "@radix-ui/react-collapsible";
+import { ChevronDown } from "lucide-react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
+
+const Collapsible = CollapsiblePrimitive.Root;
+
+const collapsibleTriggerVariants = cva(
+  "flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent p-0 text-left",
+  {
+    variants: {
+      variant: {
+        default: "font-normal",
+        strong: "font-semibold",
+      },
+      tone: {
+        inherit: "",
+        primary: "text-primary-strong",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      tone: "inherit",
+    },
+  },
+);
+
+function CollapsibleTrigger({
+  className,
+  variant,
+  tone,
+  children,
+  ...props
+}: React.ComponentProps<typeof CollapsiblePrimitive.Trigger> &
+  VariantProps<typeof collapsibleTriggerVariants>) {
+  return (
+    <CollapsiblePrimitive.Trigger
+      data-slot="collapsible-trigger"
+      type="button"
+      className={cn(collapsibleTriggerVariants({ variant, tone }), className)}
+      {...props}
+    >
+      {children}
+      <ChevronDown
+        className="collapse-chevron size-4 shrink-0"
+        aria-hidden="true"
+      />
+    </CollapsiblePrimitive.Trigger>
+  );
+}
+
+function CollapsibleContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof CollapsiblePrimitive.Content>) {
+  return (
+    <CollapsiblePrimitive.Content
+      data-slot="collapsible-content"
+      className={cn(className)}
+      {...props}
+    />
+  );
+}
+
+export {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+  collapsibleTriggerVariants,
+};

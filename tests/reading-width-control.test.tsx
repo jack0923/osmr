@@ -7,17 +7,17 @@ describe("reading width control", () => {
   it("renders the three presets with the current one pressed", () => {
     render(<ReadingWidthControl value="comfortable" onChange={() => {}} />);
 
-    const group = screen.getByRole("group", { name: "阅读宽度" });
-    expect(within(group).getByRole("button", { name: "舒适" })).toHaveAttribute(
-      "aria-pressed",
+    const group = screen.getByRole("radiogroup", { name: "阅读宽度" });
+    expect(within(group).getByRole("radio", { name: "舒适" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
-    expect(within(group).getByRole("button", { name: "较宽" })).toHaveAttribute(
-      "aria-pressed",
+    expect(within(group).getByRole("radio", { name: "较宽" })).toHaveAttribute(
+      "aria-checked",
       "false",
     );
-    expect(within(group).getByRole("button", { name: "全宽" })).toHaveAttribute(
-      "aria-pressed",
+    expect(within(group).getByRole("radio", { name: "全宽" })).toHaveAttribute(
+      "aria-checked",
       "false",
     );
   });
@@ -27,7 +27,7 @@ describe("reading width control", () => {
     const onChange = vi.fn();
     render(<ReadingWidthControl value="comfortable" onChange={onChange} />);
 
-    await user.click(screen.getByRole("button", { name: "全宽" }));
+    await user.click(screen.getByRole("radio", { name: "全宽" }));
 
     expect(onChange).toHaveBeenCalledWith("full");
   });
@@ -38,7 +38,7 @@ describe("reading width control", () => {
     render(<ReadingWidthControl value="comfortable" onChange={onChange} />);
 
     await user.tab();
-    const first = screen.getByRole("button", { name: "舒适" });
+    const first = screen.getByRole("radio", { name: "舒适" });
     expect(first).toHaveFocus();
 
     await user.keyboard("{Enter}");

@@ -1,6 +1,15 @@
 export { Button, buttonVariants } from "./button";
 export { Input, inputVariants } from "./input";
-export { Label } from "./label";
+export { Textarea, textareaVariants } from "./textarea";
+export { Label, labelVariants } from "./label";
+export { Alert, alertVariants, AlertTitle, AlertDescription } from "./alert";
+export { Badge, badgeVariants } from "./badge";
+export * from "./toggle";
+export * from "./toggle-group";
+export * from "./select";
+export * from "./collapsible";
+export * from "./popover";
+export * from "./command";
 export { Separator } from "./separator";
 export * from "./dialog";
 export * from "./alert-dialog";

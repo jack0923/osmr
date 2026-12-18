@@ -8,6 +8,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import { parse } from "yaml";
+import { Alert } from "@/components/ui";
 
 /** Render per-line highlight only below this many characters. */
 const HIGHLIGHT_CHAR_LIMIT = 500_000;
@@ -60,9 +61,9 @@ export function YamlView({ content }: { content: string }) {
   return (
     <div data-testid="yaml-view" role="document">
       {syntaxError ? (
-        <div className="yaml-error" role="alert">
+        <Alert variant="destructive" size="code" role="alert">
           格式错误:{syntaxError}
-        </div>
+        </Alert>
       ) : null}
       <pre className="yaml-source" data-testid="yaml-source">
         {plain

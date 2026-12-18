@@ -33,6 +33,10 @@ describe("toast service", () => {
     expect(toast).not.toBeNull();
     expect(toast).toHaveClass("toast-success");
     expect(toast).toHaveAttribute("data-sonner-toast");
+    expect(toast).toHaveAttribute("data-styled", "true");
+    const toaster = document.querySelector("[data-sonner-toaster]");
+    expect(toaster?.getAttribute("style")).toContain("--toast-max-width");
+    expect(toaster?.getAttribute("style")).not.toContain("--toast-width");
     // Sonner 使用 aria-live 播报容器播报新增提示。
     expect(screen.getByLabelText("通知")).toHaveAttribute("aria-live", "polite");
   });
@@ -44,6 +48,7 @@ describe("toast service", () => {
     const toast = screen.getByText("复制失败").closest("li");
     expect(toast).toHaveClass("toast-danger");
     expect(toast).toHaveAttribute("data-type", "error");
+    expect(toast).toHaveAttribute("data-styled", "true");
   });
 
   it("replaces a visible toast with the latest message", () => {

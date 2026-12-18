@@ -118,9 +118,9 @@ describe("translation in the document view", () => {
       expect(article()).toHaveTextContent("第二段");
     });
     expect(commands.translationTranslate).toHaveBeenCalledWith(["Second block"]);
-    expect(screen.getByRole("group", { name: "翻译视图" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "翻译视图" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "原文" }));
+    await user.click(screen.getByRole("radio", { name: "原文" }));
     expect(article()).toHaveTextContent("First block");
     expect(article()).toHaveTextContent("Second block");
   });
@@ -136,11 +136,11 @@ describe("translation in the document view", () => {
     await user.click(screen.getByRole("button", { name: "翻译" }));
     await waitFor(() => expect(article()).toHaveTextContent("第一段"));
 
-    await user.click(screen.getByRole("button", { name: "原文" }));
+    await user.click(screen.getByRole("radio", { name: "原文" }));
     expect(article()).toHaveTextContent("First block");
     expect(article()).toHaveTextContent("Second block");
 
-    await user.click(screen.getByRole("button", { name: "译文" }));
+    await user.click(screen.getByRole("radio", { name: "译文" }));
     expect(article()).toHaveTextContent("第一段");
     expect(article()).toHaveTextContent("第二段");
   });
@@ -155,7 +155,7 @@ describe("translation in the document view", () => {
 
     await user.click(screen.getByRole("button", { name: "翻译" }));
     await waitFor(() =>
-      expect(screen.getByRole("group", { name: "翻译视图" })).toBeInTheDocument(),
+      expect(screen.getByRole("radiogroup", { name: "翻译视图" })).toBeInTheDocument(),
     );
 
     const nextDoc = {

@@ -106,10 +106,10 @@ describe("reading width in the document view", () => {
   it("shows the three presets in Markdown read-only mode", () => {
     renderView();
 
-    const group = screen.getByRole("group", { name: "阅读宽度" });
+    const group = screen.getByRole("radiogroup", { name: "阅读宽度" });
     expect(group).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "舒适" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("radio", { name: "舒适" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
     expect(viewRoot()).toHaveAttribute("data-reading-width", "comfortable");
@@ -137,12 +137,12 @@ describe("reading width in the document view", () => {
     renderView();
 
     expect(viewRoot()).toHaveAttribute("data-reading-width", "full");
-    expect(screen.getByRole("button", { name: "全宽" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("radio", { name: "全宽" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
 
-    await user.click(screen.getByRole("button", { name: "较宽" }));
+    await user.click(screen.getByRole("radio", { name: "较宽" }));
 
     expect(viewRoot()).toHaveAttribute("data-reading-width", "wide");
     expect(
@@ -155,7 +155,7 @@ describe("reading width in the document view", () => {
     const user = userEvent.setup();
     renderView();
 
-    await user.click(screen.getByRole("button", { name: "舒适" }));
+    await user.click(screen.getByRole("radio", { name: "舒适" }));
 
     expect(setItem).not.toHaveBeenCalled();
   });
@@ -179,14 +179,14 @@ describe("reading width anchor", () => {
 
     const [first, second] = Array.from(container.children);
     const shift = () =>
-      screen.getByRole("button", { name: "较宽" }).getAttribute("aria-pressed") ===
+      screen.getByRole("radio", { name: "较宽" }).getAttribute("aria-checked") ===
       "true"
         ? 20
         : 0;
     first.getBoundingClientRect = () => rect(100 + shift(), 300 + shift());
     second.getBoundingClientRect = () => rect(300 + shift(), 500 + shift());
 
-    await user.click(screen.getByRole("button", { name: "较宽" }));
+    await user.click(screen.getByRole("radio", { name: "较宽" }));
 
     expect(scrollTop).toBe(20);
   });
@@ -210,7 +210,7 @@ describe("reading width anchor", () => {
     first.getBoundingClientRect = () => rect(100, 300);
     second.getBoundingClientRect = () => rect(300, 500);
 
-    await user.click(screen.getByRole("button", { name: "较宽" }));
+    await user.click(screen.getByRole("radio", { name: "较宽" }));
 
     expect(scrollTop).toBe(0);
   });

@@ -1,3 +1,4 @@
+import { Alert, Button, ToggleGroup, ToggleGroupItem } from "@/components/ui";
 import type {
   TranslationPhase,
   TranslationView,
@@ -28,41 +29,46 @@ export function TranslationControl({
 }: TranslationControlProps) {
   if (phase === "idle") {
     return (
-      <button
+      <Button
         type="button"
-        className="button ghost"
+        variant="ghost"
         title="翻译引擎：哔哩哔哩 Index-Translate（内容将发送至第三方）"
         onClick={onStart}
       >
         翻译
-      </button>
+      </Button>
     );
   }
 
   return (
     <>
-      <div className="translation-control" role="group" aria-label="翻译视图">
-        <button
-          type="button"
-          className="translation-option"
-          aria-pressed={view === "original"}
-          onClick={onShowOriginal}
-        >
-          原文
-        </button>
-        <button
-          type="button"
-          className="translation-option"
-          aria-pressed={view === "translated"}
-          onClick={onShowTranslated}
-        >
-          译文
-        </button>
-      </div>
+      <ToggleGroup
+        type="single"
+        layout="segment"
+        aria-label="翻译视图"
+        value={view}
+        onValueChange={(next) => {
+          if (next === "original") onShowOriginal();
+          else if (next === "translated") onShowTranslated();
+          else if (view === "original") onShowOriginal();
+          else onShowTranslated();
+        }}
+      >
+        <ToggleGroupItem value="original">原文</ToggleGroupItem>
+        <ToggleGroupItem value="translated">译文</ToggleGroupItem>
+      </ToggleGroup>
       {phase === "translating" && total > 0 ? (
-        <span className="translation-progress" role="status">
-          翻译中 {done}/{total}
-        </span>
+        <Alert
+          asChild
+          variant="status"
+          size="inline"
+          role="status"
+          className="whitespace-nowrap"
+        >
+          <span>
+            翻译中 {done}/{total}
+          </span>
+        </Alert>
       ) : null}
     </>
   );

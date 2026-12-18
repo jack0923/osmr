@@ -11,10 +11,25 @@ import {
   X,
 } from "lucide-react";
 import {
+  Alert,
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
   Dialog,
   DialogBody,
   DialogContent,
   DialogTitle,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui";
 import * as commands from "../api/commands";
 import { subscribeRemoteOpenStages } from "../api/events";
@@ -531,6 +546,7 @@ export function WorkspacePicker({
               : null;
 
   return (
+    <>
     <Dialog
       open
       onOpenChange={(next) => {
@@ -546,27 +562,29 @@ export function WorkspacePicker({
         <div className="picker-header dialog-pinned">
           <div className="picker-title-group">
             {view === "remote" ? (
-              <button
+              <Button
                 type="button"
-                className="icon-button"
+                variant="ghost"
+                size="icon"
                 aria-label="返回最近使用"
                 onClick={() => setView("recent")}
               >
                 <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
-              </button>
+              </Button>
             ) : null}
             <DialogTitle>
               {view === "remote" ? "打开远程文件夹" : "打开工作区"}
             </DialogTitle>
           </div>
-          <button
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon"
             aria-label="关闭工作区选择器"
             onClick={onClose}
           >
             <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
 
         <DialogBody className="picker-body">
@@ -590,13 +608,14 @@ export function WorkspacePicker({
                         className="picker-recent-item"
                         data-active={index === activeIndex ? "true" : undefined}
                       >
-                        <button
+                        <Button
                           type="button"
                           ref={(element) => {
                             if (element) rowRefs.current.set(entry.key, element);
                             else rowRefs.current.delete(entry.key);
                           }}
-                          className="picker-recent-row"
+                          variant="row"
+                          size="row"
                           disabled={
                             (!entry.available && !remote) ||
                             recentBusyKey !== null
@@ -624,20 +643,27 @@ export function WorkspacePicker({
                                   : formatLastOpened(entry.lastOpenedAt)}
                             </span>
                             {rowError ? (
-                              <span className="picker-row-error" role="alert">
-                                {rowError}
-                              </span>
+                              <Alert
+                                asChild
+                                variant="destructive"
+                                size="inline"
+                                role="alert"
+                              >
+                                <span>{rowError}</span>
+                              </Alert>
                             ) : null}
                           </span>
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
-                          className="icon-button picker-row-remove"
+                          variant="ghost"
+                          size="icon"
+                          className="picker-row-remove"
                           aria-label={`移除最近记录：${entry.displayPath}`}
                           onClick={() => onRemoveRecent(entry.key)}
                         >
                           <X size={14} strokeWidth={1.5} aria-hidden="true" />
-                        </button>
+                        </Button>
                       </li>
                     );
                   })}
@@ -651,19 +677,29 @@ export function WorkspacePicker({
             <p className="picker-section-title">连接</p>
 
             {connectionsLoading ? (
-              <p className="picker-status" role="status">
+              <Alert
+                variant="status"
+                size="inline"
+                role="status"
+                className="gap-1.5"
+              >
                 <LoaderCircle className="spinner" size={14} strokeWidth={1.5} aria-hidden="true" />
                 正在读取连接…
-              </p>
+              </Alert>
             ) : null}
 
             {connectionsError ? (
-              <div className="picker-error" role="alert">
+              <Alert variant="destructive" role="alert">
                 <span>{connectionsError}</span>
-                <button type="button" className="link-button" onClick={() => void loadConnections()}>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="inline"
+                  onClick={() => void loadConnections()}
+                >
                   重试
-                </button>
-              </div>
+                </Button>
+              </Alert>
             ) : null}
 
             {!connectionsLoading && !connectionsError && connections.length === 0 ? (
@@ -682,9 +718,10 @@ export function WorkspacePicker({
                         selectedId === connection.id ? "true" : undefined
                       }
                     >
-                      <button
+                      <Button
                         type="button"
-                        className="picker-connection-select"
+                        variant="row"
+                        size="row"
                         aria-pressed={selectedId === connection.id}
                         onClick={() => setSelectedId(connection.id)}
                       >
@@ -705,18 +742,20 @@ export function WorkspacePicker({
                             aria-hidden="true"
                           />
                         ) : null}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className="icon-button"
+                        variant="ghost"
+                        size="icon"
                         aria-label={`编辑连接：${label}`}
                         onClick={() => beginEdit(connection)}
                       >
                         <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className="icon-button"
+                        variant="ghost"
+                        size="icon"
                         aria-label={`删除连接：${label}`}
                         onClick={() => {
                           setPendingDelete(connection);
@@ -726,7 +765,7 @@ export function WorkspacePicker({
                         }}
                       >
                         <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
-                      </button>
+                      </Button>
                     </li>
                   );
                 })}
@@ -734,186 +773,165 @@ export function WorkspacePicker({
             ) : null}
 
             {!form ? (
-              <button type="button" className="link-button picker-add-connection" onClick={beginCreate}>
+              <Button
+                type="button"
+                variant="link"
+                size="inline"
+                className="picker-add-connection"
+                onClick={beginCreate}
+              >
                 <Plus size={14} strokeWidth={1.5} aria-hidden="true" /> 新建连接
-              </button>
+              </Button>
             ) : (
               <div className="picker-form" aria-label={form.id ? "编辑连接" : "新建连接"}>
                 <div className="picker-form-grid">
-                  <label className="picker-field">
+                  <Label variant="muted" className="picker-field">
                     <span>名称（可选）</span>
-                    <input
+                    <Input
+                      size="picker"
                       value={form.name}
                       onChange={(event) => updateForm({ name: event.target.value })}
                       placeholder="build-01"
                     />
-                  </label>
-                  <label className="picker-field">
+                  </Label>
+                  <Label variant="muted" className="picker-field">
                     <span>主机</span>
-                    <input
+                    <Input
+                      size="picker"
                       value={form.host}
                       onChange={(event) => updateForm({ host: event.target.value })}
                       placeholder="192.168.1.10"
                       spellCheck={false}
                     />
-                  </label>
-                  <label className="picker-field picker-field-narrow">
+                  </Label>
+                  <Label variant="muted" className="picker-field picker-field-narrow">
                     <span>端口</span>
-                    <input
+                    <Input
+                      size="picker"
                       value={form.port}
                       onChange={(event) => updateForm({ port: event.target.value })}
                       inputMode="numeric"
                     />
-                  </label>
-                  <label className="picker-field">
+                  </Label>
+                  <Label variant="muted" className="picker-field">
                     <span>用户名</span>
-                    <input
+                    <Input
+                      size="picker"
                       value={form.user}
                       onChange={(event) => updateForm({ user: event.target.value })}
                       spellCheck={false}
                     />
-                  </label>
-                  <label className="picker-field">
-                    <span>认证方式</span>
-                    <select
+                  </Label>
+                  <div className="picker-field">
+                    <Label variant="muted" htmlFor="picker-auth">
+                      认证方式
+                    </Label>
+                    <Select
                       value={form.auth}
-                      onChange={(event) =>
+                      onValueChange={(value) =>
                         updateForm({
-                          auth: event.target.value as "password" | "keyFile",
+                          auth: value as "password" | "keyFile",
                         })
                       }
                     >
-                      <option value="password">密码</option>
-                      <option value="keyFile">密钥文件</option>
-                    </select>
-                  </label>
+                      <SelectTrigger id="picker-auth" size="picker">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="password">密码</SelectItem>
+                        <SelectItem value="keyFile">密钥文件</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   {form.auth === "keyFile" ? (
-                    <label className="picker-field picker-field-wide">
+                    <Label variant="muted" className="picker-field picker-field-wide">
                       <span>密钥文件路径</span>
-                      <input
+                      <Input
+                        size="picker"
                         value={form.keyPath}
                         onChange={(event) => updateForm({ keyPath: event.target.value })}
                         placeholder="C:\\Users\\me\\.ssh\\id_ed25519"
                         spellCheck={false}
                       />
-                    </label>
+                    </Label>
                   ) : null}
-                  <label className="picker-field picker-field-wide">
+                  <Label variant="muted" className="picker-field picker-field-wide">
                     <span>{form.auth === "keyFile" ? "密钥短语（可选）" : "密码"}</span>
-                    <input
+                    <Input
+                      size="picker"
                       type="password"
                       value={form.secret}
                       onChange={(event) => updateForm({ secret: event.target.value })}
                       placeholder={form.id ? "留空保持不变" : ""}
                     />
-                  </label>
+                  </Label>
                 </div>
                 {formProbe ? (
-                  <p
-                    className={
-                      formProbe.matchesPinned ? "picker-notice" : "picker-error"
-                    }
+                  <Alert
+                    variant={formProbe.matchesPinned ? "notice" : "destructive"}
                     role="status"
                   >
                     {formProbe.matchesPinned
                       ? `连接成功 · 主机指纹 ${formProbe.fingerprint}`
                       : `主机指纹与已锁定值不一致：${formProbe.fingerprint}`}
-                  </p>
+                  </Alert>
                 ) : null}
                 {formError ? (
-                  <p className="picker-error" role="alert">
+                  <Alert variant="destructive" role="alert">
                     {formError}
-                  </p>
+                  </Alert>
                 ) : null}
                 <div className="picker-inline-actions">
-                  <button
+                  <Button
                     type="button"
-                    className="button"
                     disabled={busy !== null}
                     onClick={() => void testForm()}
                   >
                     检测连接
-                  </button>
-                  <button type="button" className="button primary" disabled={busy !== null} onClick={() => void saveForm()}>
-                    保存连接
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="button"
+                    variant="primary"
+                    disabled={busy !== null}
+                    onClick={() => void saveForm()}
+                  >
+                    保存连接
+                  </Button>
+                  <Button
+                    type="button"
                     onClick={() => {
                       setForm(null);
                       setFormError(null);
                     }}
                   >
                     取消
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
 
-            {pendingDelete ? (
-              <div className="picker-confirm" role="alertdialog" aria-label="删除连接确认">
-                <p>
-                  删除连接「{connectionLabel(pendingDelete)}」会一并移除其{" "}
-                  {
-                    recent.filter((entry) => entry.connectionId === pendingDelete.id)
-                      .length
-                  }{" "}
-                  个最近记录与私有数据，且不可撤销。
-                </p>
-                <div className="picker-inline-actions">
-                  <button
-                    type="button"
-                    className="button danger"
-                    disabled={busy !== null}
-                    onClick={() => void deleteConnection()}
-                  >
-                    删除连接
-                  </button>
-                  <button type="button" className="button" onClick={() => setPendingDelete(null)}>
-                    取消
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {fingerprint ? (
-              <div className="picker-confirm" role="group" aria-label="主机指纹确认">
-                <p>首次连接该主机，请确认服务器指纹：</p>
-                <code className="picker-fingerprint">{fingerprint.fingerprint}</code>
-                <div className="picker-inline-actions">
-                  <button
-                    type="button"
-                    className="button primary"
-                    disabled={busy !== null}
-                    onClick={() => void confirmFingerprintAndOpen()}
-                  >
-                    确认并打开
-                  </button>
-                  <button type="button" className="button" onClick={() => setFingerprint(null)}>
-                    取消
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
             {notice ? (
-              <p className="picker-notice" role="status">
+              <Alert variant="notice" role="status">
                 {notice}
-              </p>
+              </Alert>
             ) : null}
 
             {inlineError ? (
-              <p className="picker-error" role="alert">
+              <Alert variant="destructive" role="alert">
                 {inlineError}
-              </p>
+              </Alert>
             ) : null}
 
             {busyLabel ? (
-              <p className="picker-status" role="status">
+              <Alert
+                variant="status"
+                size="inline"
+                role="status"
+                className="gap-1.5"
+              >
                 <LoaderCircle className="spinner" size={14} strokeWidth={1.5} aria-hidden="true" />
                 {busyLabel}
-              </p>
+              </Alert>
             ) : null}
 
           </>
@@ -922,24 +940,22 @@ export function WorkspacePicker({
 
         {view === "recent" ? (
           <div className="picker-actions dialog-pinned">
-            <button
+            <Button
               type="button"
-              className="button"
               onClick={onOpenFile}
             >
               打开文件
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               ref={localButtonRef}
-              className="button"
               onClick={onOpenLocalFolder}
             >
               打开本地文件夹
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="button primary"
+              variant="primary"
               onClick={() => {
                 setView("remote");
                 setInlineError(null);
@@ -947,31 +963,94 @@ export function WorkspacePicker({
               }}
             >
               打开远程文件夹
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="picker-remote-actions dialog-pinned">
-            <label className="picker-field picker-field-wide">
+            <Label variant="muted" className="picker-field picker-field-wide">
               <span>远程路径</span>
-              <input
+              <Input
+                size="picker"
                 value={remotePath}
                 onChange={(event) => setRemotePath(event.target.value)}
                 placeholder="/srv/project"
                 spellCheck={false}
               />
-            </label>
-            <button
+            </Label>
+            <Button
               type="button"
-              className="button primary"
+              variant="primary"
               disabled={busy !== null || !selected}
               onClick={() => void handleRemoteOpen()}
             >
               连接并打开
-            </button>
+            </Button>
           </div>
         )}
       </DialogContent>
     </Dialog>
+      {pendingDelete ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPendingDelete(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>删除连接确认</AlertDialogTitle>
+            </AlertDialogHeader>
+            <AlertDialogDescription>
+              删除连接「{connectionLabel(pendingDelete)}」会一并移除其{" "}
+              {
+                recent.filter((entry) => entry.connectionId === pendingDelete.id)
+                  .length
+              }{" "}
+              个最近记录与私有数据，且不可撤销。
+            </AlertDialogDescription>
+            <AlertDialogFooter>
+              <Button
+                variant="danger"
+                disabled={busy !== null}
+                onClick={() => void deleteConnection()}
+              >
+                删除连接
+              </Button>
+              <Button onClick={() => setPendingDelete(null)}>取消</Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+
+      {fingerprint ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setFingerprint(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>主机指纹确认</AlertDialogTitle>
+            </AlertDialogHeader>
+            <AlertDialogDescription>
+              <span>首次连接该主机，请确认服务器指纹：</span>
+              <code className="picker-fingerprint">{fingerprint.fingerprint}</code>
+            </AlertDialogDescription>
+            <AlertDialogFooter>
+              <Button
+                variant="primary"
+                disabled={busy !== null}
+                onClick={() => void confirmFingerprintAndOpen()}
+              >
+                确认并打开
+              </Button>
+              <Button onClick={() => setFingerprint(null)}>取消</Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+    </>
   );
 }
 

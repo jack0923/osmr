@@ -8,11 +8,17 @@ import {
   type MouseEvent,
 } from "react";
 import {
+  Badge,
+  Button,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuPortal,
   ContextMenuTrigger,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@/components/ui";
 import { readImage } from "../api/commands";
 import { useDocumentChat } from "../features/chat/useDocumentChat";
@@ -626,22 +632,27 @@ export function DocumentView({
           <div className="document-title-row">
             <h1 className="document-title">{fileNameOf(doc.relativePath)}</h1>
             <ModeBadge mode={mode} />
-            {isDirty ? <span className="dirty-badge">未保存</span> : null}
+            {isDirty ? (
+              <Badge variant="notice" size="sm">
+                未保存
+              </Badge>
+            ) : null}
             {showSaved && mode === "editing" ? (
-              <span className="saved-badge" role="status">
+              <Badge variant="primary" size="sm" role="status">
                 已保存
-              </span>
+              </Badge>
             ) : null}
           </div>
-          <button
+          <Button
             type="button"
-            className="document-path"
+            variant="path"
+            size="path"
             title={doc.path}
             aria-label={`复制路径：${doc.relativePath}`}
             onClick={() => void handleCopyPath()}
           >
             {doc.relativePath}
-          </button>
+          </Button>
         </div>
         <div className="document-actions">
           {mode === "readonly" && doc.kind === "markdown" ? (
@@ -662,28 +673,27 @@ export function DocumentView({
             </div>
           ) : null}
           {mode === "readonly" && doc.kind !== "yaml" && onEdit ? (
-            <button type="button" className="button primary" onClick={onEdit}>
+            <Button type="button" variant="primary" onClick={onEdit}>
               编辑
-            </button>
+            </Button>
           ) : mode === "editing" ? (
             <>
-              <button
+              <Button
                 type="button"
-                className="button primary"
+                variant="primary"
                 onClick={onSave}
                 disabled={isSaving || !isDirty}
                 title="保存（Ctrl+S）"
               >
                 {isSaving ? "保存中…" : "保存"}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="button"
                 onClick={onExitEdit}
                 disabled={isSaving}
               >
                 完成编辑
-              </button>
+              </Button>
             </>
           ) : null}
         </div>
@@ -717,70 +727,69 @@ export function DocumentView({
           />
         </ContextMenu>
       ) : mode === "readonly" ? (
-        <div className="document-sheet">
-          <div
-            className="reading-bookmarks"
-            role="tablist"
-            aria-label="阅读视图"
-            aria-orientation="horizontal"
-          >
-            <button
-              type="button"
-              role="tab"
-              className="reading-bookmark"
-              aria-selected={chatPane === "original"}
-              onClick={() => setChatPane("original")}
-            >
+        <Tabs
+          value={chatPane}
+          onValueChange={(value) => {
+            if (value === "chat") {
+              if (chatPane !== "chat") void handleOpenChat();
+            } else {
+              setChatPane("original");
+            }
+          }}
+          className="document-sheet"
+        >
+          <TabsList variant="bookmark" aria-label="阅读视图">
+            <TabsTrigger variant="bookmark" value="original">
               原文
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className="reading-bookmark"
-              aria-selected={chatPane === "chat"}
-              onClick={() => {
-                if (chatPane !== "chat") void handleOpenChat();
-              }}
-            >
+            </TabsTrigger>
+            <TabsTrigger variant="bookmark" value="chat">
               AI提问
-            </button>
-          </div>
-          <ContextMenu onOpenChange={handleReadingMenuOpenChange}>
-            <ContextMenuTrigger asChild>
-              <article
-                ref={readonlyRef}
-                tabIndex={-1}
-                className="markdown-body"
-                aria-label={`文档内容：${doc.relativePath}`}
-                hidden={chatPane === "chat"}
-                onClick={handleContentClick}
-                dangerouslySetInnerHTML={{ __html: html }}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent
+            value="original"
+            forceMount
+            hidden={chatPane === "chat"}
+          >
+            <ContextMenu onOpenChange={handleReadingMenuOpenChange}>
+              <ContextMenuTrigger asChild>
+                <article
+                  ref={readonlyRef}
+                  tabIndex={-1}
+                  className="markdown-body"
+                  aria-label={`文档内容：${doc.relativePath}`}
+                  hidden={chatPane === "chat"}
+                  onClick={handleContentClick}
+                  dangerouslySetInnerHTML={{ __html: html }}
+                />
+              </ContextMenuTrigger>
+              <ReadingMenuContent
+                canCopy={readingSelection.length > 0}
+                onCopy={() => void handleCopySelection()}
+                onSelectAll={handleSelectAllReading}
+                onClosed={() => readonlyRef.current?.focus()}
+                onAskAi={aiReady ? handleAskAi : undefined}
+                canAskAi={readingSelection.trim().length > 0}
               />
-            </ContextMenuTrigger>
-            <ReadingMenuContent
-              canCopy={readingSelection.length > 0}
-              onCopy={() => void handleCopySelection()}
-              onSelectAll={handleSelectAllReading}
-              onClosed={() => readonlyRef.current?.focus()}
-              onAskAi={aiReady ? handleAskAi : undefined}
-              canAskAi={readingSelection.trim().length > 0}
+            </ContextMenu>
+          </TabsContent>
+          <TabsContent value="chat" forceMount hidden={chatPane !== "chat"}>
+            <AiChatDialog
+              active={chatPane === "chat"}
+              messages={chat.messages}
+              inFlight={chat.inFlight}
+              canRetry={chat.canRetry}
+              selection={chatSelection}
+              onContentClick={handleContentClick}
+              onSend={(question, selection) => {
+                const accepted = chat.send(question, selection);
+                if (accepted) setChatSelection(null);
+                return accepted;
+              }}
+              onRetry={chat.retry}
             />
-          </ContextMenu>
-          <AiChatDialog
-            active={chatPane === "chat"}
-            messages={chat.messages}
-            inFlight={chat.inFlight}
-            canRetry={chat.canRetry}
-            selection={chatSelection}
-            onContentClick={handleContentClick}
-            onSend={(question, selection) => {
-              const accepted = chat.send(question, selection);
-              if (accepted) setChatSelection(null);
-              return accepted;
-            }}
-            onRetry={chat.retry}
-          />
-        </div>
+          </TabsContent>
+        </Tabs>
       ) : (
         <div className="editor-layout">
           <section className="editor-pane" aria-label="Markdown 源文本">

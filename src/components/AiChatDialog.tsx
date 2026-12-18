@@ -6,6 +6,7 @@ import {
   type MouseEvent,
 } from "react";
 import { LoaderCircle, RotateCcw } from "lucide-react";
+import { Alert, Button, Textarea } from "@/components/ui";
 import type { ChatMessage } from "../features/chat/useDocumentChat";
 
 export interface AiChatDialogProps {
@@ -99,7 +100,12 @@ export function AiChatDialog({
           ))
         )}
         {inFlight ? (
-          <div className="ai-chat-pending" role="status">
+          <Alert
+            variant="status"
+            size="plain"
+            role="status"
+            className="justify-start gap-1.5"
+          >
             <LoaderCircle
               className="spinner"
               size={16}
@@ -107,7 +113,7 @@ export function AiChatDialog({
               aria-hidden="true"
             />
             <span>正在回答…</span>
-          </div>
+          </Alert>
         ) : null}
       </div>
 
@@ -118,9 +124,9 @@ export function AiChatDialog({
             <span className="ai-chat-selection-text">{selection}</span>
           </div>
         ) : null}
-        <textarea
+        <Textarea
           ref={inputRef}
-          className="ai-chat-input"
+          size="chat"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder="输入关于当前文档的问题…"
@@ -129,27 +135,27 @@ export function AiChatDialog({
         />
         <div className="ai-chat-actions">
           {canRetry ? (
-            <button
+            <Button
               type="button"
-              className="button ai-chat-retry"
+              className="mr-auto"
               onClick={onRetry}
               disabled={inFlight}
             >
               <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
               重试
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button
             type="submit"
-            className="button primary ai-chat-send"
+            variant="primary"
             disabled={!canSubmit}
           >
             {inFlight ? "回答中…" : "发送"}
-          </button>
+          </Button>
         </div>
-        <p className="ai-chat-notice">
+        <Alert variant="status" size="plain">
           提问会将当前文档内容发送给所选模型服务商。
-        </p>
+        </Alert>
       </form>
     </article>
   );

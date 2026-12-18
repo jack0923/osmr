@@ -15,6 +15,13 @@ import {
   workspaceDataGet,
   workspaceDataSet,
 } from "./api/commands";
+import {
+  Alert,
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui";
 import { DocumentView } from "./components/DocumentView";
 import { EmptyState } from "./components/EmptyState";
 import { FindBar } from "./components/FindBar";
@@ -740,20 +747,19 @@ export function App() {
         description="选择一个本地文件夹或文件，或连接远程服务器。扫描与渲染在应用内完成，不上传任何内容。"
         action={
           <div className="empty-action-row">
-            <button
+            <Button
               type="button"
-              className="button primary"
+              variant="primary"
               onClick={() => setPickerOpen(true)}
             >
               打开工作区
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="button"
               onClick={() => void handleOpenFileDialog()}
             >
               打开文件
-            </button>
+            </Button>
           </div>
         }
       />
@@ -797,13 +803,12 @@ export function App() {
         title="无法打开工作区"
         description={workspace.error}
         action={
-          <button
+          <Button
             type="button"
-            className="button"
             onClick={() => setPickerOpen(true)}
           >
             重新选择工作区
-          </button>
+          </Button>
         }
       />
     );
@@ -814,13 +819,12 @@ export function App() {
         title="正在扫描工作区…"
         description={`已发现 ${workspace.progress.filesFound} 个 Markdown 文件，界面保持可用。`}
         action={
-          <button
+          <Button
             type="button"
-            className="button"
             onClick={() => void workspace.cancel()}
           >
             取消扫描
-          </button>
+          </Button>
         }
       />
     );
@@ -831,13 +835,12 @@ export function App() {
         title="这里没有 Markdown 文件"
         description="所选文件夹中没有 .md 或 .markdown 文件。可以刷新后重试，或选择其他文件夹。"
         action={
-          <button
+          <Button
             type="button"
-            className="button"
             onClick={() => void workspace.refresh()}
           >
             刷新
-          </button>
+          </Button>
         }
       />
     );
@@ -868,70 +871,70 @@ export function App() {
           </div>
         </div>
         <div className="header-actions">
-          <button
+          <Button
             type="button"
-            className="button ghost"
+            variant="ghost"
             onClick={() => setSettingsOpen(true)}
             aria-label="设置"
           >
             设置
-          </button>
+          </Button>
           {hasDocument ? (
-            <button
+            <Button
               type="button"
-              className="button ghost"
+              variant="ghost"
               onClick={() => (find.isOpen ? find.close() : find.open())}
               title="文档内查找（Ctrl+F）"
             >
               查找 <kbd>Ctrl+F</kbd>
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button
             type="button"
-            className="button"
             onClick={() => setPickerOpen(true)}
           >
             打开工作区
-          </button>
+          </Button>
           {workspace.workspace && !workspace.workspace.singleFile ? (
-            <button
+            <Button
               type="button"
-              className="button"
               onClick={() => void workspace.refresh()}
               disabled={workspace.isScanning}
             >
               刷新
-            </button>
+            </Button>
           ) : null}
         </div>
       </header>
 
       {displayedError ? (
-        <div className="error-banner" role="alert">
+        <Alert variant="destructive" size="banner" role="alert">
           <span>{displayedError}</span>
-          <button
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon"
             onClick={dismissErrors}
             aria-label="关闭错误提示"
           >
             <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-        </div>
+          </Button>
+        </Alert>
       ) : null}
 
       {appearance.notice ? (
-        <div className="notice-banner" role="status">
+        <Alert variant="notice" size="banner" role="status">
           <span>{appearance.notice}</span>
-          <button
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon"
             onClick={appearance.clearNotice}
             aria-label="关闭字体提示"
           >
             <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-        </div>
+          </Button>
+        </Alert>
       ) : null}
 
       <div className="app-body">
@@ -944,7 +947,7 @@ export function App() {
           </div>
 
           {workspace.isScanning ? (
-            <div className="scan-status" role="status">
+            <Alert variant="status" size="scan" role="status">
               <LoaderCircle
                 className="spinner"
                 size={16}
@@ -952,27 +955,32 @@ export function App() {
                 aria-hidden="true"
               />
               <span>扫描中… 已发现 {workspace.progress.filesFound} 个文件</span>
-              <button
+              <Button
                 type="button"
-                className="link-button"
+                variant="link"
+                size="inline"
                 onClick={() => void workspace.cancel()}
               >
                 取消
-              </button>
-            </div>
+              </Button>
+            </Alert>
           ) : null}
 
           {workspace.warnings.length > 0 ? (
-            <details className="scan-warnings">
-              <summary>{workspace.warnings.length} 个目录无法访问</summary>
-              <ul>
-                {workspace.warnings.slice(0, 50).map((warning, index) => (
-                  <li key={`${warning.path}-${index}`}>
-                    {warning.path || "（未知路径）"}：{warningReason(warning.reason)}
-                  </li>
-                ))}
-              </ul>
-            </details>
+            <Collapsible className="scan-warnings">
+              <CollapsibleTrigger variant="strong">
+                {workspace.warnings.length} 个目录无法访问
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <ul>
+                  {workspace.warnings.slice(0, 50).map((warning, index) => (
+                    <li key={`${warning.path}-${index}`}>
+                      {warning.path || "（未知路径）"}：{warningReason(warning.reason)}
+                    </li>
+                  ))}
+                </ul>
+              </CollapsibleContent>
+            </Collapsible>
           ) : null}
 
           {rows.length > 0 ? (
@@ -994,16 +1002,17 @@ export function App() {
 
           {workspace.workspace?.singleFile ? (
             <div className="sidebar-single-file">
-              <button
+              <Button
                 type="button"
-                className="button ghost sidebar-folder-button"
+                variant="ghost"
+                className="sidebar-folder-button"
                 onClick={() => {
                   const root = workspace.workspace?.rootPath;
                   if (root) void runLocalOpen(root);
                 }}
               >
                 打开所在文件夹
-              </button>
+              </Button>
             </div>
           ) : null}
         </aside>

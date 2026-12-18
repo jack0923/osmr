@@ -1,5 +1,23 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Input, inputVariants } from "@/components/ui";
+import {
+  Alert,
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui";
 import { useEffect, useRef, useState } from "react";
 import { useAiModel } from "../features/settings/useAiModel";
 import { CUSTOM_MODEL_OPTION, findPreset } from "../features/settings/aiModel";
@@ -61,9 +79,13 @@ export function AiModelPanel() {
     if (!customEditing) setDraft(isCustomModel ? (modelId ?? "") : "");
   }, [customEditing, isCustomModel, modelId]);
 
-  // 进入自定义输入时聚焦输入框。
+  // 进入自定义输入时聚焦输入框(在选择器卸载并归还焦点后再聚焦)。
   useEffect(() => {
-    if (customEditing) customInputRef.current?.focus();
+    if (!customEditing) return;
+    let timer = window.setTimeout(() => {
+      timer = window.setTimeout(() => customInputRef.current?.focus(), 0);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [customEditing]);
 
   const startCustomInput = () => {
@@ -126,9 +148,9 @@ export function AiModelPanel() {
   if (loadStatus === "loading") {
     return (
       <section className="settings-ai" aria-label="模型">
-        <p className="settings-status" role="status">
+        <Alert variant="status" size="inline" role="status">
           正在读取模型配置…
-        </p>
+        </Alert>
       </section>
     );
   }
@@ -136,12 +158,17 @@ export function AiModelPanel() {
   if (loadStatus === "error") {
     return (
       <section className="settings-ai" aria-label="模型">
-        <div className="settings-error" role="alert">
+        <Alert variant="destructive" role="alert">
           <span>{loadError ?? "无法读取模型配置。"}</span>
-          <button type="button" className="link-button" onClick={retry}>
+          <Button
+            type="button"
+            variant="link"
+            size="inline"
+            onClick={retry}
+          >
             重试
-          </button>
-        </div>
+          </Button>
+        </Alert>
       </section>
     );
   }
@@ -156,68 +183,130 @@ export function AiModelPanel() {
       </p>
 
       <div className="settings-ai-row settings-ai-refresh-row">
-        <button type="button" className="link-button" onClick={refreshModels} disabled={refreshing}>
+        <Button
+          type="button"
+          variant="link"
+          size="inline"
+          onClick={refreshModels}
+          disabled={refreshing}
+        >
           刷新模型列表
-        </button>
-        {refreshing ? <span role="status">正在刷新…</span> : null}
+        </Button>
+        {refreshing ? (
+          <Alert asChild variant="status" size="inline" role="status">
+            <span>正在刷新…</span>
+          </Alert>
+        ) : null}
       </div>
-      {refreshError ? <p className="settings-error" role="alert">{refreshError}</p> : null}
+      {refreshError ? (
+        <Alert variant="destructive" role="alert" className="my-2.5">
+          {refreshError}
+        </Alert>
+      ) : null}
 
       {endpointPending ? (
-        <div className="settings-ai-confirm" role="group" aria-label="确认服务地址">
-          <p>即将向 {endpointPending.providerName} 发送密钥{endpointForModel ? "以测试连接" : "以获取模型列表"}：</p>
-          <p className="settings-ai-endpoint">{endpointPending.endpoint}</p>
-          <button type="button" className="button" onClick={confirmEndpoint}>确认并继续</button>{" "}
-          <button type="button" className="link-button" onClick={cancelEndpoint}>取消</button>
-        </div>
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) cancelEndpoint();
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>确认服务地址</AlertDialogTitle>
+            </AlertDialogHeader>
+            <AlertDialogDescription>
+              <span>
+                即将向 {endpointPending.providerName} 发送密钥
+                {endpointForModel ? "以测试连接" : "以获取模型列表"}：
+              </span>
+              <span className="settings-ai-endpoint">
+                {endpointPending.endpoint}
+              </span>
+            </AlertDialogDescription>
+            <AlertDialogFooter>
+              <Button variant="primary" onClick={confirmEndpoint}>
+                确认并继续
+              </Button>
+              <Button onClick={cancelEndpoint}>取消</Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
 
       <div className="settings-ai-row">
-        <label className="settings-ai-field">
-          <span className="settings-ai-label">服务商</span>
-          <select
-            className={inputVariants()}
+        <div className="settings-ai-field">
+          <Label htmlFor="ai-model-provider">服务商</Label>
+          <Select
             value={providerId ?? ""}
-            onChange={(event) => selectProvider(event.target.value)}
+            onValueChange={selectProvider}
           >
-            <option value="" disabled>选择服务商</option>
-            {configuredProviders.length > 0 ? (
-              <optgroup label="已保存密钥">
-                {providers.filter((entry) => configuredProviders.includes(entry.id)).map((entry) => (
-                  <option key={entry.id} value={entry.id}>{entry.name}</option>
-                ))}
-              </optgroup>
-            ) : null}
-            <optgroup label="其他服务商">
-              {providers.filter((entry) => !configuredProviders.includes(entry.id)).map((entry) => (
-                <option key={entry.id} value={entry.id}>{entry.name}</option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
+            <SelectTrigger id="ai-model-provider">
+              <SelectValue placeholder="选择服务商" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__provider_placeholder__" disabled>
+                选择服务商
+              </SelectItem>
+              {configuredProviders.length > 0 ? (
+                <SelectGroup>
+                  <SelectLabel>已保存密钥</SelectLabel>
+                  {providers
+                    .filter((entry) => configuredProviders.includes(entry.id))
+                    .map((entry) => (
+                      <SelectItem key={entry.id} value={entry.id}>
+                        {entry.name}
+                      </SelectItem>
+                    ))}
+                </SelectGroup>
+              ) : null}
+              <SelectGroup>
+                <SelectLabel>其他服务商</SelectLabel>
+                {providers
+                  .filter((entry) => !configuredProviders.includes(entry.id))
+                  .map((entry) => (
+                    <SelectItem key={entry.id} value={entry.id}>
+                      {entry.name}
+                    </SelectItem>
+                  ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
 
-        <label className="settings-ai-field">
-          <span className="settings-ai-label">模型</span>
-          <select
-            className={inputVariants()}
+        <div className="settings-ai-field">
+          <Label htmlFor="ai-model-model">模型</Label>
+          <Select
             value={modelSelectValue}
-            onChange={(event) => handleModelSelect(event.target.value)}
+            onValueChange={handleModelSelect}
             disabled={providerId === null}
           >
-            {provider?.models.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-            <option value={CUSTOM_MODEL_OPTION}>自定义模型 ID…</option>
-          </select>
-        </label>
+            <SelectTrigger id="ai-model-model">
+              <SelectValue placeholder="选择模型" />
+            </SelectTrigger>
+            <SelectContent>
+              {provider?.models.map((preset) => (
+                <SelectItem key={preset.id} value={preset.id}>
+                  {preset.label}
+                </SelectItem>
+              ))}
+              <SelectItem
+                value={CUSTOM_MODEL_OPTION}
+                onClick={() => {
+                  if (!customEditing) startCustomInput();
+                }}
+              >
+                自定义模型 ID…
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {customEditing || isCustomModel ? (
         <div className="settings-ai-row">
-          <label className="settings-ai-field">
-            <span className="settings-ai-label">自定义模型 ID</span>
+          <Label className="settings-ai-field">
+            <span>自定义模型 ID</span>
             <Input
               ref={customInputRef}
               type="text"
@@ -236,18 +325,18 @@ export function AiModelPanel() {
                 }
               }}
             />
-          </label>
+          </Label>
           {modelHint ? (
-            <span className="settings-ai-hint" role="alert">
-              {modelHint}
-            </span>
+            <Alert asChild variant="destructive" size="inline" role="alert">
+              <span>{modelHint}</span>
+            </Alert>
           ) : null}
         </div>
       ) : null}
 
       <div className="settings-ai-row">
-        <label className="settings-ai-field">
-          <span className="settings-ai-label">API Key</span>
+        <Label className="settings-ai-field">
+          <span>API Key</span>
           <Input
             type="password"
             value={keyDraft}
@@ -260,75 +349,79 @@ export function AiModelPanel() {
               }
             }}
           />
-        </label>
+        </Label>
         <div className="settings-ai-key-actions">
-          <button
+          <Button
             type="button"
-            className="button"
             onClick={() => void handleKeySubmit()}
             disabled={keyDraft.trim().length === 0}
           >
             保存密钥
-          </button>
+          </Button>
           {keySaved ? (
             <>
               <span className="settings-ai-key-state">已保存</span>
-              <button
+              <Button
                 type="button"
-                className="link-button"
+                variant="link"
+                size="inline"
                 onClick={() => void handleKeyClear()}
               >
                 清除
-              </button>
+              </Button>
             </>
           ) : null}
         </div>
       </div>
 
       {sessionOnly ? (
-        <p className="settings-hint" role="status">
+        <Alert variant="status" size="inline" role="status">
           系统凭据管理器不可用，密钥仅本次会话有效，关闭应用后需重新输入。
-        </p>
+        </Alert>
       ) : null}
 
       {saveError ? (
-        <div className="settings-error" role="alert">
+        <Alert variant="destructive" role="alert">
           <span>{saveError}</span>
-        </div>
+        </Alert>
       ) : null}
 
       <div className="settings-ai-row settings-ai-test-row">
-        <button
+        <Button
           type="button"
-          className="button"
           onClick={test}
           disabled={!canTest || testStatus === "testing"}
         >
           测试连接
-        </button>
+        </Button>
         {testStatus === "testing" && testingVisible ? (
-          <p className="settings-status" role="status">
+          <Alert variant="status" size="inline" role="status">
             正在测试…
-          </p>
+          </Alert>
         ) : null}
         {testStatus === "ok" && testMessage ? (
-          <p className="settings-status" role="status">
+          <Alert variant="status" size="inline" role="status">
             {testMessage}
-          </p>
+          </Alert>
         ) : null}
       </div>
 
       {testStatus === "failed" && testMessage ? (
-        <div className="settings-error" role="alert">
+        <Alert variant="destructive" role="alert">
           <span>{testMessage}</span>
-        </div>
+        </Alert>
       ) : null}
 
       {provider?.keyUrl ? (
         <p className="settings-ai-key-url">
-          <button type="button" className="link-button" onClick={openKeyPage}>
+          <Button
+            type="button"
+            variant="link"
+            size="inline"
+            onClick={openKeyPage}
+          >
             服务商文档
-          </button>
+          </Button>
         </p>
       ) : null}
 

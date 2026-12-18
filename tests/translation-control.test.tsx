@@ -38,7 +38,7 @@ describe("translation control", () => {
       "title",
       "翻译引擎：哔哩哔哩 Index-Translate（内容将发送至第三方）",
     );
-    expect(screen.queryByRole("group", { name: "翻译视图" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "翻译视图" })).toBeNull();
 
     await user.click(button);
     expect(onStart).toHaveBeenCalledTimes(1);
@@ -53,20 +53,20 @@ describe("translation control", () => {
       { onShowOriginal, onShowTranslated },
     );
 
-    expect(screen.getByRole("group", { name: "翻译视图" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "原文" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("radiogroup", { name: "翻译视图" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "原文" })).toHaveAttribute(
+      "aria-checked",
       "false",
     );
-    expect(screen.getByRole("button", { name: "译文" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("radio", { name: "译文" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
     expect(screen.getByRole("status")).toHaveTextContent("翻译中 2/5");
 
-    await user.click(screen.getByRole("button", { name: "原文" }));
+    await user.click(screen.getByRole("radio", { name: "原文" }));
     expect(onShowOriginal).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: "译文" }));
+    await user.click(screen.getByRole("radio", { name: "译文" }));
     expect(onShowTranslated).toHaveBeenCalledTimes(1);
   });
 
@@ -78,7 +78,7 @@ describe("translation control", () => {
       total: 5,
     });
 
-    expect(screen.getByRole("group", { name: "翻译视图" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "翻译视图" })).toBeInTheDocument();
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("button", { name: "翻译" })).toBeNull();
   });
@@ -91,9 +91,9 @@ describe("translation control", () => {
       total: 5,
     });
 
-    expect(screen.getByRole("group", { name: "翻译视图" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "译文" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("radiogroup", { name: "翻译视图" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "译文" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
     expect(screen.queryByRole("status")).toBeNull();

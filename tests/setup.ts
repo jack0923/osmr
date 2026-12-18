@@ -6,6 +6,32 @@ if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
 }
 
+// Radix Select uses pointer capture and ResizeObserver for popper positioning.
+if (typeof Element !== "undefined") {
+  if (!Element.prototype.hasPointerCapture) {
+    Element.prototype.hasPointerCapture = () => false;
+  }
+  if (!Element.prototype.setPointerCapture) {
+    Element.prototype.setPointerCapture = () => {};
+  }
+  if (!Element.prototype.releasePointerCapture) {
+    Element.prototype.releasePointerCapture = () => {};
+  }
+}
+
+if (typeof window !== "undefined" && !("ResizeObserver" in window)) {
+  class ResizeObserverPolyfill {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.defineProperty(window, "ResizeObserver", {
+    value: ResizeObserverPolyfill,
+    configurable: true,
+    writable: true,
+  });
+}
+
 // jsdom has no PointerEvent; a MouseEvent subclass carries pointerId and
 // pointer coordinates so drag interactions can be exercised in tests.
 if (typeof window !== "undefined" && !("PointerEvent" in window)) {

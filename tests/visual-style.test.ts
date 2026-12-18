@@ -310,7 +310,7 @@ describe("visual-style reading layout", () => {
   const sheetBlock = findBlock(css, /(?:^|\n)\.document-sheet\s*\{/).body;
   const paperBlock = findBlock(
     css,
-    /\.document-sheet\s*>\s*\.markdown-body\s*\{/,
+    /\.document-sheet\s*>\s*\[data-slot="tabs-content"\]\s*>\s*\.markdown-body\s*\{/,
   ).body;
   const yamlBlock = findBlock(
     css,
@@ -486,7 +486,7 @@ describe("visual-style cursor semantics", () => {
     expect(linkBlocks).toHaveLength(1);
     expect(linkBlocks[0].body).toMatch(/cursor\s*:\s*pointer/);
 
-    const summaryBlocks = cursorBlocks(css, /(?:^|\n)summary\s*\{/);
+    const summaryBlocks = cursorBlocks(css, /\.markdown-body\s+summary\s*\{/);
     expect(summaryBlocks).toHaveLength(1);
     expect(summaryBlocks[0].body).toMatch(/cursor\s*:\s*pointer/);
 

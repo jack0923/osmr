@@ -94,6 +94,21 @@ async function showTab(user: User, group: string) {
   return dialog;
 }
 
+function modelCombobox(panel: HTMLElement, label: string): HTMLElement {
+  return within(panel).getByRole("combobox", { name: label });
+}
+
+async function chooseModelOption(
+  user: User,
+  panel: HTMLElement,
+  label: string,
+  optionName: string,
+) {
+  await user.click(modelCombobox(panel, label));
+  const listbox = await screen.findByRole("listbox");
+  await user.click(within(listbox).getByRole("option", { name: optionName }));
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   vi.mocked(commands.listSystemFonts).mockResolvedValue(SYSTEMS);
@@ -225,6 +240,47 @@ describe("settings panel — user story 2", () => {
     });
   });
 
+  it("filters fonts from the command input, selects with Enter and returns focus on Escape", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const dialog = await screen.findByRole("dialog");
+    const trigger = within(dialog).getByRole("button", { name: "中文字体" });
+    trigger.focus();
+    await user.click(trigger);
+
+    const search = await screen.findByRole("combobox", {
+      name: "搜索中文字体",
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    await user.type(search, "Consolas");
+    expect(
+      screen.getByRole("listbox", { name: "中文字体列表" }),
+    ).toHaveTextContent("Consolas");
+    expect(
+      screen.queryByRole("option", { name: /HarmonyOS Sans SC/ }),
+    ).not.toBeInTheDocument();
+
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("button", { name: "中文字体" }),
+      ).toHaveTextContent("Consolas"),
+    );
+    expect(trigger).toHaveFocus();
+
+    await user.click(trigger);
+    const reopened = await screen.findByRole("combobox", {
+      name: "搜索中文字体",
+    });
+    expect(reopened).toHaveValue("");
+    await user.type(reopened, "zzzzzz");
+    expect(screen.getByText("没有匹配的字体")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
+
   it("falls back when a saved system font is no longer installed", async () => {
     window.localStorage.setItem(
       STORAGE_KEY,
@@ -306,10 +362,20 @@ describe("settings panel — user story 3", () => {
       within(dialog).getByText(/JetBrains Mono ©/),
     ).toBeInTheDocument();
 
-    const details = dialog.querySelector("details");
-    expect(details).not.toBeNull();
-    await user.click(within(dialog).getByText("查看字体许可全文"));
-    expect(details?.open).toBe(true);
+    const trigger = within(dialog).getByRole("button", {
+      name: "查看字体许可全文",
+    });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(dialog).queryByText("HarmonyOS Sans Fonts License Agreement"),
+    ).toBeNull();
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(
+      within(dialog).getByText("HarmonyOS Sans Fonts License Agreement"),
+    ).toBeInTheDocument();
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
   it("restores both embedded defaults with one action", async () => {
@@ -525,8 +591,12 @@ describe("settings panel — model group", () => {
     const dialog = await screen.findByRole("dialog");
     const panel = await showModelPanel(user, dialog);
     await waitFor(() => expect(commands.aiCatalogRefresh).toHaveBeenCalledTimes(1));
-    expect(await within(panel).findByLabelText("服务商")).toHaveValue("deepseek");
-    expect(within(panel).getByLabelText("模型")).toHaveValue("deepseek-chat");
+    expect(await within(panel).findByLabelText("服务商")).toHaveTextContent(
+      "DeepSeek",
+    );
+    expect(within(panel).getByLabelText("模型")).toHaveTextContent(
+      "deepseek-chat",
+    );
     expect(commands.aiConfigSet).not.toHaveBeenCalled();
   });
 
@@ -542,9 +612,16 @@ describe("settings panel — model group", () => {
     const dialog = await screen.findByRole("dialog");
     const panel = await showModelPanel(user, dialog);
     await user.click(within(panel).getByRole("button", { name: "刷新模型列表" }));
-    expect(await within(panel).findByRole("option", { name: "New model" })).toBeInTheDocument();
-    expect(within(panel).getByLabelText("服务商")).toHaveValue("deepseek");
-    expect(within(panel).getByLabelText("模型")).toHaveValue("deepseek-chat");
+    await user.click(modelCombobox(panel, "模型"));
+    expect(
+      await screen.findByRole("option", { name: "New model" }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    expect(within(panel).getByLabelText("服务商")).toHaveTextContent("DeepSeek");
+    expect(within(panel).getByLabelText("模型")).toHaveTextContent(
+      "deepseek-chat",
+    );
     expect(commands.aiConfigSet).not.toHaveBeenCalled();
   });
 
@@ -556,11 +633,13 @@ describe("settings panel — model group", () => {
     const dialog = await screen.findByRole("dialog");
     const panel = await showModelPanel(user, dialog);
     await waitFor(() => expect(commands.aiCatalogRefresh).toHaveBeenCalledTimes(1));
-    expect(within(panel).getByLabelText("服务商")).toHaveValue("deepseek");
+    expect(within(panel).getByLabelText("服务商")).toHaveTextContent("DeepSeek");
     expect(within(panel).queryByRole("alert")).toBeNull();
     await user.click(within(panel).getByRole("button", { name: "刷新模型列表" }));
     expect(await within(panel).findByRole("alert")).toHaveTextContent("模型目录获取失败");
-    expect(within(panel).getByLabelText("模型")).toHaveValue("deepseek-chat");
+    expect(within(panel).getByLabelText("模型")).toHaveTextContent(
+      "deepseek-chat",
+    );
     expect(commands.aiConfigSet).not.toHaveBeenCalled();
   });
 
@@ -588,14 +667,20 @@ describe("settings panel — model group", () => {
     const dialog = await screen.findByRole("dialog");
     const panel = await showModelPanel(user, dialog);
 
-    const model = within(panel).getByLabelText("模型") as HTMLSelectElement;
-    expect(model.value).toBe("deepseek-chat");
+    const model = modelCombobox(panel, "模型");
+    expect(model).toHaveTextContent("deepseek-chat");
 
-    await user.selectOptions(within(panel).getByLabelText("服务商"), "anthropic");
-    expect(model.value).toBe("claude-opus-5-5");
+    await chooseModelOption(user, panel, "服务商", "Anthropic");
+    expect(modelCombobox(panel, "模型")).toHaveTextContent("claude-opus-5-5");
+    await user.click(modelCombobox(panel, "模型"));
+    const listbox = await screen.findByRole("listbox");
     expect(
-      Array.from(model.options).map((option) => option.value),
-    ).toEqual(["claude-opus-5-5", "claude-sonnet-5-5", "__custom__"]);
+      within(listbox)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["claude-opus-5-5", "claude-sonnet-5-5", "自定义模型 ID…"]);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 
     await waitFor(() => {
       expect(vi.mocked(commands.aiConfigSet)).toHaveBeenLastCalledWith(
@@ -611,7 +696,7 @@ describe("settings panel — model group", () => {
     const dialog = await screen.findByRole("dialog");
     const panel = await showModelPanel(user, dialog);
 
-    await user.selectOptions(within(panel).getByLabelText("模型"), "__custom__");
+    await chooseModelOption(user, panel, "模型", "自定义模型 ID…");
     const input = within(panel).getByLabelText("自定义模型 ID");
     await user.type(input, "ep-custom-2026");
     await user.keyboard("{Enter}");
@@ -624,7 +709,7 @@ describe("settings panel — model group", () => {
     });
 
     // 空模型被拒绝:原选择不变,给出就地提示。
-    await user.selectOptions(within(panel).getByLabelText("模型"), "__custom__");
+    await chooseModelOption(user, panel, "模型", "自定义模型 ID…");
     const reselected = within(panel).getByLabelText("自定义模型 ID");
     await user.clear(reselected); // 预填的是上一轮已保存的自定义模型
     await user.type(reselected, "   ");
@@ -696,11 +781,8 @@ describe("settings panel — model group", () => {
     const dialog = await screen.findByRole("dialog");
     const panel = await showModelPanel(user, dialog);
 
-    await user.selectOptions(within(panel).getByLabelText("服务商"), "anthropic");
-    await user.selectOptions(
-      within(panel).getByLabelText("模型"),
-      "claude-sonnet-5-5",
-    );
+    await chooseModelOption(user, panel, "服务商", "Anthropic");
+    await chooseModelOption(user, panel, "模型", "claude-sonnet-5-5");
     await waitFor(() => {
       expect(vi.mocked(commands.aiConfigSet)).toHaveBeenCalled();
     });

@@ -8,14 +8,11 @@ import {
 import { cva } from "class-variance-authority";
 import { buttonVariants } from "./button";
 
-const toastBaseClass =
-  "toast flex items-center gap-2 rounded-toast border border-line-strong bg-surface-raised text-text text-toast leading-toast shadow-panel toast-padding pointer-events-auto";
-
-export const toastVariants = cva(toastBaseClass, {
+export const toastVariants = cva("toast", {
   variants: {
     kind: {
       success: "toast-success",
-      danger: "toast-danger toast-danger-border text-destructive",
+      danger: "toast-danger",
     },
   },
   defaultVariants: {
@@ -25,25 +22,18 @@ export const toastVariants = cva(toastBaseClass, {
 
 export const toast = sonnerToast;
 
-function Toaster({
-  style,
-  toastOptions,
-  icons,
-  ...props
-}: ToasterProps) {
+function Toaster({ style, toastOptions, ...props }: ToasterProps) {
   const mergedStyle = {
-    "--width": "var(--toast-width)",
+    "--width":
+      "min(var(--toast-max-width), calc(100vw - var(--toast-viewport-inset)))",
     "--gap": "var(--toast-gap)",
     ...style,
   } as React.CSSProperties;
 
   const mergedToastOptions = {
-    unstyled: true,
     ...toastOptions,
     classNames: {
-      toast: toastBaseClass,
-      content: "flex items-center gap-2",
-      title: "font-normal",
+      toast: "toast",
       actionButton: buttonVariants({ variant: "link", size: "inline" }),
       ...toastOptions?.classNames,
     },
@@ -57,7 +47,6 @@ function Toaster({
       duration={2000}
       containerAriaLabel="通知"
       customAriaLabel="通知"
-      icons={{ success: null, error: null, ...icons }}
       {...props}
       style={mergedStyle}
       toastOptions={mergedToastOptions}

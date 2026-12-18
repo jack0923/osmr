@@ -70,32 +70,61 @@ async function renderPanel() {
   return panel;
 }
 
-function combo(panel: HTMLElement, label: string): HTMLSelectElement {
-  return within(panel).getByLabelText(label) as HTMLSelectElement;
+function combo(panel: HTMLElement, label: string): HTMLElement {
+  return within(panel).getByRole("combobox", { name: label });
+}
+
+async function chooseOption(
+  user: ReturnType<typeof userEvent.setup>,
+  panel: HTMLElement,
+  label: string,
+  optionName: string,
+) {
+  await user.click(combo(panel, label));
+  const listbox = await screen.findByRole("listbox");
+  await user.click(within(listbox).getByRole("option", { name: optionName }));
+}
+
+async function optionNames(
+  user: ReturnType<typeof userEvent.setup>,
+  panel: HTMLElement,
+  label: string,
+): Promise<string[]> {
+  await user.click(combo(panel, label));
+  const listbox = await screen.findByRole("listbox");
+  const names = within(listbox)
+    .getAllByRole("option")
+    .map((option) => option.textContent ?? "");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  return names;
 }
 
 describe("AiModelPanel — controls", () => {
   it("shows provider and model selects with presets and the custom option last", async () => {
+    const user = userEvent.setup();
     const panel = await renderPanel();
 
-    expect(combo(panel, "服务商").value).toBe("deepseek");
-    const modelSelect = combo(panel, "模型");
-    expect(modelSelect.value).toBe("deepseek-chat");
-    expect(
-      Array.from(modelSelect.options).map((option) => option.value),
-    ).toEqual(["deepseek-chat", "deepseek-reasoner", "__custom__"]);
-    expect(within(panel).getByText("自定义模型 ID…")).toBeInTheDocument();
+    expect(combo(panel, "服务商")).toHaveTextContent("DeepSeek");
+    expect(combo(panel, "模型")).toHaveTextContent("deepseek-chat");
+    expect(await optionNames(user, panel, "模型")).toEqual([
+      "deepseek-chat",
+      "deepseek-reasoner",
+      "自定义模型 ID…",
+    ]);
   });
 
   it("switch provider refreshes models and saves the first preset", async () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
 
-    await user.selectOptions(combo(panel, "服务商"), "anthropic");
-    expect(combo(panel, "模型").value).toBe("claude-opus-5-5");
-    expect(
-      Array.from(combo(panel, "模型").options).map((option) => option.value),
-    ).toEqual(["claude-opus-5-5", "claude-sonnet-5-5", "__custom__"]);
+    await chooseOption(user, panel, "服务商", "Anthropic");
+    expect(combo(panel, "模型")).toHaveTextContent("claude-opus-5-5");
+    expect(await optionNames(user, panel, "模型")).toEqual([
+      "claude-opus-5-5",
+      "claude-sonnet-5-5",
+      "自定义模型 ID…",
+    ]);
 
     await waitFor(() => {
       expect(vi.mocked(commands.aiConfigSet)).toHaveBeenLastCalledWith(
@@ -110,10 +139,27 @@ describe("AiModelPanel — discovery states", () => {
   it("groups providers by saved key and renders discovered models", async () => {
     const discovered = [...CATALOG[0].models, { id: "account-model", label: "Account model" }];
     vi.mocked(commands.aiCatalog).mockResolvedValue({ providers: [{ ...CATALOG[0], models: discovered }, CATALOG[1]], fetchedAt: 1, stale: false });
+    const user = userEvent.setup();
     const panel = await renderPanel();
-    expect(within(within(panel).getByRole("group", { name: "已保存密钥" })).getByRole("option", { name: "DeepSeek" })).toBeInTheDocument();
-    expect(within(within(panel).getByRole("group", { name: "其他服务商" })).getByRole("option", { name: "Anthropic" })).toBeInTheDocument();
-    expect(within(combo(panel, "模型")).getByRole("option", { name: "Account model" })).toBeInTheDocument();
+    await user.click(combo(panel, "服务商"));
+    const savedGroup = await screen.findByRole("group", { name: "已保存密钥" });
+    const otherGroup = screen.getByRole("group", { name: "其他服务商" });
+    expect(
+      within(savedGroup).getByRole("option", { name: "DeepSeek" }),
+    ).toBeInTheDocument();
+    expect(
+      within(otherGroup).getByRole("option", { name: "Anthropic" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "选择服务商" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+
+    await user.click(combo(panel, "模型"));
+    expect(
+      await screen.findByRole("option", { name: "Account model" }),
+    ).toBeInTheDocument();
   });
 
   it("retains and displays a saved model absent from the catalog", async () => {
@@ -157,7 +203,7 @@ describe("AiModelPanel — discovery states", () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
     await user.click(within(panel).getByRole("button", { name: "刷新模型列表" }));
-    const confirmation = await within(panel).findByRole("group", { name: "确认服务地址" });
+    const confirmation = await screen.findByRole("alertdialog", { name: "确认服务地址" });
     await user.click(within(confirmation).getByRole("button", { name: "确认并继续" }));
     await waitFor(() => expect(commands.aiCatalogRefresh).toHaveBeenCalledTimes(1));
     expect(commands.aiEndpointConfirm).toHaveBeenCalledWith(false, target);
@@ -169,13 +215,30 @@ describe("AiModelPanel — discovery states", () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
     await user.click(within(panel).getByRole("button", { name: "刷新模型列表" }));
-    const confirmation = await within(panel).findByRole("group", { name: "确认服务地址" });
+    const confirmation = await screen.findByRole("alertdialog", { name: "确认服务地址" });
     expect(confirmation).toHaveTextContent("DeepSeek");
     expect(confirmation).toHaveTextContent("https://new.example.com/v1/");
     await user.click(within(confirmation).getByRole("button", { name: "取消" }));
     expect(commands.aiEndpointConfirm).not.toHaveBeenCalled();
     expect(commands.aiCatalogRefresh).not.toHaveBeenCalled();
     expect(commands.aiModelTest).not.toHaveBeenCalled();
+  });
+
+  it("closes endpoint confirmation with Escape and restores focus", async () => {
+    vi.mocked(commands.aiEndpointGet).mockResolvedValue({ providerId: "deepseek", modelId: "deepseek-chat", providerName: "DeepSeek", endpoint: "https://new.example.com/v1/", confirmed: false });
+    const user = userEvent.setup();
+    const panel = await renderPanel();
+    const trigger = within(panel).getByRole("button", { name: "刷新模型列表" });
+    trigger.focus();
+    await user.click(trigger);
+    const confirmation = await screen.findByRole("alertdialog", { name: "确认服务地址" });
+    expect(confirmation).toHaveAttribute("aria-modal", "true");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(commands.aiEndpointConfirm).not.toHaveBeenCalled();
+    expect(commands.aiCatalogRefresh).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
   });
 });
 
@@ -184,9 +247,9 @@ describe("AiModelPanel — custom model input", () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
 
-    await user.selectOptions(combo(panel, "模型"), "__custom__");
+    await chooseOption(user, panel, "模型", "自定义模型 ID…");
     const input = within(panel).getByLabelText("自定义模型 ID");
-    expect(input).toHaveFocus();
+    await waitFor(() => expect(input).toHaveFocus());
 
     await user.type(input, "ep-20240620-abc");
     expect(vi.mocked(commands.aiConfigSet)).not.toHaveBeenCalledWith(
@@ -207,7 +270,7 @@ describe("AiModelPanel — custom model input", () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
 
-    await user.selectOptions(combo(panel, "模型"), "__custom__");
+    await chooseOption(user, panel, "模型", "自定义模型 ID…");
     const input = within(panel).getByLabelText("自定义模型 ID");
     await user.type(input, "deepseek-v4");
     await user.tab();
@@ -224,7 +287,7 @@ describe("AiModelPanel — custom model input", () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
 
-    await user.selectOptions(combo(panel, "模型"), "__custom__");
+    await chooseOption(user, panel, "模型", "自定义模型 ID…");
     const input = within(panel).getByLabelText("自定义模型 ID");
     await user.type(input, "bad model id");
     await user.keyboard("{Enter}");
@@ -232,7 +295,7 @@ describe("AiModelPanel — custom model input", () => {
     const alert = await within(panel).findByRole("alert");
     expect(alert).toHaveTextContent("模型标识不合法");
     // 原选择未被覆盖:模型下拉仍是最初的预设。
-    expect(combo(panel, "模型").value).toBe("__custom__");
+    expect(combo(panel, "模型")).toHaveTextContent("自定义模型 ID…");
     expect(vi.mocked(commands.aiConfigSet)).toHaveBeenCalledTimes(0);
   });
 
@@ -240,13 +303,13 @@ describe("AiModelPanel — custom model input", () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
 
-    await user.selectOptions(combo(panel, "模型"), "__custom__");
+    await chooseOption(user, panel, "模型", "自定义模型 ID…");
     const input = within(panel).getByLabelText("自定义模型 ID");
     await user.type(input, "half-typed");
     await user.keyboard("{Escape}");
 
     expect(within(panel).queryByLabelText("自定义模型 ID")).toBeNull();
-    expect(combo(panel, "模型").value).toBe("deepseek-chat");
+    expect(combo(panel, "模型")).toHaveTextContent("deepseek-chat");
     expect(vi.mocked(commands.aiConfigSet)).toHaveBeenCalledTimes(0);
   });
 });
@@ -315,7 +378,7 @@ describe("AiModelPanel — connection test", () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
     await user.click(within(panel).getByRole("button", { name: "测试连接" }));
-    const confirmation = await within(panel).findByRole("group", { name: "确认服务地址" });
+    const confirmation = await screen.findByRole("alertdialog", { name: "确认服务地址" });
     expect(confirmation).toHaveTextContent("https://example.com/v1/");
     expect(commands.aiModelTest).not.toHaveBeenCalled();
     await user.click(within(confirmation).getByRole("button", { name: "确认并继续" }));
@@ -362,8 +425,8 @@ describe("AiModelPanel — connection test", () => {
     const user = userEvent.setup();
     const panel = await renderPanel();
 
-    await user.selectOptions(combo(panel, "服务商"), "anthropic");
-    await user.selectOptions(combo(panel, "模型"), "claude-sonnet-5-5");
+    await chooseOption(user, panel, "服务商", "Anthropic");
+    await chooseOption(user, panel, "模型", "claude-sonnet-5-5");
     await waitFor(() => {
       expect(vi.mocked(commands.aiConfigSet)).toHaveBeenCalled();
     });

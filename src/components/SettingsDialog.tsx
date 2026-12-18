@@ -5,6 +5,11 @@ import jetbrainsLicense from "../assets/fonts/LICENSES/JetBrainsMono_OFL.txt?raw
 import { useAppearance } from "../features/settings/useAppearance";
 import type { UpdateCheckOutcome, UpdateSnapshot } from "../types/ipc";
 import {
+  Alert,
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   Dialog,
   DialogBody,
   DialogContent,
@@ -88,31 +93,30 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
         </p>
         {snapshot.enabled ? (
           ready ? (
-            <button
+            <Button
               type="button"
-              className="button primary"
+              variant="primary"
               onClick={update.onInstall}
               disabled={busy}
             >
               重启更新
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
-              className="button"
               onClick={update.onCheck}
               disabled={busy}
             >
               检查更新
-            </button>
+            </Button>
           )
         ) : null}
       </div>
 
       {status ? (
-        <p className="settings-status" role="status">
+        <Alert variant="status" size="inline" role="status">
           {status}
-        </p>
+        </Alert>
       ) : null}
 
       {ready && snapshot.notes ? (
@@ -120,17 +124,18 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
       ) : null}
 
       {message ? (
-        <div className="settings-error" role="alert">
+        <Alert variant="destructive" role="alert" className="my-2.5">
           <span>{message}</span>
-          <button
+          <Button
             type="button"
-            className="link-button"
+            variant="link"
+            size="inline"
             onClick={update.onCheck}
             disabled={busy}
           >
             重试
-          </button>
-        </div>
+          </Button>
+        </Alert>
       ) : null}
 
       {snapshot.enabled ? null : <p className="settings-hint">此构建不参与更新。</p>}
@@ -149,13 +154,17 @@ function LicensesPanel() {
         JetBrains Mono © The JetBrains Mono Project Authors，SIL Open Font License
         1.1。
       </p>
-      <details>
-        <summary>查看字体许可全文</summary>
-        <h3>HarmonyOS Sans Fonts License Agreement</h3>
-        <pre>{harmonyLicense}</pre>
-        <h3>SIL Open Font License 1.1 — JetBrains Mono</h3>
-        <pre>{jetbrainsLicense}</pre>
-      </details>
+      <Collapsible>
+        <CollapsibleTrigger tone="primary">
+          查看字体许可全文
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <h3>HarmonyOS Sans Fonts License Agreement</h3>
+          <pre>{harmonyLicense}</pre>
+          <h3>SIL Open Font License 1.1 — JetBrains Mono</h3>
+          <pre>{jetbrainsLicense}</pre>
+        </CollapsibleContent>
+      </Collapsible>
     </section>
   );
 }
@@ -236,18 +245,23 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
           />
 
           {status === "loading" ? (
-            <p className="settings-status" role="status">
+            <Alert variant="status" size="inline" role="status">
               正在加载系统字体…
-            </p>
+            </Alert>
           ) : null}
 
           {status === "error" ? (
-            <div className="settings-error" role="alert">
+            <Alert variant="destructive" role="alert" className="my-2.5">
               <span>{error ?? "无法读取系统字体列表。"}</span>
-              <button type="button" className="link-button" onClick={retryFonts}>
+              <Button
+                type="button"
+                variant="link"
+                size="inline"
+                onClick={retryFonts}
+              >
                 重试
-              </button>
-            </div>
+              </Button>
+            </Alert>
           ) : null}
         </div>
       ),
@@ -275,9 +289,9 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       content: updateSnapshot ? (
         <UpdatePanel update={update} />
       ) : (
-        <p className="settings-status" role="status">
+        <Alert variant="status" size="inline" role="status">
           正在读取更新状态…
-        </p>
+        </Alert>
       ),
     });
   }
@@ -305,29 +319,31 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       >
         <div className="settings-header dialog-pinned">
           <DialogTitle>设置</DialogTitle>
-          <button
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon"
             aria-label="关闭设置"
             onClick={onClose}
           >
             <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
 
         <DialogBody ref={bodyRef}>
           {notice ? (
-            <div className="settings-notice" role="status">
+            <Alert variant="notice" role="status" className="my-2.5">
               <span>{notice}</span>
-              <button
+              <Button
                 type="button"
-                className="icon-button"
+                variant="ghost"
+                size="icon"
                 aria-label="关闭提示"
                 onClick={clearNotice}
               >
                 <X size={16} strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            </div>
+              </Button>
+            </Alert>
           ) : null}
 
           <Tabs
@@ -342,9 +358,9 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
         <div className="settings-footer dialog-pinned">
           <p className="settings-footer-hint">更改即时生效</p>
           {activeTab === "appearance" ? (
-            <button type="button" className="button" onClick={reset}>
+            <Button type="button" onClick={reset}>
               恢复默认
-            </button>
+            </Button>
           ) : null}
         </div>
       </DialogContent>

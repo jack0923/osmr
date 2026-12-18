@@ -7,11 +7,39 @@ const INDEX_CSS = join(ROOT, "src", "styles", "index.css");
 const THEME_CSS = join(ROOT, "src", "styles", "ui-theme.css");
 const APP_CSS = join(ROOT, "src", "styles", "app.css");
 const MAIN_TSX = join(ROOT, "src", "main.tsx");
+const ALERT_TSX = join(ROOT, "src", "components", "ui", "alert.tsx");
+const TEXTAREA_TSX = join(ROOT, "src", "components", "ui", "textarea.tsx");
+const BUTTON_TSX = join(ROOT, "src", "components", "ui", "button.tsx");
+const SELECT_TSX = join(ROOT, "src", "components", "ui", "select.tsx");
+const COLLAPSIBLE_TSX = join(
+  ROOT,
+  "src",
+  "components",
+  "ui",
+  "collapsible.tsx",
+);
+const POPOVER_TSX = join(ROOT, "src", "components", "ui", "popover.tsx");
+const COMMAND_TSX = join(ROOT, "src", "components", "ui", "command.tsx");
+const TOGGLE_TSX = join(ROOT, "src", "components", "ui", "toggle.tsx");
+const TOGGLE_GROUP_TSX = join(ROOT, "src", "components", "ui", "toggle-group.tsx");
+const BADGE_TSX = join(ROOT, "src", "components", "ui", "badge.tsx");
+const TABS_TSX = join(ROOT, "src", "components", "ui", "tabs.tsx");
 
 const indexCss = readFileSync(INDEX_CSS, "utf8");
 const themeCss = readFileSync(THEME_CSS, "utf8");
 const appCss = readFileSync(APP_CSS, "utf8");
 const mainTsx = readFileSync(MAIN_TSX, "utf8");
+const alertTsx = readFileSync(ALERT_TSX, "utf8");
+const textareaTsx = readFileSync(TEXTAREA_TSX, "utf8");
+const buttonTsx = readFileSync(BUTTON_TSX, "utf8");
+const selectTsx = readFileSync(SELECT_TSX, "utf8");
+const collapsibleTsx = readFileSync(COLLAPSIBLE_TSX, "utf8");
+const popoverTsx = readFileSync(POPOVER_TSX, "utf8");
+const commandTsx = readFileSync(COMMAND_TSX, "utf8");
+const toggleTsx = readFileSync(TOGGLE_TSX, "utf8");
+const toggleGroupTsx = readFileSync(TOGGLE_GROUP_TSX, "utf8");
+const badgeTsx = readFileSync(BADGE_TSX, "utf8");
+const tabsTsx = readFileSync(TABS_TSX, "utf8");
 
 function findBlock(source: string, opener: RegExp): string {
   const match = opener.exec(source);
@@ -172,6 +200,121 @@ describe("ui theme mapping", () => {
     );
     expect(themeCss).toContain("var(--motion-fast)");
     expect(themeCss).toContain("var(--motion-normal)");
+  });
+
+  it("defines Alert semantic variants, Textarea tokens and complete Button variants", () => {
+    expect(alertTsx).toContain('data-slot="alert"');
+    for (const variant of ["default", "destructive", "notice", "status"]) {
+      expect(alertTsx).toContain(`${variant}:`);
+    }
+    expect(alertTsx).toContain("bg-destructive-soft");
+    expect(alertTsx).toContain("text-destructive");
+    expect(alertTsx).toContain("bg-notice-soft");
+    expect(alertTsx).toContain("text-notice");
+    expect(alertTsx).toContain("text-text-muted");
+    expect(alertTsx).toContain("AlertTitle");
+    expect(alertTsx).toContain("AlertDescription");
+
+    expect(textareaTsx).toContain('data-slot="textarea"');
+    expect(themeCss).toMatch(/--textarea-min-height\s*:\s*64px/);
+    expect(themeCss).toContain("@utility textarea-chat");
+    expect(textareaTsx).toContain('chat: "textarea-chat');
+
+    for (const variant of [
+      "default",
+      "primary",
+      "danger",
+      "ghost",
+      "link",
+      "path",
+      "trigger",
+      "row",
+    ]) {
+      expect(buttonTsx).toContain(`${variant}:`);
+    }
+    for (const size of ["default", "inline", "icon"]) {
+      expect(buttonTsx).toContain(`${size}:`);
+    }
+    expect(buttonTsx).toContain("icon-button-size");
+    expect(buttonTsx).toContain("control-kbd");
+    expect(themeCss).toContain("@utility type-control");
+    expect(themeCss).toContain("@utility alert-banner");
+  });
+
+  it("defines Select and Collapsible component-layer controls and token utilities", () => {
+    expect(selectTsx).toContain('data-slot="select-trigger"');
+    expect(selectTsx).toContain('data-slot="select-content"');
+    expect(selectTsx).toContain('data-slot="select-item"');
+    expect(selectTsx).toContain("SelectGroup");
+    expect(selectTsx).toContain("SelectLabel");
+    expect(selectTsx).toContain("SelectValue");
+    expect(selectTsx).toContain("data-[disabled]:text-text-muted");
+    expect(selectTsx).toContain("field-select");
+    expect(selectTsx).toContain("select-content-width");
+    expect(themeCss).toContain("@utility field-select");
+    expect(themeCss).toContain("@utility select-content-width");
+    expect(themeCss).toContain("--radix-select-trigger-width");
+
+    expect(collapsibleTsx).toContain('data-slot="collapsible-trigger"');
+    expect(collapsibleTsx).toContain('data-slot="collapsible-content"');
+    expect(collapsibleTsx).toContain("ChevronDown");
+    expect(collapsibleTsx).toContain("collapse-chevron");
+    expect(themeCss).toContain(".collapse-chevron");
+    expect(themeCss).toContain(
+      '[data-slot="collapsible-trigger"][data-state="open"] .collapse-chevron',
+    );
+  });
+
+  it("defines Popover and Command combobox primitives with token utilities", () => {
+    expect(popoverTsx).toContain('data-slot="popover-content"');
+    expect(popoverTsx).toContain("bg-popover");
+    expect(popoverTsx).toContain("text-popover-foreground");
+    expect(popoverTsx).toContain("shadow-panel");
+    expect(popoverTsx).toContain("popover-width");
+    expect(themeCss).toContain("@utility popover-width");
+    expect(themeCss).toContain("--radix-popover-trigger-width");
+
+    expect(commandTsx).toContain('data-slot="command"');
+    expect(commandTsx).toContain('data-slot="command-input"');
+    expect(commandTsx).toContain('data-slot="command-list"');
+    expect(commandTsx).toContain('data-slot="command-empty"');
+    expect(commandTsx).toContain('data-slot="command-item"');
+    expect(commandTsx).toContain("CommandGroup");
+    expect(commandTsx).toContain("data-[selected=true]:bg-primary-soft");
+    expect(commandTsx).toContain("shadow-picker-active");
+    expect(themeCss).toContain("@utility command-search");
+    expect(themeCss).toContain("@utility command-list");
+    expect(themeCss).toContain("@utility command-item");
+    expect(themeCss).toContain("@utility command-empty");
+  });
+
+  it("defines Toggle/ToggleGroup, Badge, bookmark Tabs and scan-status Alert tokens", () => {
+    expect(toggleTsx).toContain('data-slot="toggle"');
+    expect(toggleTsx).toContain("data-[state=on]:bg-primary-soft");
+    expect(toggleGroupTsx).toContain('data-slot="toggle-group"');
+    expect(toggleGroupTsx).toContain('data-slot="toggle-group-item"');
+    expect(toggleGroupTsx).toContain("segment");
+    expect(themeCss).toContain("@utility toggle-segment-size");
+    expect(themeCss).toContain("@utility toggle-size-sm");
+    expect(themeCss).toContain("@utility toggle-size-lg");
+
+    expect(badgeTsx).toContain('data-slot="badge"');
+    expect(badgeTsx).toContain("primary-outline");
+    expect(badgeTsx).toContain("notice-outline");
+    expect(badgeTsx).toContain("badge-primary-border");
+    expect(badgeTsx).toContain("badge-size-xs");
+    expect(themeCss).toContain("@utility badge-size-default");
+    expect(themeCss).toContain("@utility badge-size-sm");
+    expect(themeCss).toContain("@utility badge-size-xs");
+    expect(themeCss).toContain(".badge-dot::before");
+
+    expect(tabsTsx).toContain("bookmark");
+    expect(tabsTsx).toContain("reading-tablist");
+    expect(tabsTsx).toContain("bookmark-size");
+    expect(themeCss).toContain("@utility reading-tablist");
+
+    expect(alertTsx).toContain("alert-scan");
+    expect(themeCss).toContain("@utility alert-scan");
   });
 });
 
