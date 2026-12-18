@@ -1,17 +1,57 @@
 import * as React from "react";
-import * as ContextMenuPrimitive from "@radix-ui/react-context-menu";
-import { Check, ChevronRight, Circle } from "lucide-react";
+import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
+import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const ContextMenu = ContextMenuPrimitive.Root;
-const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
-const ContextMenuGroup = ContextMenuPrimitive.Group;
-const ContextMenuPortal = ContextMenuPrimitive.Portal;
-const ContextMenuSub = ContextMenuPrimitive.Sub;
-const ContextMenuRadioGroup = ContextMenuPrimitive.RadioGroup;
+function ContextMenu({
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
+  return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />;
+}
+
+function ContextMenuTrigger({
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.Trigger>) {
+  return (
+    <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />
+  );
+}
+
+function ContextMenuGroup({
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.Group>) {
+  return (
+    <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />
+  );
+}
+
+function ContextMenuPortal({
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.Portal>) {
+  return (
+    <ContextMenuPrimitive.Portal data-slot="context-menu-portal" {...props} />
+  );
+}
+
+function ContextMenuSub({
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.Sub>) {
+  return <ContextMenuPrimitive.Sub data-slot="context-menu-sub" {...props} />;
+}
+
+function ContextMenuRadioGroup({
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.RadioGroup>) {
+  return (
+    <ContextMenuPrimitive.RadioGroup
+      data-slot="context-menu-radio-group"
+      {...props}
+    />
+  );
+}
 
 const contextMenuContentClass =
-  "z-60 menu-min-width menu-padding rounded-menu border border-line-strong bg-surface-raised text-text shadow-panel animate-menu-in outline-none";
+  "z-60 min-w-37 rounded-menu border border-line-strong bg-surface-raised p-1 text-menu leading-menu text-text shadow-panel outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2";
 
 function ContextMenuSubTrigger({
   className,
@@ -26,13 +66,13 @@ function ContextMenuSubTrigger({
       data-slot="context-menu-sub-trigger"
       data-inset={inset ? "" : undefined}
       className={cn(
-        "flex items-center gap-1.5 menu-item-radius px-2.5 py-1.5 text-menu leading-menu text-text outline-none cursor-pointer select-none data-[highlighted]:bg-secondary data-[disabled]:text-text-muted data-[disabled]:cursor-default data-[inset]:pl-8",
+        "flex cursor-pointer items-center gap-1.5 rounded-icon px-2.5 py-1.5 text-menu leading-menu text-text outline-none select-none data-[highlighted]:bg-secondary data-[disabled]:cursor-default data-[disabled]:text-text-muted data-[inset]:pl-8",
         className,
       )}
       {...props}
     >
       {children}
-      <ChevronRight className="ml-auto size-4" aria-hidden="true" />
+      <ChevronRightIcon className="ml-auto size-4" aria-hidden="true" />
     </ContextMenuPrimitive.SubTrigger>
   );
 }
@@ -55,11 +95,13 @@ function ContextMenuContent({
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   return (
-    <ContextMenuPrimitive.Content
-      data-slot="context-menu-content"
-      className={cn(contextMenuContentClass, className)}
-      {...props}
-    />
+    <ContextMenuPrimitive.Portal>
+      <ContextMenuPrimitive.Content
+        data-slot="context-menu-content"
+        className={cn(contextMenuContentClass, className)}
+        {...props}
+      />
+    </ContextMenuPrimitive.Portal>
   );
 }
 
@@ -78,7 +120,7 @@ function ContextMenuItem({
       data-inset={inset ? "" : undefined}
       data-variant={variant}
       className={cn(
-        "flex items-center gap-1.5 menu-item-radius px-2.5 py-1.5 text-menu leading-menu text-text outline-none cursor-pointer select-none data-[highlighted]:bg-secondary data-[disabled]:text-text-muted data-[disabled]:cursor-default data-[inset]:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:data-[highlighted]:bg-destructive-soft",
+        "flex cursor-pointer items-center gap-1.5 rounded-icon px-2.5 py-1.5 text-menu leading-menu text-text outline-none select-none data-[highlighted]:bg-secondary data-[disabled]:cursor-default data-[disabled]:text-text-muted data-[inset]:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:data-[highlighted]:bg-destructive-soft",
         className,
       )}
       {...props}
@@ -96,7 +138,7 @@ function ContextMenuCheckboxItem({
     <ContextMenuPrimitive.CheckboxItem
       data-slot="context-menu-checkbox-item"
       className={cn(
-        "relative flex items-center gap-1.5 menu-item-radius py-1.5 pl-8 pr-2.5 text-menu leading-menu text-text outline-none cursor-pointer select-none data-[highlighted]:bg-secondary data-[disabled]:text-text-muted data-[disabled]:cursor-default",
+        "relative flex cursor-pointer items-center gap-1.5 rounded-icon py-1.5 pr-2.5 pl-8 text-menu leading-menu text-text outline-none select-none data-[highlighted]:bg-secondary data-[disabled]:cursor-default data-[disabled]:text-text-muted",
         className,
       )}
       checked={checked}
@@ -104,7 +146,7 @@ function ContextMenuCheckboxItem({
     >
       <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
         <ContextMenuPrimitive.ItemIndicator>
-          <Check className="size-4" aria-hidden="true" />
+          <CheckIcon className="size-4" aria-hidden="true" />
         </ContextMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -121,14 +163,14 @@ function ContextMenuRadioItem({
     <ContextMenuPrimitive.RadioItem
       data-slot="context-menu-radio-item"
       className={cn(
-        "relative flex items-center gap-1.5 menu-item-radius py-1.5 pl-8 pr-2.5 text-menu leading-menu text-text outline-none cursor-pointer select-none data-[highlighted]:bg-secondary data-[disabled]:text-text-muted data-[disabled]:cursor-default",
+        "relative flex cursor-pointer items-center gap-1.5 rounded-icon py-1.5 pr-2.5 pl-8 text-menu leading-menu text-text outline-none select-none data-[highlighted]:bg-secondary data-[disabled]:cursor-default data-[disabled]:text-text-muted",
         className,
       )}
       {...props}
     >
       <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
         <ContextMenuPrimitive.ItemIndicator>
-          <Circle className="size-2 fill-current" aria-hidden="true" />
+          <CircleIcon className="size-2 fill-current" aria-hidden="true" />
         </ContextMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -163,7 +205,7 @@ function ContextMenuSeparator({
   return (
     <ContextMenuPrimitive.Separator
       data-slot="context-menu-separator"
-      className={cn("my-1 h-px bg-border", className)}
+      className={cn("-mx-1 my-1 h-px bg-border", className)}
       {...props}
     />
   );
@@ -176,7 +218,10 @@ function ContextMenuShortcut({
   return (
     <span
       data-slot="context-menu-shortcut"
-      className={cn("ml-auto text-label tracking-widest text-text-muted", className)}
+      className={cn(
+        "ml-auto text-label tracking-widest text-text-muted",
+        className,
+      )}
       {...props}
     />
   );

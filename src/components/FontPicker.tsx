@@ -8,6 +8,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  Field,
+  FieldLabel,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -73,16 +75,15 @@ export function FontPicker({
   };
 
   return (
-    <div className="font-picker">
-      <span className="font-picker-label" id={`${label}-label`}>
-        {label}
-      </span>
+    <Field className="my-4 gap-1.5">
+      <FieldLabel id={`${label}-label`}>{label}</FieldLabel>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant="trigger"
-            size="trigger"
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-8 w-full justify-between py-1.5 text-left font-normal"
             aria-label={label}
             aria-expanded={open}
           >
@@ -97,8 +98,8 @@ export function FontPicker({
                 不含中文
               </Badge>
             ) : null}
-            <span className="font-picker-chevron" aria-hidden="true">
-              <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" />
+            <span className="ml-auto text-text-muted" aria-hidden="true">
+              <ChevronDown className="size-3" />
             </span>
           </Button>
         </PopoverTrigger>
@@ -149,6 +150,8 @@ export function FontPicker({
           </Command>
         </PopoverContent>
       </Popover>
-    </div>
+    </Field>
   );
 }
+
+export default FontPicker;

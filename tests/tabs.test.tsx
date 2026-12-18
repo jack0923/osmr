@@ -146,7 +146,7 @@ describe("tabs component", () => {
     );
 
     const second = screen.getByRole("tab", { name: "第二组，有新版本就绪" });
-    const dot = second.querySelector(".tabs-badge");
+    const dot = second.querySelector('[data-slot="tabs-badge"]');
     expect(dot).not.toBeNull();
     expect(dot).toHaveAttribute("aria-hidden", "true");
 

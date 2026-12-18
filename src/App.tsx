@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { LoaderCircle, X } from "lucide-react";
+import { XIcon } from "lucide-react";
 import {
   acknowledgeCloseRequest,
   resolveOpenPath,
@@ -21,6 +21,12 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  Kbd,
+  Spinner,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from "@/components/ui";
 import { DocumentView } from "./components/DocumentView";
 import { EmptyState } from "./components/EmptyState";
@@ -746,16 +752,17 @@ export function App() {
         title="打开工作区或文件开始阅读"
         description="选择一个本地文件夹或文件，或连接远程服务器。扫描与渲染在应用内完成，不上传任何内容。"
         action={
-          <div className="empty-action-row">
+          <div className="flex flex-wrap justify-center gap-2.5">
             <Button
               type="button"
-              variant="primary"
+              variant="default"
               onClick={() => setPickerOpen(true)}
             >
               打开工作区
             </Button>
             <Button
               type="button"
+              variant="outline"
               onClick={() => void handleOpenFileDialog()}
             >
               打开文件
@@ -805,6 +812,7 @@ export function App() {
         action={
           <Button
             type="button"
+            variant="outline"
             onClick={() => setPickerOpen(true)}
           >
             重新选择工作区
@@ -821,6 +829,7 @@ export function App() {
         action={
           <Button
             type="button"
+            variant="outline"
             onClick={() => void workspace.cancel()}
           >
             取消扫描
@@ -837,6 +846,7 @@ export function App() {
         action={
           <Button
             type="button"
+            variant="outline"
             onClick={() => void workspace.refresh()}
           >
             刷新
@@ -855,22 +865,32 @@ export function App() {
   }
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
+    <TooltipProvider>
+    <div className="flex h-screen flex-col bg-background">
+      <header className="flex flex-none items-center justify-between gap-5 border-b border-border bg-background px-4 py-2.5 max-[760px]:flex-wrap">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className="grid size-9 flex-none place-items-center rounded-xs bg-primary font-mono text-xs font-bold tracking-tight text-primary-foreground"
+            aria-hidden="true"
+          >
             M↓
           </span>
-          <div className="brand-text">
-            <div className="brand-name">OpenSpecMarkdownReader</div>
-            <p title={workspace.workspace?.displayPath}>
+          <div className="min-w-0">
+            <div className="text-base font-semibold tracking-widest uppercase">
+              OpenSpecMarkdownReader
+            </div>
+            <p
+              className="mt-px mb-0 max-w-80 overflow-hidden text-ellipsis whitespace-nowrap text-label text-text-muted"
+              title={workspace.workspace?.displayPath}
+              dir="rtl"
+            >
               {workspace.workspace
                 ? workspace.workspace.displayPath
                 : "本地 Markdown 阅读与编辑"}
             </p>
           </div>
         </div>
-        <div className="header-actions">
+        <div className="flex flex-none items-center gap-2">
           <Button
             type="button"
             variant="ghost"
@@ -880,17 +900,23 @@ export function App() {
             设置
           </Button>
           {hasDocument ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => (find.isOpen ? find.close() : find.open())}
-              title="文档内查找（Ctrl+F）"
-            >
-              查找 <kbd>Ctrl+F</kbd>
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => (find.isOpen ? find.close() : find.open())}
+                  aria-label="文档内查找（Ctrl+F）"
+                >
+                  查找 <Kbd>Ctrl+F</Kbd>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>文档内查找（Ctrl+F）</TooltipContent>
+            </Tooltip>
           ) : null}
           <Button
             type="button"
+            variant="outline"
             onClick={() => setPickerOpen(true)}
           >
             打开工作区
@@ -898,6 +924,7 @@ export function App() {
           {workspace.workspace && !workspace.workspace.singleFile ? (
             <Button
               type="button"
+              variant="outline"
               onClick={() => void workspace.refresh()}
               disabled={workspace.isScanning}
             >
@@ -908,57 +935,80 @@ export function App() {
       </header>
 
       {displayedError ? (
-        <Alert variant="destructive" size="banner" role="alert">
+        <Alert
+          variant="destructive"
+          role="alert"
+          className="flex-none rounded-none border-x-0 border-t-0 px-4 py-2"
+        >
           <span>{displayedError}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={dismissErrors}
-            aria-label="关闭错误提示"
-          >
-            <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={dismissErrors}
+                aria-label="关闭错误提示"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>关闭错误提示</TooltipContent>
+          </Tooltip>
         </Alert>
       ) : null}
 
       {appearance.notice ? (
-        <Alert variant="notice" size="banner" role="status">
+        <Alert
+          variant="notice"
+          role="status"
+          className="flex-none rounded-none border-x-0 border-t-0 px-4 py-2"
+        >
           <span>{appearance.notice}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={appearance.clearNotice}
-            aria-label="关闭字体提示"
-          >
-            <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={appearance.clearNotice}
+                aria-label="关闭字体提示"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>关闭字体提示</TooltipContent>
+          </Tooltip>
         </Alert>
       ) : null}
 
-      <div className="app-body">
-        <aside className="sidebar" aria-label="工作区">
-          <div className="sidebar-header">
+      <div className="flex min-h-0 flex-1">
+        <aside
+          className="flex w-75 flex-none flex-col border-r border-border bg-secondary min-h-0 max-[980px]:w-62.5 max-[760px]:w-52.5"
+          aria-label="工作区"
+        >
+          <div className="flex flex-none items-center justify-between px-3.5 pt-3 pb-2 text-xs font-semibold tracking-widest text-text-muted uppercase">
             <span>文档</span>
-            <span className="sidebar-count" title="Markdown 文件总数">
+            <span
+              className="rounded-full border border-line-strong bg-card px-2 py-0.5 font-mono text-xs tracking-normal text-text-soft"
+              title="Markdown 文件总数"
+            >
               {workspace.fileCount}
             </span>
           </div>
 
           {workspace.isScanning ? (
-            <Alert variant="status" size="scan" role="status">
-              <LoaderCircle
-                className="spinner"
-                size={16}
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+            <Alert
+              variant="default"
+              role="status"
+              className="mx-3 mb-2 items-center justify-start gap-1.5 rounded-control border-primary/20 bg-primary-soft px-2.5 py-1.5 text-primary-strong"
+            >
+              <Spinner aria-hidden="true" className="size-4" />
               <span>扫描中… 已发现 {workspace.progress.filesFound} 个文件</span>
               <Button
                 type="button"
                 variant="link"
-                size="inline"
+                size="xs"
                 onClick={() => void workspace.cancel()}
               >
                 取消
@@ -967,12 +1017,12 @@ export function App() {
           ) : null}
 
           {workspace.warnings.length > 0 ? (
-            <Collapsible className="scan-warnings">
+            <Collapsible className="mx-3 mb-2 rounded-control border border-notice/25 bg-notice-soft px-2.5 py-1.5 text-label text-notice">
               <CollapsibleTrigger variant="strong">
                 {workspace.warnings.length} 个目录无法访问
               </CollapsibleTrigger>
               <CollapsibleContent>
-                <ul>
+                <ul className="mt-1.5 mb-0 max-h-30 list-disc overflow-auto pl-4 text-text-soft">
                   {workspace.warnings.slice(0, 50).map((warning, index) => (
                     <li key={`${warning.path}-${index}`}>
                       {warning.path || "（未知路径）"}：{warningReason(warning.reason)}
@@ -991,7 +1041,7 @@ export function App() {
               onSelect={handleSelectFile}
             />
           ) : (
-            <div className="sidebar-empty">
+            <div className="px-4 py-5 text-form leading-dialog text-text-muted">
               {workspace.workspace
                 ? workspace.isScanning
                   ? "正在扫描…"
@@ -1001,11 +1051,11 @@ export function App() {
           )}
 
           {workspace.workspace?.singleFile ? (
-            <div className="sidebar-single-file">
+            <div className="mt-auto flex-none border-t border-border px-3.5 py-3">
               <Button
                 type="button"
                 variant="ghost"
-                className="sidebar-folder-button"
+                className="w-full justify-start"
                 onClick={() => {
                   const root = workspace.workspace?.rootPath;
                   if (root) void runLocalOpen(root);
@@ -1017,7 +1067,10 @@ export function App() {
           ) : null}
         </aside>
 
-        <main className="content" aria-busy={documentState.loading}>
+        <main
+          className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+          aria-busy={documentState.loading}
+        >
           {find.isOpen && hasDocument ? (
             <FindBar
               query={find.query}
@@ -1090,6 +1143,7 @@ export function App() {
 
       <ToastHost />
     </div>
+    </TooltipProvider>
   );
 }
 

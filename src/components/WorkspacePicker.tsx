@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronLeft,
-  Folder,
-  LoaderCircle,
-  Lock,
-  Pencil,
-  Plus,
-  Server,
-  Trash2,
-  X,
+  ChevronLeftIcon,
+  FolderIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  ServerIcon,
+  Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import {
   Alert,
@@ -22,14 +21,29 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
   Input,
-  Label,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Spinner,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@/components/ui";
 import * as commands from "../api/commands";
 import { subscribeRemoteOpenStages } from "../api/events";
@@ -536,459 +550,518 @@ export function WorkspacePicker({
       : busy === "test"
         ? "正在检测连接…"
         : busy === "save"
-        ? "正在保存连接…"
-        : busy === "delete"
-          ? "正在删除连接…"
-          : stage
-            ? STAGE_LABEL[stage]
-            : busy === "open"
-              ? "正在连接…"
-              : null;
+          ? "正在保存连接…"
+          : busy === "delete"
+            ? "正在删除连接…"
+            : stage
+              ? STAGE_LABEL[stage]
+              : busy === "open"
+                ? "正在连接…"
+                : null;
 
   return (
     <>
-    <Dialog
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <DialogContent
-        size="picker"
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onPointerDownOutside={(event) => event.preventDefault()}
-        onInteractOutside={(event) => event.preventDefault()}
+      <Dialog
+        open
+        onOpenChange={(next) => {
+          if (!next) onClose();
+        }}
       >
-        <div className="picker-header dialog-pinned">
-          <div className="picker-title-group">
-            {view === "remote" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="返回最近使用"
-                onClick={() => setView("recent")}
-              >
-                <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
-              </Button>
-            ) : null}
-            <DialogTitle>
-              {view === "remote" ? "打开远程文件夹" : "打开工作区"}
-            </DialogTitle>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="关闭工作区选择器"
-            onClick={onClose}
-          >
-            <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </Button>
-        </div>
-
-        <DialogBody className="picker-body">
-        {view === "recent" ? (
-          <>
-            {recent.length === 0 ? (
-              <p className="picker-welcome">
-                还没有打开过工作区。选择一个本地文件夹、打开文件，或连接远程服务器开始阅读。
-              </p>
-            ) : (
-              <>
-                <p className="picker-section-title">最近使用</p>
-                <ul className="picker-recent-list">
-                  {recent.map((entry, index) => {
-                    const remote = isRemoteEntry(entry);
-                    const rowError =
-                      recentError?.key === entry.key ? recentError.message : null;
-                    return (
-                      <li
-                        key={entry.key}
-                        className="picker-recent-item"
-                        data-active={index === activeIndex ? "true" : undefined}
-                      >
-                        <Button
-                          type="button"
-                          ref={(element) => {
-                            if (element) rowRefs.current.set(entry.key, element);
-                            else rowRefs.current.delete(entry.key);
-                          }}
-                          variant="row"
-                          size="row"
-                          disabled={
-                            (!entry.available && !remote) ||
-                            recentBusyKey !== null
-                          }
-                          title={entry.displayPath}
-                          onFocus={() => setActiveIndex(index)}
-                          onClick={() => activateRecent(entry)}
-                        >
-                          <span className="picker-row-icon" aria-hidden="true">
-                            {remote ? (
-                              <Server size={16} strokeWidth={1.5} />
-                            ) : (
-                              <Folder size={16} strokeWidth={1.5} />
-                            )}
-                          </span>
-                          <span className="picker-row-text">
-                            <span className="picker-row-name">{entry.displayPath}</span>
-                            <span className="picker-row-meta">
-                              {!entry.available
-                                ? remote
-                                  ? "连接不可用 · 点击重试"
-                                  : "路径已不在"
-                                : recentBusyKey === entry.key
-                                  ? "正在连接…"
-                                  : formatLastOpened(entry.lastOpenedAt)}
-                            </span>
-                            {rowError ? (
-                              <Alert
-                                asChild
-                                variant="destructive"
-                                size="inline"
-                                role="alert"
-                              >
-                                <span>{rowError}</span>
-                              </Alert>
-                            ) : null}
-                          </span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="picker-row-remove"
-                          aria-label={`移除最近记录：${entry.displayPath}`}
-                          onClick={() => onRemoveRecent(entry.key)}
-                        >
-                          <X size={14} strokeWidth={1.5} aria-hidden="true" />
-                        </Button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-
-          </>
-        ) : (
-          <>
-            <p className="picker-section-title">连接</p>
-
-            {connectionsLoading ? (
-              <Alert
-                variant="status"
-                size="inline"
-                role="status"
-                className="gap-1.5"
-              >
-                <LoaderCircle className="spinner" size={14} strokeWidth={1.5} aria-hidden="true" />
-                正在读取连接…
-              </Alert>
-            ) : null}
-
-            {connectionsError ? (
-              <Alert variant="destructive" role="alert">
-                <span>{connectionsError}</span>
+        <DialogContent
+          size="picker"
+          showCloseButton={false}
+          onEscapeKeyDown={(event) => event.preventDefault()}
+          onPointerDownOutside={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
+        >
+          <DialogHeader className="mb-0 flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-1">
+              {view === "remote" ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="返回最近使用"
+                      onClick={() => setView("recent")}
+                    >
+                      <ChevronLeftIcon aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>返回最近使用</TooltipContent>
+                </Tooltip>
+              ) : null}
+              <DialogTitle>
+                {view === "remote" ? "打开远程文件夹" : "打开工作区"}
+              </DialogTitle>
+            </div>
+            <Tooltip>
+              <TooltipTrigger asChild>
                 <Button
                   type="button"
-                  variant="link"
-                  size="inline"
-                  onClick={() => void loadConnections()}
+                  variant="ghost"
+                  size="icon"
+                  aria-label="关闭工作区选择器"
+                  onClick={onClose}
                 >
-                  重试
+                  <XIcon aria-hidden="true" />
                 </Button>
-              </Alert>
-            ) : null}
+              </TooltipTrigger>
+              <TooltipContent>关闭工作区选择器</TooltipContent>
+            </Tooltip>
+          </DialogHeader>
 
-            {!connectionsLoading && !connectionsError && connections.length === 0 ? (
-              <p className="picker-hint">还没有连接。新建一个连接开始。</p>
-            ) : null}
+          <DialogBody>
+            <div className="flex flex-col gap-2.5 pr-1">
+              {view === "recent" ? (
+                <>
+                  {recent.length === 0 ? (
+                    <p className="m-0 text-form leading-dialog text-text-soft">
+                      还没有打开过工作区。选择一个本地文件夹、打开文件，或连接远程服务器开始阅读。
+                    </p>
+                  ) : (
+                    <>
+                      <p className="m-0 text-label text-text-muted">最近使用</p>
+                      <ItemGroup className="m-0 flex list-none flex-col gap-0.5 p-0">
+                        {recent.map((entry, index) => {
+                          const remote = isRemoteEntry(entry);
+                          const rowError =
+                            recentError?.key === entry.key ? recentError.message : null;
+                          const meta = !entry.available
+                            ? remote
+                              ? "连接不可用 · 点击重试"
+                              : "路径已不在"
+                            : recentBusyKey === entry.key
+                              ? "正在连接…"
+                              : formatLastOpened(entry.lastOpenedAt);
+                          return (
+                            <Item
+                              key={entry.key}
+                              variant="default"
+                              size="sm"
+                              className="group/item gap-0.5 rounded-control border-0 bg-transparent p-0.5 hover:bg-secondary"
+                              data-active={index === activeIndex ? "true" : undefined}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      ref={(element) => {
+                                        if (element) rowRefs.current.set(entry.key, element);
+                                        else rowRefs.current.delete(entry.key);
+                                      }}
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-auto min-h-0 w-full justify-start gap-2 rounded-control p-1.5 text-left font-normal whitespace-normal hover:bg-transparent"
+                                      disabled={
+                                        (!entry.available && !remote) ||
+                                        recentBusyKey !== null
+                                      }
+                                      onFocus={() => setActiveIndex(index)}
+                                      onClick={() => activateRecent(entry)}
+                                    >
+                                      <ItemMedia
+                                        variant="icon"
+                                        className="size-6 border-0 bg-transparent text-text-muted"
+                                      >
+                                        {remote ? (
+                                          <ServerIcon aria-hidden="true" />
+                                        ) : (
+                                          <FolderIcon aria-hidden="true" />
+                                        )}
+                                      </ItemMedia>
+                                      <ItemContent className="min-w-0 gap-0.5 text-left">
+                                        <ItemTitle className="max-w-full truncate text-control font-normal text-text">
+                                          {entry.displayPath}
+                                        </ItemTitle>
+                                        <ItemDescription className="truncate text-label text-text-muted">
+                                          {meta}
+                                        </ItemDescription>
+                                      </ItemContent>
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>{entry.displayPath}</TooltipContent>
+                                </Tooltip>
+                                {rowError ? (
+                                  <FieldError className="px-2 pb-1 text-label">
+                                    {rowError}
+                                  </FieldError>
+                                ) : null}
+                              </div>
+                              <ItemActions className="gap-0.5">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      className="opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100"
+                                      aria-label={`移除最近记录：${entry.displayPath}`}
+                                      onClick={() => onRemoveRecent(entry.key)}
+                                    >
+                                      <XIcon aria-hidden="true" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    移除最近记录：{entry.displayPath}
+                                  </TooltipContent>
+                                </Tooltip>
+                              </ItemActions>
+                            </Item>
+                          );
+                        })}
+                      </ItemGroup>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="m-0 text-label text-text-muted">连接</p>
 
-            {connections.length > 0 ? (
-              <ul className="picker-connections">
-                {connections.map((connection) => {
-                  const label = connectionLabel(connection);
-                  return (
-                    <li
-                      key={connection.id}
-                      className="picker-connection-item"
-                      data-selected={
-                        selectedId === connection.id ? "true" : undefined
-                      }
+                  {connectionsLoading ? (
+                    <Alert
+                      variant="default"
+                      role="status"
+                      className="items-center gap-1.5 border-0 bg-transparent px-0 py-0 text-text-soft"
                     >
-                      <Button
-                        type="button"
-                        variant="row"
-                        size="row"
-                        aria-pressed={selectedId === connection.id}
-                        onClick={() => setSelectedId(connection.id)}
-                      >
-                        <Server size={16} strokeWidth={1.5} aria-hidden="true" />
-                        <span className="picker-connection-text">
-                          <span className="picker-connection-name">{label}</span>
-                          <span className="picker-connection-meta">
-                            {connection.user}@{connection.host}
-                            {connection.port !== 22 ? `:${connection.port}` : ""}
-                            {connection.hostKeyFingerprint ? " · 指纹已锁定" : " · 首次连接需确认指纹"}
-                          </span>
-                        </span>
-                        {connection.hostKeyFingerprint ? (
-                          <Lock
-                            className="picker-lock"
-                            size={13}
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`编辑连接：${label}`}
-                        onClick={() => beginEdit(connection)}
-                      >
-                        <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`删除连接：${label}`}
-                        onClick={() => {
-                          setPendingDelete(connection);
-                          setFingerprint(null);
-                          setForm(null);
-                          setInlineError(null);
-                        }}
-                      >
-                        <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
+                      <Spinner aria-hidden="true" className="size-3.5" />
+                      正在读取连接…
+                    </Alert>
+                  ) : null}
 
-            {!form ? (
+                  {connectionsError ? (
+                    <Alert variant="destructive" role="alert">
+                      <span>{connectionsError}</span>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="xs"
+                        onClick={() => void loadConnections()}
+                      >
+                        重试
+                      </Button>
+                    </Alert>
+                  ) : null}
+
+                  {!connectionsLoading && !connectionsError && connections.length === 0 ? (
+                    <p className="m-0 text-form leading-dialog text-text-soft">
+                      还没有连接。新建一个连接开始。
+                    </p>
+                  ) : null}
+
+                  {connections.length > 0 ? (
+                    <ItemGroup className="m-0 flex list-none flex-col gap-0.5 p-0">
+                      {connections.map((connection) => {
+                        const label = connectionLabel(connection);
+                        return (
+                          <Item
+                            key={connection.id}
+                            variant="default"
+                            size="sm"
+                            className="gap-0.5 rounded-control border-0 bg-transparent p-0.5 hover:bg-secondary data-[selected=true]:bg-primary-soft"
+                            data-selected={
+                              selectedId === connection.id ? "true" : undefined
+                            }
+                          >
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-auto min-h-0 flex-1 justify-start gap-2 rounded-control p-1.5 text-left font-normal whitespace-normal hover:bg-transparent"
+                              aria-pressed={selectedId === connection.id}
+                              onClick={() => setSelectedId(connection.id)}
+                            >
+                              <ItemMedia
+                                variant="icon"
+                                className="size-6 border-0 bg-transparent text-text-muted"
+                              >
+                                <ServerIcon aria-hidden="true" />
+                              </ItemMedia>
+                              <ItemContent className="min-w-0 gap-0.5 text-left">
+                                <ItemTitle className="max-w-full truncate text-control font-normal text-text">
+                                  {label}
+                                </ItemTitle>
+                                <ItemDescription className="truncate text-label text-text-muted">
+                                  {connection.user}@{connection.host}
+                                  {connection.port !== 22 ? `:${connection.port}` : ""}
+                                  {connection.hostKeyFingerprint
+                                    ? " · 指纹已锁定"
+                                    : " · 首次连接需确认指纹"}
+                                </ItemDescription>
+                              </ItemContent>
+                              {connection.hostKeyFingerprint ? (
+                                <LockIcon
+                                  className="size-3.5 shrink-0 text-text-muted"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
+                            </Button>
+                            <ItemActions className="gap-0.5">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`编辑连接：${label}`}
+                                    onClick={() => beginEdit(connection)}
+                                  >
+                                    <PencilIcon aria-hidden="true" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>编辑连接：{label}</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`删除连接：${label}`}
+                                    onClick={() => {
+                                      setPendingDelete(connection);
+                                      setFingerprint(null);
+                                      setForm(null);
+                                      setInlineError(null);
+                                    }}
+                                  >
+                                    <Trash2Icon aria-hidden="true" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>删除连接：{label}</TooltipContent>
+                              </Tooltip>
+                            </ItemActions>
+                          </Item>
+                        );
+                      })}
+                    </ItemGroup>
+                  ) : null}
+
+                  {!form ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="xs"
+                      className="self-start"
+                      onClick={beginCreate}
+                    >
+                      <PlusIcon aria-hidden="true" /> 新建连接
+                    </Button>
+                  ) : (
+                    <div
+                      className="flex flex-col gap-2 rounded-control border border-border bg-secondary p-2.5"
+                      aria-label={form.id ? "编辑连接" : "新建连接"}
+                    >
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Field className="min-w-0 gap-1">
+                          <FieldLabel htmlFor="picker-name">名称（可选）</FieldLabel>
+                          <Input
+                            id="picker-name"
+                            value={form.name}
+                            onChange={(event) => updateForm({ name: event.target.value })}
+                            placeholder="build-01"
+                          />
+                        </Field>
+                        <Field className="min-w-0 gap-1">
+                          <FieldLabel htmlFor="picker-host">主机</FieldLabel>
+                          <Input
+                            id="picker-host"
+                            value={form.host}
+                            onChange={(event) => updateForm({ host: event.target.value })}
+                            placeholder="192.168.1.10"
+                            spellCheck={false}
+                          />
+                        </Field>
+                        <Field className="max-w-24 min-w-0 gap-1">
+                          <FieldLabel htmlFor="picker-port">端口</FieldLabel>
+                          <Input
+                            id="picker-port"
+                            value={form.port}
+                            onChange={(event) => updateForm({ port: event.target.value })}
+                            inputMode="numeric"
+                          />
+                        </Field>
+                        <Field className="min-w-0 gap-1">
+                          <FieldLabel htmlFor="picker-user">用户名</FieldLabel>
+                          <Input
+                            id="picker-user"
+                            value={form.user}
+                            onChange={(event) => updateForm({ user: event.target.value })}
+                            spellCheck={false}
+                          />
+                        </Field>
+                        <Field className="min-w-0 gap-1">
+                          <FieldLabel htmlFor="picker-auth">认证方式</FieldLabel>
+                          <Select
+                            value={form.auth}
+                            onValueChange={(value) =>
+                              updateForm({
+                                auth: value as "password" | "keyFile",
+                              })
+                            }
+                          >
+                            <SelectTrigger id="picker-auth">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="password">密码</SelectItem>
+                              <SelectItem value="keyFile">密钥文件</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                        {form.auth === "keyFile" ? (
+                          <Field className="col-span-2 min-w-0 gap-1">
+                            <FieldLabel htmlFor="picker-key-path">
+                              密钥文件路径
+                            </FieldLabel>
+                            <Input
+                              id="picker-key-path"
+                              value={form.keyPath}
+                              onChange={(event) =>
+                                updateForm({ keyPath: event.target.value })
+                              }
+                              placeholder="C:\Users\me\.ssh\id_ed25519"
+                              spellCheck={false}
+                            />
+                          </Field>
+                        ) : null}
+                        <Field className="col-span-2 min-w-0 gap-1">
+                          <FieldLabel htmlFor="picker-secret">
+                            {form.auth === "keyFile" ? "密钥短语（可选）" : "密码"}
+                          </FieldLabel>
+                          <Input
+                            id="picker-secret"
+                            type="password"
+                            value={form.secret}
+                            onChange={(event) =>
+                              updateForm({ secret: event.target.value })
+                            }
+                            placeholder={form.id ? "留空保持不变" : ""}
+                          />
+                        </Field>
+                      </div>
+                      {formProbe ? (
+                        <Alert
+                          variant={formProbe.matchesPinned ? "notice" : "destructive"}
+                          role="status"
+                        >
+                          {formProbe.matchesPinned
+                            ? `连接成功 · 主机指纹 ${formProbe.fingerprint}`
+                            : `主机指纹与已锁定值不一致：${formProbe.fingerprint}`}
+                        </Alert>
+                      ) : null}
+                      {formError ? (
+                        <FieldError>{formError}</FieldError>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy !== null}
+                          onClick={() => void testForm()}
+                        >
+                          检测连接
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="default"
+                          disabled={busy !== null}
+                          onClick={() => void saveForm()}
+                        >
+                          保存连接
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setForm(null);
+                            setFormError(null);
+                          }}
+                        >
+                          取消
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {notice ? (
+                    <Alert variant="notice" role="status">
+                      {notice}
+                    </Alert>
+                  ) : null}
+
+                  {inlineError ? (
+                    <Alert variant="destructive" role="alert">
+                      {inlineError}
+                    </Alert>
+                  ) : null}
+
+                  {busyLabel ? (
+                    <Alert
+                      variant="default"
+                      role="status"
+                      className="items-center gap-1.5 border-0 bg-transparent px-0 py-0 text-text-soft"
+                    >
+                      <Spinner aria-hidden="true" className="size-3.5" />
+                      {busyLabel}
+                    </Alert>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </DialogBody>
+
+          {view === "recent" ? (
+            <DialogFooter className="mt-0 gap-2">
+              <Button type="button" variant="outline" onClick={onOpenFile}>
+                打开文件
+              </Button>
               <Button
                 type="button"
-                variant="link"
-                size="inline"
-                className="picker-add-connection"
-                onClick={beginCreate}
+                variant="outline"
+                ref={localButtonRef}
+                onClick={onOpenLocalFolder}
               >
-                <Plus size={14} strokeWidth={1.5} aria-hidden="true" /> 新建连接
+                打开本地文件夹
               </Button>
-            ) : (
-              <div className="picker-form" aria-label={form.id ? "编辑连接" : "新建连接"}>
-                <div className="picker-form-grid">
-                  <Label variant="muted" className="picker-field">
-                    <span>名称（可选）</span>
-                    <Input
-                      size="picker"
-                      value={form.name}
-                      onChange={(event) => updateForm({ name: event.target.value })}
-                      placeholder="build-01"
-                    />
-                  </Label>
-                  <Label variant="muted" className="picker-field">
-                    <span>主机</span>
-                    <Input
-                      size="picker"
-                      value={form.host}
-                      onChange={(event) => updateForm({ host: event.target.value })}
-                      placeholder="192.168.1.10"
-                      spellCheck={false}
-                    />
-                  </Label>
-                  <Label variant="muted" className="picker-field picker-field-narrow">
-                    <span>端口</span>
-                    <Input
-                      size="picker"
-                      value={form.port}
-                      onChange={(event) => updateForm({ port: event.target.value })}
-                      inputMode="numeric"
-                    />
-                  </Label>
-                  <Label variant="muted" className="picker-field">
-                    <span>用户名</span>
-                    <Input
-                      size="picker"
-                      value={form.user}
-                      onChange={(event) => updateForm({ user: event.target.value })}
-                      spellCheck={false}
-                    />
-                  </Label>
-                  <div className="picker-field">
-                    <Label variant="muted" htmlFor="picker-auth">
-                      认证方式
-                    </Label>
-                    <Select
-                      value={form.auth}
-                      onValueChange={(value) =>
-                        updateForm({
-                          auth: value as "password" | "keyFile",
-                        })
-                      }
-                    >
-                      <SelectTrigger id="picker-auth" size="picker">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="password">密码</SelectItem>
-                        <SelectItem value="keyFile">密钥文件</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {form.auth === "keyFile" ? (
-                    <Label variant="muted" className="picker-field picker-field-wide">
-                      <span>密钥文件路径</span>
-                      <Input
-                        size="picker"
-                        value={form.keyPath}
-                        onChange={(event) => updateForm({ keyPath: event.target.value })}
-                        placeholder="C:\\Users\\me\\.ssh\\id_ed25519"
-                        spellCheck={false}
-                      />
-                    </Label>
-                  ) : null}
-                  <Label variant="muted" className="picker-field picker-field-wide">
-                    <span>{form.auth === "keyFile" ? "密钥短语（可选）" : "密码"}</span>
-                    <Input
-                      size="picker"
-                      type="password"
-                      value={form.secret}
-                      onChange={(event) => updateForm({ secret: event.target.value })}
-                      placeholder={form.id ? "留空保持不变" : ""}
-                    />
-                  </Label>
-                </div>
-                {formProbe ? (
-                  <Alert
-                    variant={formProbe.matchesPinned ? "notice" : "destructive"}
-                    role="status"
-                  >
-                    {formProbe.matchesPinned
-                      ? `连接成功 · 主机指纹 ${formProbe.fingerprint}`
-                      : `主机指纹与已锁定值不一致：${formProbe.fingerprint}`}
-                  </Alert>
-                ) : null}
-                {formError ? (
-                  <Alert variant="destructive" role="alert">
-                    {formError}
-                  </Alert>
-                ) : null}
-                <div className="picker-inline-actions">
-                  <Button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => void testForm()}
-                  >
-                    检测连接
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    disabled={busy !== null}
-                    onClick={() => void saveForm()}
-                  >
-                    保存连接
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setForm(null);
-                      setFormError(null);
-                    }}
-                  >
-                    取消
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {notice ? (
-              <Alert variant="notice" role="status">
-                {notice}
-              </Alert>
-            ) : null}
-
-            {inlineError ? (
-              <Alert variant="destructive" role="alert">
-                {inlineError}
-              </Alert>
-            ) : null}
-
-            {busyLabel ? (
-              <Alert
-                variant="status"
-                size="inline"
-                role="status"
-                className="gap-1.5"
+              <Button
+                type="button"
+                variant="default"
+                onClick={() => {
+                  setView("remote");
+                  setInlineError(null);
+                  setNotice(null);
+                }}
               >
-                <LoaderCircle className="spinner" size={14} strokeWidth={1.5} aria-hidden="true" />
-                {busyLabel}
-              </Alert>
-            ) : null}
-
-          </>
-        )}
-        </DialogBody>
-
-        {view === "recent" ? (
-          <div className="picker-actions dialog-pinned">
-            <Button
-              type="button"
-              onClick={onOpenFile}
-            >
-              打开文件
-            </Button>
-            <Button
-              type="button"
-              ref={localButtonRef}
-              onClick={onOpenLocalFolder}
-            >
-              打开本地文件夹
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => {
-                setView("remote");
-                setInlineError(null);
-                setNotice(null);
-              }}
-            >
-              打开远程文件夹
-            </Button>
-          </div>
-        ) : (
-          <div className="picker-remote-actions dialog-pinned">
-            <Label variant="muted" className="picker-field picker-field-wide">
-              <span>远程路径</span>
-              <Input
-                size="picker"
-                value={remotePath}
-                onChange={(event) => setRemotePath(event.target.value)}
-                placeholder="/srv/project"
-                spellCheck={false}
-              />
-            </Label>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={busy !== null || !selected}
-              onClick={() => void handleRemoteOpen()}
-            >
-              连接并打开
-            </Button>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+                打开远程文件夹
+              </Button>
+            </DialogFooter>
+          ) : (
+            <DialogFooter className="mt-0 flex-1 flex-wrap items-end justify-end gap-2.5">
+              <Field className="min-w-45 flex-1 gap-1">
+                <FieldLabel htmlFor="picker-remote-path">远程路径</FieldLabel>
+                <Input
+                  id="picker-remote-path"
+                  value={remotePath}
+                  onChange={(event) => setRemotePath(event.target.value)}
+                  placeholder="/srv/project"
+                  spellCheck={false}
+                />
+              </Field>
+              <Button
+                type="button"
+                variant="default"
+                disabled={busy !== null || !selected}
+                onClick={() => void handleRemoteOpen()}
+              >
+                连接并打开
+              </Button>
+            </DialogFooter>
+          )}
+        </DialogContent>
+      </Dialog>
       {pendingDelete ? (
         <AlertDialog
           open
@@ -1010,13 +1083,15 @@ export function WorkspacePicker({
             </AlertDialogDescription>
             <AlertDialogFooter>
               <Button
-                variant="danger"
+                variant="destructive"
                 disabled={busy !== null}
                 onClick={() => void deleteConnection()}
               >
                 删除连接
               </Button>
-              <Button onClick={() => setPendingDelete(null)}>取消</Button>
+              <Button variant="outline" onClick={() => setPendingDelete(null)}>
+                取消
+              </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -1035,17 +1110,21 @@ export function WorkspacePicker({
             </AlertDialogHeader>
             <AlertDialogDescription>
               <span>首次连接该主机，请确认服务器指纹：</span>
-              <code className="picker-fingerprint">{fingerprint.fingerprint}</code>
+              <code className="block break-all rounded-control bg-card p-1.5 font-mono text-path text-text">
+                {fingerprint.fingerprint}
+              </code>
             </AlertDialogDescription>
             <AlertDialogFooter>
               <Button
-                variant="primary"
+                variant="default"
                 disabled={busy !== null}
                 onClick={() => void confirmFingerprintAndOpen()}
               >
                 确认并打开
               </Button>
-              <Button onClick={() => setFingerprint(null)}>取消</Button>
+              <Button variant="outline" onClick={() => setFingerprint(null)}>
+                取消
+              </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

@@ -1,6 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react";
 import {
+  CircleCheckIcon,
+  InfoIcon,
+  LoaderCircleIcon,
+  OctagonXIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import {
   Toaster as SonnerToaster,
   toast as sonnerToast,
   type ToasterProps,
@@ -34,7 +41,7 @@ function Toaster({ style, toastOptions, ...props }: ToasterProps) {
     ...toastOptions,
     classNames: {
       toast: "toast",
-      actionButton: buttonVariants({ variant: "link", size: "inline" }),
+      actionButton: buttonVariants({ variant: "link", size: "xs" }),
       ...toastOptions?.classNames,
     },
   };
@@ -47,6 +54,15 @@ function Toaster({ style, toastOptions, ...props }: ToasterProps) {
       duration={2000}
       containerAriaLabel="通知"
       customAriaLabel="通知"
+      icons={{
+        success: <CircleCheckIcon className="size-4" aria-hidden="true" />,
+        info: <InfoIcon className="size-4" aria-hidden="true" />,
+        warning: <TriangleAlertIcon className="size-4" aria-hidden="true" />,
+        error: <OctagonXIcon className="size-4" aria-hidden="true" />,
+        loading: (
+          <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
+        ),
+      }}
       {...props}
       style={mergedStyle}
       toastOptions={mergedToastOptions}

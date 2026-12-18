@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
-import { Button, Input } from "@/components/ui";
+import {
+  Button,
+  Input,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui";
 
 interface FindBarProps {
   query: string;
@@ -43,14 +49,14 @@ export function FindBar({
 
   return (
     <div
-      className="find-bar"
+      className="flex flex-none items-center gap-2.5 border-b border-border bg-card px-4 py-2 shadow-xs"
       role="search"
       aria-label={`文档内查找（作用域：${scopeLabel}）`}
     >
       <Input
         ref={inputRef}
-        size="find"
         type="search"
+        className="w-75 max-w-full min-w-30 flex-none"
         value={query}
         placeholder={`在${scopeLabel}中查找`}
         aria-label="查找关键词"
@@ -66,49 +72,70 @@ export function FindBar({
           }
         }}
       />
-      <span className="find-status" aria-live="polite">
+      <span
+        className="min-w-14 font-mono text-label text-text-soft"
+        aria-live="polite"
+      >
         {status}
       </span>
       {capped ? (
-        <span className="find-cap" title="静态高亮数量上限">
+        <span
+          className="rounded-full border border-notice/25 bg-notice-soft px-2 py-0.5 text-xs whitespace-nowrap text-notice"
+          title="静态高亮数量上限"
+        >
           已高亮 {highlightedCount} / 总数 {matchCount}
         </span>
       ) : null}
-      <span className="find-scope" title="查找作用域">
+      <span
+        className="rounded-full border border-border bg-secondary px-2 py-0.5 text-xs whitespace-nowrap text-text-muted"
+        title="查找作用域"
+      >
         {scopeLabel}
       </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onPrevious}
-        disabled={matchCount === 0}
-        aria-label="上一个匹配"
-        title="上一个匹配（Shift+Enter）"
-      >
-        <ArrowUp size={16} strokeWidth={1.5} aria-hidden="true" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onNext}
-        disabled={matchCount === 0}
-        aria-label="下一个匹配"
-        title="下一个匹配（Enter）"
-      >
-        <ArrowDown size={16} strokeWidth={1.5} aria-hidden="true" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onClose}
-        aria-label="关闭查找"
-        title="关闭查找（Esc）"
-      >
-        <X size={16} strokeWidth={1.5} aria-hidden="true" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onPrevious}
+            disabled={matchCount === 0}
+            aria-label="上一个匹配"
+          >
+            <ArrowUp aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>上一个匹配（Shift+Enter）</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onNext}
+            disabled={matchCount === 0}
+            aria-label="下一个匹配"
+          >
+            <ArrowDown aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>下一个匹配（Enter）</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label="关闭查找"
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>关闭查找（Esc）</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

@@ -37,14 +37,16 @@ export function ConflictDialog({
         <AlertDialogDescription>
           {message || "文件已被外部修改，保存被阻止。"}
         </AlertDialogDescription>
-        <p className="dialog-hint">
+        <p className="m-0 mb-2.5 text-dialog-hint text-text-muted">
           磁盘上的外部修改未被覆盖。重新加载会丢弃当前未保存的修改；取消则停留在当前编辑状态。
         </p>
         <AlertDialogFooter>
-          <Button variant="primary" onClick={onReload} autoFocus>
+          <Button variant="default" onClick={onReload} autoFocus>
             重新加载磁盘版本
           </Button>
-          <Button onClick={onCancel}>取消保存</Button>
+          <Button variant="outline" onClick={onCancel}>
+            取消保存
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -172,7 +172,7 @@ describe("settings panel — about/update section", () => {
     const updatesTab = within(dialog).getByRole("tab", {
       name: "更新，有新版本就绪",
     });
-    expect(updatesTab.querySelector(".tabs-badge")).not.toBeNull();
+    expect(updatesTab.querySelector('[data-slot="tabs-badge"]')).not.toBeNull();
     expect(within(dialog).getByRole("tab", { name: "外观" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -184,6 +184,6 @@ describe("settings panel — about/update section", () => {
     const dialog = await screen.findByRole("dialog");
 
     expect(within(dialog).getByRole("tab", { name: "更新" })).toBeInTheDocument();
-    expect(dialog.querySelector(".tabs-badge")).toBeNull();
+    expect(dialog.querySelector('[data-slot="tabs-badge"]')).toBeNull();
   });
 });

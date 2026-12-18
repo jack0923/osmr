@@ -1,4 +1,12 @@
-import { Alert, Button, ToggleGroup, ToggleGroupItem } from "@/components/ui";
+import {
+  Alert,
+  Button,
+  ToggleGroup,
+  ToggleGroupItem,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui";
 import type {
   TranslationPhase,
   TranslationView,
@@ -29,14 +37,21 @@ export function TranslationControl({
 }: TranslationControlProps) {
   if (phase === "idle") {
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        title="翻译引擎：哔哩哔哩 Index-Translate（内容将发送至第三方）"
-        onClick={onStart}
-      >
-        翻译
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onStart}
+            aria-label="翻译"
+          >
+            翻译
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          翻译引擎：哔哩哔哩 Index-Translate（内容将发送至第三方）
+        </TooltipContent>
+      </Tooltip>
     );
   }
 
@@ -59,15 +74,11 @@ export function TranslationControl({
       </ToggleGroup>
       {phase === "translating" && total > 0 ? (
         <Alert
-          asChild
-          variant="status"
-          size="inline"
+          variant="default"
           role="status"
-          className="whitespace-nowrap"
+          className="items-center whitespace-nowrap border-0 bg-transparent px-0 py-0 text-text-muted"
         >
-          <span>
-            翻译中 {done}/{total}
-          </span>
+          翻译中 {done}/{total}
         </Alert>
       ) : null}
     </>

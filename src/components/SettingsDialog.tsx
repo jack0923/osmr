@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { XIcon } from "lucide-react";
 import harmonyLicense from "../assets/fonts/LICENSES/HarmonyOS_Sans_LICENSE.txt?raw";
 import jetbrainsLicense from "../assets/fonts/LICENSES/JetBrainsMono_OFL.txt?raw";
 import { useAppearance } from "../features/settings/useAppearance";
@@ -13,7 +13,13 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
+  ScrollArea,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@/components/ui";
 import { AiModelPanel } from "./AiModelPanel";
 import { FontPicker } from "./FontPicker";
@@ -39,11 +45,11 @@ type SettingsTabId = "appearance" | "model" | "translation" | "updates" | "about
 /** 翻译分组:只说明引擎与内容外发范围,不承载任何设置项。 */
 function TranslationPanel() {
   return (
-    <section className="settings-translation" aria-label="翻译">
-      <p className="settings-hint">
+    <section className="mt-3 min-w-0" aria-label="翻译">
+      <p className="m-0 mb-1.5 text-dialog-hint leading-normal text-text-muted">
         正文翻译使用哔哩哔哩 Index-Translate 35B（免费公共接口）。
       </p>
-      <p className="settings-hint">
+      <p className="m-0 mb-1.5 text-dialog-hint leading-normal text-text-muted">
         点击阅读区「翻译」后，当前文档正文才会发送至哔哩哔哩服务器；译文缓存在本机，不重复发送。
       </p>
     </section>
@@ -85,9 +91,9 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
   }
 
   return (
-    <section className="settings-update" aria-label="更新">
-      <div className="settings-update-row">
-        <p className="settings-hint">
+    <section className="mt-3 min-w-0" aria-label="更新">
+      <div className="flex items-start justify-between gap-4">
+        <p className="m-0 text-dialog-hint leading-normal text-text-muted">
           当前版本 {snapshot.currentVersion}
           {channel}
         </p>
@@ -95,7 +101,7 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
           ready ? (
             <Button
               type="button"
-              variant="primary"
+              variant="default"
               onClick={update.onInstall}
               disabled={busy}
             >
@@ -104,6 +110,7 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
           ) : (
             <Button
               type="button"
+              variant="outline"
               onClick={update.onCheck}
               disabled={busy}
             >
@@ -114,13 +121,18 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
       </div>
 
       {status ? (
-        <Alert variant="status" size="inline" role="status">
+        <Alert variant="default" role="status" className="mt-2 items-center">
           {status}
         </Alert>
       ) : null}
 
       {ready && snapshot.notes ? (
-        <p className="settings-update-notes">{snapshot.notes}</p>
+        <ScrollArea
+          className="mt-2 max-h-30 text-dialog-hint leading-dialog text-text-muted"
+          viewportClassName="pr-1"
+        >
+          <p className="m-0 whitespace-pre-wrap">{snapshot.notes}</p>
+        </ScrollArea>
       ) : null}
 
       {message ? (
@@ -129,7 +141,7 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
           <Button
             type="button"
             variant="link"
-            size="inline"
+            size="xs"
             onClick={update.onCheck}
             disabled={busy}
           >
@@ -138,7 +150,11 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
         </Alert>
       ) : null}
 
-      {snapshot.enabled ? null : <p className="settings-hint">此构建不参与更新。</p>}
+      {snapshot.enabled ? null : (
+        <p className="m-0 text-dialog-hint leading-normal text-text-muted">
+          此构建不参与更新。
+        </p>
+      )}
     </section>
   );
 }
@@ -146,11 +162,11 @@ function UpdatePanel({ update }: { update: UpdatePanelState }) {
 /** 关于分组:字体许可声明与全文。 */
 function LicensesPanel() {
   return (
-    <section className="settings-licenses" aria-label="字体许可">
-      <p className="settings-license-notice">
+    <section className="mt-3 min-w-0 text-label text-text-muted" aria-label="字体许可">
+      <p className="m-0 mb-1 font-semibold text-text-soft">
         本应用使用 HarmonyOS Sans 字体（© Huawei Device Co., Ltd.）。
       </p>
-      <p className="settings-license-note">
+      <p className="m-0 mb-2">
         JetBrains Mono © The JetBrains Mono Project Authors，SIL Open Font License
         1.1。
       </p>
@@ -159,10 +175,22 @@ function LicensesPanel() {
           查看字体许可全文
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <h3>HarmonyOS Sans Fonts License Agreement</h3>
-          <pre>{harmonyLicense}</pre>
-          <h3>SIL Open Font License 1.1 — JetBrains Mono</h3>
-          <pre>{jetbrainsLicense}</pre>
+          <h3 className="mt-3 mb-1.5 text-label font-semibold text-text-soft">
+            HarmonyOS Sans Fonts License Agreement
+          </h3>
+          <ScrollArea className="max-h-60 rounded-icon border border-border bg-secondary">
+            <pre className="m-0 p-2.5 font-safe text-xs leading-normal whitespace-pre-wrap text-text-soft">
+              {harmonyLicense}
+            </pre>
+          </ScrollArea>
+          <h3 className="mt-3 mb-1.5 text-label font-semibold text-text-soft">
+            SIL Open Font License 1.1 — JetBrains Mono
+          </h3>
+          <ScrollArea className="max-h-60 rounded-icon border border-border bg-secondary">
+            <pre className="m-0 p-2.5 font-safe text-xs leading-normal whitespace-pre-wrap text-text-soft">
+              {jetbrainsLicense}
+            </pre>
+          </ScrollArea>
         </CollapsibleContent>
       </Collapsible>
     </section>
@@ -225,8 +253,8 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       id: "appearance",
       label: "外观",
       content: (
-        <div className="settings-section">
-          <p className="settings-hint">
+        <div className="mt-3 min-w-0">
+          <p className="m-0 mb-1.5 text-dialog-hint leading-normal text-text-muted">
             默认字体随应用提供，无需安装；字体切换只影响显示，不会修改文档。
           </p>
 
@@ -245,7 +273,7 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
           />
 
           {status === "loading" ? (
-            <Alert variant="status" size="inline" role="status">
+            <Alert variant="default" role="status" className="items-center">
               正在加载系统字体…
             </Alert>
           ) : null}
@@ -256,7 +284,7 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
               <Button
                 type="button"
                 variant="link"
-                size="inline"
+                size="xs"
                 onClick={retryFonts}
               >
                 重试
@@ -289,7 +317,7 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       content: updateSnapshot ? (
         <UpdatePanel update={update} />
       ) : (
-        <Alert variant="status" size="inline" role="status">
+        <Alert variant="default" role="status" className="items-center">
           正在读取更新状态…
         </Alert>
       ),
@@ -313,36 +341,47 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
       <DialogContent
         ref={dialogRef}
         size="settings"
+        showCloseButton={false}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
       >
-        <div className="settings-header dialog-pinned">
+        <DialogHeader className="mb-2.5 flex-row items-center justify-between gap-4">
           <DialogTitle>设置</DialogTitle>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="关闭设置"
-            onClick={onClose}
-          >
-            <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </Button>
-        </div>
-
-        <DialogBody ref={bodyRef}>
-          {notice ? (
-            <Alert variant="notice" role="status" className="my-2.5">
-              <span>{notice}</span>
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="关闭提示"
-                onClick={clearNotice}
+                aria-label="关闭设置"
+                onClick={onClose}
               >
-                <X size={16} strokeWidth={1.5} aria-hidden="true" />
+                <XIcon aria-hidden="true" />
               </Button>
+            </TooltipTrigger>
+            <TooltipContent>关闭设置</TooltipContent>
+          </Tooltip>
+        </DialogHeader>
+
+        <DialogBody ref={bodyRef}>
+          {notice ? (
+            <Alert variant="notice" role="status" className="mb-2.5">
+              <span>{notice}</span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="关闭提示"
+                    onClick={clearNotice}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>关闭提示</TooltipContent>
+              </Tooltip>
             </Alert>
           ) : null}
 
@@ -355,14 +394,14 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
           />
         </DialogBody>
 
-        <div className="settings-footer dialog-pinned">
-          <p className="settings-footer-hint">更改即时生效</p>
+        <DialogFooter className="mt-2.5 min-h-8 items-center justify-between gap-2">
+          <p className="m-0 text-label text-text-muted">更改即时生效</p>
           {activeTab === "appearance" ? (
-            <Button type="button" onClick={reset}>
+            <Button type="button" variant="outline" onClick={reset}>
               恢复默认
             </Button>
           ) : null}
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -13,12 +13,14 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuPortal,
   ContextMenuTrigger,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@/components/ui";
 import { readImage } from "../api/commands";
 import { useDocumentChat } from "../features/chat/useDocumentChat";
@@ -181,30 +183,28 @@ function ReadingMenuContent({
   canAskAi = false,
 }: ReadingMenuContentProps) {
   return (
-    <ContextMenuPortal>
-      <ContextMenuContent
-        onCloseAutoFocus={(event) => {
-          // 焦点回到阅读区,不丢给 body。
-          event.preventDefault();
-          onClosed();
-        }}
-      >
-        <ContextMenuItem disabled={!canCopy} onSelect={onCopy}>
-          复制
+    <ContextMenuContent
+      onCloseAutoFocus={(event) => {
+        // 焦点回到阅读区,不丢给 body。
+        event.preventDefault();
+        onClosed();
+      }}
+    >
+      <ContextMenuItem disabled={!canCopy} onSelect={onCopy}>
+        复制
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={onSelectAll}>
+        全选
+      </ContextMenuItem>
+      {onAskAi ? (
+        <ContextMenuItem
+          disabled={!canAskAi}
+          onSelect={onAskAi}
+        >
+          问 AI
         </ContextMenuItem>
-        <ContextMenuItem onSelect={onSelectAll}>
-          全选
-        </ContextMenuItem>
-        {onAskAi ? (
-          <ContextMenuItem
-            disabled={!canAskAi}
-            onSelect={onAskAi}
-          >
-            问 AI
-          </ContextMenuItem>
-        ) : null}
-      </ContextMenuContent>
-    </ContextMenuPortal>
+      ) : null}
+    </ContextMenuContent>
   );
 }
 
@@ -627,10 +627,12 @@ export function DocumentView({
 
   return (
     <div className="document-view" data-reading-width={readingWidth}>
-      <header className="document-header">
-        <div className="document-heading">
-          <div className="document-title-row">
-            <h1 className="document-title">{fileNameOf(doc.relativePath)}</h1>
+      <header className="flex flex-none items-end justify-between gap-4 border-b border-border px-6 py-3 max-[760px]:flex-col max-[760px]:items-start">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="m-0 min-w-0 truncate font-sans text-dialog-title font-semibold tracking-tight">
+              {fileNameOf(doc.relativePath)}
+            </h1>
             <ModeBadge mode={mode} />
             {isDirty ? (
               <Badge variant="notice" size="sm">
@@ -643,20 +645,25 @@ export function DocumentView({
               </Badge>
             ) : null}
           </div>
-          <Button
-            type="button"
-            variant="path"
-            size="path"
-            title={doc.path}
-            aria-label={`复制路径：${doc.relativePath}`}
-            onClick={() => void handleCopyPath()}
-          >
-            {doc.relativePath}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                className="mt-0.5 block max-w-full overflow-hidden text-ellipsis whitespace-nowrap p-0"
+                aria-label={`复制路径：${doc.relativePath}`}
+                onClick={() => void handleCopyPath()}
+              >
+                {doc.relativePath}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{doc.path}</TooltipContent>
+          </Tooltip>
         </div>
-        <div className="document-actions">
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 max-[760px]:justify-start">
           {mode === "readonly" && doc.kind === "markdown" ? (
-            <div className="document-view-options">
+            <div className="flex flex-wrap items-center gap-1.5">
               <ReadingWidthControl
                 value={readingWidth}
                 onChange={handleReadingWidthChange}
@@ -673,22 +680,27 @@ export function DocumentView({
             </div>
           ) : null}
           {mode === "readonly" && doc.kind !== "yaml" && onEdit ? (
-            <Button type="button" variant="primary" onClick={onEdit}>
+            <Button type="button" variant="default" onClick={onEdit}>
               编辑
             </Button>
           ) : mode === "editing" ? (
             <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="default"
+                    onClick={onSave}
+                    disabled={isSaving || !isDirty}
+                  >
+                    {isSaving ? "保存中…" : "保存"}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>保存（Ctrl+S）</TooltipContent>
+              </Tooltip>
               <Button
                 type="button"
-                variant="primary"
-                onClick={onSave}
-                disabled={isSaving || !isDirty}
-                title="保存（Ctrl+S）"
-              >
-                {isSaving ? "保存中…" : "保存"}
-              </Button>
-              <Button
-                type="button"
+                variant="outline"
                 onClick={onExitEdit}
                 disabled={isSaving}
               >
@@ -809,44 +821,44 @@ export function DocumentView({
                   />
                 </div>
               </ContextMenuTrigger>
-              <ContextMenuPortal>
-                <ContextMenuContent
-                            onCloseAutoFocus={(event) => {
-                    event.preventDefault();
-                    editorActionsRef.current?.focus();
-                  }}
+              <ContextMenuContent
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  editorActionsRef.current?.focus();
+                }}
+              >
+                <ContextMenuItem
+                  disabled={!editorHasSelection}
+                  onSelect={() => void handleEditorClipboard("cut")}
                 >
-                  <ContextMenuItem
-                    disabled={!editorHasSelection}
-                    onSelect={() => void handleEditorClipboard("cut")}
-                  >
-                    剪切
-                  </ContextMenuItem>
-                  <ContextMenuItem
-                    disabled={!editorHasSelection}
-                    onSelect={() => void handleEditorClipboard("copy")}
-                  >
-                    复制
-                  </ContextMenuItem>
-                  <ContextMenuItem
-                    onSelect={() => void editorActionsRef.current?.paste()}
-                  >
-                    粘贴
-                  </ContextMenuItem>
-                  <ContextMenuItem
-                    onSelect={() => editorActionsRef.current?.selectAll()}
-                  >
-                    全选
-                  </ContextMenuItem>
-                </ContextMenuContent>
-              </ContextMenuPortal>
+                  剪切
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={!editorHasSelection}
+                  onSelect={() => void handleEditorClipboard("copy")}
+                >
+                  复制
+                </ContextMenuItem>
+                <ContextMenuItem
+                  onSelect={() => void editorActionsRef.current?.paste()}
+                >
+                  粘贴
+                </ContextMenuItem>
+                <ContextMenuItem
+                  onSelect={() => editorActionsRef.current?.selectAll()}
+                >
+                  全选
+                </ContextMenuItem>
+              </ContextMenuContent>
             </ContextMenu>
           </section>
           <section className="preview-pane" aria-label="渲染预览">
             <div className="pane-label">
               预览
               {previewDegraded ? (
-                <span className="preview-warning">文档较大，预览可能延迟或降级</span>
+                <span className="text-label font-medium tracking-normal text-notice normal-case">
+                  文档较大，预览可能延迟或降级
+                </span>
               ) : null}
             </div>
             <article

@@ -1,54 +1,35 @@
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react";
-import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const alertVariants = cva("flex items-center justify-between gap-2.5", {
-  variants: {
-    variant: {
-      default: "border border-line bg-card text-text",
-      destructive: "border-destructive bg-destructive-soft text-destructive",
-      notice: "border-notice bg-notice-soft text-notice",
-      status: "text-text-muted",
+const alertVariants = cva(
+  "relative flex w-full items-start justify-between gap-2.5 rounded-control border px-3 py-2 text-alert leading-normal",
+  {
+    variants: {
+      variant: {
+        default: "border-line bg-card text-text",
+        destructive: "border-destructive bg-destructive-soft text-destructive",
+        notice: "border-notice bg-notice-soft text-notice",
+      },
     },
-    size: {
-      default: "alert-block",
-      banner: "alert-banner gap-3",
-      inline: "alert-inline bg-transparent",
-      plain: "alert-plain bg-transparent",
-      code: "alert-code",
-      scan: "alert-scan justify-start gap-1.5 mx-3 mb-2 rounded-control",
+    defaultVariants: {
+      variant: "default",
     },
   },
-  compoundVariants: [
-    {
-      variant: "status",
-      size: "scan",
-      className: "bg-primary-soft text-primary-strong",
-    },
-  ],
-  defaultVariants: {
-    variant: "default",
-    size: "default",
-  },
-});
+);
 
 function Alert({
   className,
   variant,
-  size,
-  asChild = false,
+  role = "alert",
   ...props
-}: React.ComponentProps<"div"> &
-  VariantProps<typeof alertVariants> & {
-    asChild?: boolean;
-  }) {
-  const Comp = asChild ? Slot : "div";
+}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
   return (
-    <Comp
+    <div
       data-slot="alert"
-      className={cn(alertVariants({ variant, size }), className)}
+      role={role}
+      className={cn(alertVariants({ variant }), className)}
       {...props}
     />
   );
@@ -58,7 +39,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={cn("font-semibold type-form", className)}
+      className={cn("font-semibold text-form", className)}
       {...props}
     />
   );
@@ -71,7 +52,7 @@ function AlertDescription({
   return (
     <div
       data-slot="alert-description"
-      className={cn("type-alert text-text-soft", className)}
+      className={cn("text-alert text-text-soft", className)}
       {...props}
     />
   );

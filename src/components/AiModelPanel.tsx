@@ -8,8 +8,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Field,
+  FieldError,
+  FieldLabel,
   Input,
-  Label,
   Select,
   SelectContent,
   SelectGroup,
@@ -22,6 +24,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAiModel } from "../features/settings/useAiModel";
 import { CUSTOM_MODEL_OPTION, findPreset } from "../features/settings/aiModel";
 import { useDelayedBusy } from "../lib/useDelayedBusy";
+
+const HINT_CLASS = "m-0 text-dialog-hint leading-normal text-text-muted";
 
 /**
  * 设置面板「模型」分组:一屏完成服务商 → 模型 → 密钥 → 测试连接。
@@ -147,8 +151,8 @@ export function AiModelPanel() {
 
   if (loadStatus === "loading") {
     return (
-      <section className="settings-ai" aria-label="模型">
-        <Alert variant="status" size="inline" role="status">
+      <section className="mt-3 min-w-0" aria-label="模型">
+        <Alert variant="default" role="status" className="items-center">
           正在读取模型配置…
         </Alert>
       </section>
@@ -157,13 +161,13 @@ export function AiModelPanel() {
 
   if (loadStatus === "error") {
     return (
-      <section className="settings-ai" aria-label="模型">
+      <section className="mt-3 min-w-0" aria-label="模型">
         <Alert variant="destructive" role="alert">
           <span>{loadError ?? "无法读取模型配置。"}</span>
           <Button
             type="button"
             variant="link"
-            size="inline"
+            size="xs"
             onClick={retry}
           >
             重试
@@ -177,25 +181,25 @@ export function AiModelPanel() {
     customEditing || isCustomModel ? CUSTOM_MODEL_OPTION : (modelId ?? "");
 
   return (
-    <section className="settings-ai" aria-label="模型">
-      <p className="settings-hint settings-ai-intro">
+    <section className="mt-3 min-w-0" aria-label="模型">
+      <p className={`${HINT_CLASS} mb-2.5`}>
         选择服务商并填入 API Key；密钥仅保存在系统凭据管理器。
       </p>
 
-      <div className="settings-ai-row settings-ai-refresh-row">
+      <div className="my-2.5 flex min-w-0 flex-wrap items-end gap-2.5">
         <Button
           type="button"
           variant="link"
-          size="inline"
+          size="xs"
           onClick={refreshModels}
           disabled={refreshing}
         >
           刷新模型列表
         </Button>
         {refreshing ? (
-          <Alert asChild variant="status" size="inline" role="status">
-            <span>正在刷新…</span>
-          </Alert>
+          <span role="status" className={HINT_CLASS}>
+            正在刷新…
+          </span>
         ) : null}
       </div>
       {refreshError ? (
@@ -220,23 +224,25 @@ export function AiModelPanel() {
                 即将向 {endpointPending.providerName} 发送密钥
                 {endpointForModel ? "以测试连接" : "以获取模型列表"}：
               </span>
-              <span className="settings-ai-endpoint">
+              <span className="block break-all">
                 {endpointPending.endpoint}
               </span>
             </AlertDialogDescription>
             <AlertDialogFooter>
-              <Button variant="primary" onClick={confirmEndpoint}>
+              <Button variant="default" onClick={confirmEndpoint}>
                 确认并继续
               </Button>
-              <Button onClick={cancelEndpoint}>取消</Button>
+              <Button variant="outline" onClick={cancelEndpoint}>
+                取消
+              </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
       ) : null}
 
-      <div className="settings-ai-row">
-        <div className="settings-ai-field">
-          <Label htmlFor="ai-model-provider">服务商</Label>
+      <div className="my-2.5 flex min-w-0 flex-wrap items-end gap-2.5">
+        <Field className="min-w-45 flex-1 gap-1.5">
+          <FieldLabel htmlFor="ai-model-provider">服务商</FieldLabel>
           <Select
             value={providerId ?? ""}
             onValueChange={selectProvider}
@@ -272,10 +278,10 @@ export function AiModelPanel() {
               </SelectGroup>
             </SelectContent>
           </Select>
-        </div>
+        </Field>
 
-        <div className="settings-ai-field">
-          <Label htmlFor="ai-model-model">模型</Label>
+        <Field className="min-w-45 flex-1 gap-1.5">
+          <FieldLabel htmlFor="ai-model-model">模型</FieldLabel>
           <Select
             value={modelSelectValue}
             onValueChange={handleModelSelect}
@@ -300,44 +306,47 @@ export function AiModelPanel() {
               </SelectItem>
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       </div>
 
       {customEditing || isCustomModel ? (
-        <div className="settings-ai-row">
-          <Label className="settings-ai-field">
-            <span>自定义模型 ID</span>
-            <Input
-              ref={customInputRef}
-              type="text"
-              value={draft}
-              placeholder="输入模型 ID，如 ep-20240620…"
-              onChange={(event) => setDraft(event.target.value)}
-              onBlur={commitCustomModel}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  commitCustomModel();
-                } else if (event.key === "Escape") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  abandonCustomModel();
-                }
-              }}
-            />
-          </Label>
+        <Field
+          className="my-2.5 min-w-0"
+          data-invalid={modelHint ? "true" : undefined}
+        >
+          <FieldLabel htmlFor="ai-model-custom">自定义模型 ID</FieldLabel>
+          <Input
+            id="ai-model-custom"
+            ref={customInputRef}
+            type="text"
+            value={draft}
+            placeholder="输入模型 ID，如 ep-20240620…"
+            aria-invalid={modelHint ? true : undefined}
+            aria-describedby={modelHint ? "ai-model-custom-error" : undefined}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commitCustomModel}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commitCustomModel();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                abandonCustomModel();
+              }
+            }}
+          />
           {modelHint ? (
-            <Alert asChild variant="destructive" size="inline" role="alert">
-              <span>{modelHint}</span>
-            </Alert>
+            <FieldError id="ai-model-custom-error">{modelHint}</FieldError>
           ) : null}
-        </div>
+        </Field>
       ) : null}
 
-      <div className="settings-ai-row">
-        <Label className="settings-ai-field">
-          <span>API Key</span>
+      <div className="my-2.5 flex min-w-0 flex-wrap items-end gap-2.5">
+        <Field className="min-w-45 flex-1 gap-1.5">
+          <FieldLabel htmlFor="ai-model-key">API Key</FieldLabel>
           <Input
+            id="ai-model-key"
             type="password"
             value={keyDraft}
             placeholder={keySaved ? "已保存" : "粘贴密钥后保存"}
@@ -349,10 +358,11 @@ export function AiModelPanel() {
               }
             }}
           />
-        </Label>
-        <div className="settings-ai-key-actions">
+        </Field>
+        <div className="inline-flex items-center gap-2.5 pb-0.5">
           <Button
             type="button"
+            variant="outline"
             onClick={() => void handleKeySubmit()}
             disabled={keyDraft.trim().length === 0}
           >
@@ -360,11 +370,11 @@ export function AiModelPanel() {
           </Button>
           {keySaved ? (
             <>
-              <span className="settings-ai-key-state">已保存</span>
+              <span className={HINT_CLASS}>已保存</span>
               <Button
                 type="button"
                 variant="link"
-                size="inline"
+                size="xs"
                 onClick={() => void handleKeyClear()}
               >
                 清除
@@ -375,49 +385,50 @@ export function AiModelPanel() {
       </div>
 
       {sessionOnly ? (
-        <Alert variant="status" size="inline" role="status">
+        <Alert variant="notice" role="status" className="my-2.5">
           系统凭据管理器不可用，密钥仅本次会话有效，关闭应用后需重新输入。
         </Alert>
       ) : null}
 
       {saveError ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" className="my-2.5">
           <span>{saveError}</span>
         </Alert>
       ) : null}
 
-      <div className="settings-ai-row settings-ai-test-row">
+      <div className="my-2.5 flex flex-wrap items-center gap-2.5">
         <Button
           type="button"
+          variant="outline"
           onClick={test}
           disabled={!canTest || testStatus === "testing"}
         >
           测试连接
         </Button>
         {testStatus === "testing" && testingVisible ? (
-          <Alert variant="status" size="inline" role="status">
+          <span role="status" className={HINT_CLASS}>
             正在测试…
-          </Alert>
+          </span>
         ) : null}
         {testStatus === "ok" && testMessage ? (
-          <Alert variant="status" size="inline" role="status">
+          <span role="status" className={HINT_CLASS}>
             {testMessage}
-          </Alert>
+          </span>
         ) : null}
       </div>
 
       {testStatus === "failed" && testMessage ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" className="my-2.5">
           <span>{testMessage}</span>
         </Alert>
       ) : null}
 
       {provider?.keyUrl ? (
-        <p className="settings-ai-key-url">
+        <p className="m-0 mt-1.5">
           <Button
             type="button"
             variant="link"
-            size="inline"
+            size="xs"
             onClick={openKeyPage}
           >
             服务商文档
@@ -425,7 +436,7 @@ export function AiModelPanel() {
         </p>
       ) : null}
 
-      <p className="settings-hint settings-ai-privacy">
+      <p className={`${HINT_CLASS} mt-2.5`}>
         测试连接会向所选服务商发送一条固定问候，不含文档内容。
       </p>
     </section>

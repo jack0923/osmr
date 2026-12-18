@@ -50,7 +50,8 @@ export function Tabs<Id extends string>({
         if (value !== activeId) onChange(value as Id);
       }}
       orientation={orientation}
-      className="tabs-grid"
+      layout="split"
+      className="grid items-start gap-4"
     >
       <TabsList aria-label={ariaLabel} tabIndex={-1}>
         {tabs.map((tab) => {
@@ -71,7 +72,7 @@ export function Tabs<Id extends string>({
               <span data-slot="tab-label">{tab.label}</span>
               {tab.badge ? (
                 <span
-                  className="tabs-badge tabs-badge-size flex-none rounded-full bg-primary"
+                  className="size-1.5 flex-none rounded-full bg-primary"
                   data-slot="tabs-badge"
                   aria-hidden="true"
                 />

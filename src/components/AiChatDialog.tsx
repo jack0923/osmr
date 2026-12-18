@@ -5,8 +5,8 @@ import {
   type FormEvent,
   type MouseEvent,
 } from "react";
-import { LoaderCircle, RotateCcw } from "lucide-react";
-import { Alert, Button, Textarea } from "@/components/ui";
+import { RotateCcw } from "lucide-react";
+import { Alert, Button, ScrollArea, Spinner, Textarea } from "@/components/ui";
 import type { ChatMessage } from "../features/chat/useDocumentChat";
 
 export interface AiChatDialogProps {
@@ -60,102 +60,123 @@ export function AiChatDialog({
 
   return (
     <article
-      className="markdown-body ai-chat-view"
+      className="markdown-body flex min-h-0 flex-1 flex-col overflow-hidden"
+      data-slot="ai-chat-view"
       aria-label="文档问答"
       data-testid="ai-chat-view"
       hidden={!active}
       onClick={onContentClick}
     >
-      <div
-        className="ai-chat-messages"
-        role="log"
-        aria-live="polite"
-        aria-label="问答记录"
-      >
-        {messages.length === 0 ? (
-          <p className="ai-chat-empty">就当前文档提问，可连续追问。</p>
-        ) : (
-          messages.map((message) => (
-            <div
-              key={message.id}
-              className={`ai-chat-message ai-chat-message-${message.role}${
-                message.error ? " ai-chat-message-error" : ""
-              }`}
+      <ScrollArea className="min-h-0 flex-1" viewportClassName="pr-1">
+        <div
+          className="flex flex-col gap-4"
+          data-slot="ai-chat-messages"
+          role="log"
+          aria-live="polite"
+          aria-label="问答记录"
+        >
+          {messages.length === 0 ? (
+            <p className="m-0 text-text-muted" data-slot="ai-chat-empty">
+              就当前文档提问，可连续追问。
+            </p>
+          ) : (
+            messages.map((message) => (
+              <div
+                key={message.id}
+                className="flex flex-col gap-0.5"
+                data-slot="ai-chat-message"
+                data-role={message.role}
+                data-error={message.error ? "true" : undefined}
+              >
+                <p
+                  className="m-0 font-semibold text-text-soft"
+                  data-slot="ai-chat-role"
+                >
+                  {message.role === "user" ? "你" : "AI"}
+                </p>
+                {message.role === "assistant" && message.html && !message.error ? (
+                  <div
+                    data-slot="ai-chat-answer"
+                    dangerouslySetInnerHTML={{ __html: message.html }}
+                  />
+                ) : (
+                  <p
+                    className={
+                      message.error
+                        ? "m-0 whitespace-pre-wrap break-words text-destructive"
+                        : "m-0 whitespace-pre-wrap break-words"
+                    }
+                    data-slot="ai-chat-text"
+                  >
+                    {message.content}
+                  </p>
+                )}
+                {message.truncated ? (
+                  <p
+                    className="m-0 border-l-2 border-notice pl-2 text-notice"
+                    data-slot="ai-chat-truncated"
+                  >
+                    文档较长，仅引用部分内容
+                  </p>
+                ) : null}
+              </div>
+            ))
+          )}
+          {inFlight ? (
+            <Alert
+              variant="default"
+              role="status"
+              className="items-center justify-start gap-1.5 border-0 bg-transparent px-0 py-0 text-text-soft"
             >
-              <p className="ai-chat-role">
-                {message.role === "user" ? "你" : "AI"}
-              </p>
-              {message.role === "assistant" && message.html && !message.error ? (
-                <div
-                  className="ai-chat-answer"
-                  dangerouslySetInnerHTML={{ __html: message.html }}
-                />
-              ) : (
-                <p className="ai-chat-text">{message.content}</p>
-              )}
-              {message.truncated ? (
-                <p className="ai-chat-truncated">文档较长，仅引用部分内容</p>
-              ) : null}
-            </div>
-          ))
-        )}
-        {inFlight ? (
-          <Alert
-            variant="status"
-            size="plain"
-            role="status"
-            className="justify-start gap-1.5"
-          >
-            <LoaderCircle
-              className="spinner"
-              size={16}
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>正在回答…</span>
-          </Alert>
-        ) : null}
-      </div>
+              <Spinner aria-hidden="true" className="size-4" />
+              <span>正在回答…</span>
+            </Alert>
+          ) : null}
+        </div>
+      </ScrollArea>
 
-      <form className="ai-chat-form" onSubmit={submit}>
+      <form
+        className="mt-4 flex flex-none flex-col gap-2 border-t border-border pt-3"
+        onSubmit={submit}
+      >
         {selection ? (
-          <div className="ai-chat-selection">
-            <span className="ai-chat-selection-label">本轮重点：</span>
-            <span className="ai-chat-selection-text">{selection}</span>
+          <div
+            className="flex gap-1.5 border-l-2 border-notice bg-notice-soft/55 px-2.5 py-1 text-notice"
+            data-slot="ai-chat-selection"
+          >
+            <span className="flex-none font-semibold">本轮重点：</span>
+            <span className="min-w-0 break-words">{selection}</span>
           </div>
         ) : null}
         <Textarea
           ref={inputRef}
-          size="chat"
+          className="min-h-16 resize-none"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder="输入关于当前文档的问题…"
           aria-label="输入问题"
           rows={2}
         />
-        <div className="ai-chat-actions">
+        <div className="flex items-center justify-end gap-2">
           {canRetry ? (
             <Button
               type="button"
+              variant="outline"
               className="mr-auto"
               onClick={onRetry}
               disabled={inFlight}
             >
-              <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
+              <RotateCcw aria-hidden="true" />
               重试
             </Button>
           ) : null}
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={!canSubmit}
-          >
+          <Button type="submit" variant="default" disabled={!canSubmit}>
             {inFlight ? "回答中…" : "发送"}
           </Button>
         </div>
-        <Alert variant="status" size="plain">
+        <p className="m-0 text-dialog-hint leading-normal text-text-muted">
           提问会将当前文档内容发送给所选模型服务商。
-        </Alert>
+        </p>
       </form>
     </article>
   );

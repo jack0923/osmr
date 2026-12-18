@@ -321,38 +321,57 @@ describe("visual-style reading layout", () => {
     /@media\s*\(max-width:\s*980px\)\s*\{/,
   ).body;
 
-  function measureCap(block: string): number {
-    const match = /--reading-width:\s*min\((\d+)px/.exec(block);
-    if (!match) throw new Error("reading-width cap not found");
+  function tokenValue(name: string): string {
+    const raw = lightTokens.get(`--${name}`);
+    if (!raw) throw new Error(`Token not found: --${name}`);
+    return raw.replace(/^var\((--[\w-]+)\)$/, (_, ref) => tokenValue(ref.slice(2)));
+  }
+
+  function measureCap(block: string, token: string): number {
+    expect(block).toContain(`var(--${token})`);
+    const match = /^(\d+)px$/.exec(tokenValue(token));
+    if (!match) throw new Error(`Non-pixel reading width token: --${token}`);
     return Number(match[1]);
   }
 
   it("keeps a generous unitless line height", () => {
     const match = /line-height\s*:\s*([\d.]+)\s*;/.exec(bodyBlock);
-    if (!match) throw new Error("markdown-body line-height not found");
-    expect(Number(match[1])).toBeGreaterThanOrEqual(1.6);
+    if (match) {
+      expect(Number(match[1])).toBeGreaterThanOrEqual(1.6);
+    } else {
+      expect(bodyBlock).toContain("line-height: var(--reading-line-height)");
+      expect(Number(tokenValue("reading-line-height"))).toBeGreaterThanOrEqual(1.6);
+    }
   });
 
   it("caps the comfortable and wide measures", () => {
-    const comfortable = measureCap(viewBlock);
-    const wide = measureCap(wideBlock);
+    const comfortable = measureCap(viewBlock, "reading-width-comfortable");
+    const wide = measureCap(wideBlock, "reading-width-wide");
 
     expect(comfortable).toBeGreaterThan(0);
     expect(wide).toBeGreaterThan(comfortable);
-    expect(fullBlock).toMatch(/--reading-width\s*:\s*calc\(100% - 56px\)/);
+    expect(fullBlock).toContain("calc(100% - var(--reading-page-gutter))");
     expect(sheetBlock).toMatch(/width\s*:\s*var\(--reading-width\)/);
-    expect(paperBlock).toMatch(/border-top\s*:\s*3px\s+solid\s+var\(--role-primary\)/);
+    expect(paperBlock).toMatch(
+      /border-top\s*:\s*var\(--accent-rule\)\s+solid\s+var\(--role-primary\)/,
+    );
   });
 
   it("keeps YAML on the full-width measure", () => {
-    expect(yamlBlock).toMatch(/width\s*:\s*calc\(100% - 56px\)/);
+    expect(yamlBlock).toContain("width: calc(100% - var(--reading-page-gutter))");
   });
 
   it("keeps padding and full-width shrink when the window narrows", () => {
-    expect(narrowBlock).toContain("--reading-width: calc(100% - 36px)");
+    expect(narrowBlock).toContain(
+      "--reading-width: calc(100% - var(--reading-page-gutter-narrow))",
+    );
     expect(narrowBlock).toContain("[data-reading-width]");
-    expect(narrowBlock).toContain("width: calc(100% - 36px)");
-    expect(narrowBlock).toMatch(/padding\s*:\s*34px/);
+    expect(narrowBlock).toContain(
+      "width: calc(100% - var(--reading-page-gutter-narrow))",
+    );
+    expect(narrowBlock).toMatch(
+      /padding:\s*var\(--reading-pad-narrow-top\)\s+var\(--reading-pad-narrow-inline\)/,
+    );
   });
 });
 

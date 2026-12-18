@@ -4,11 +4,15 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuPortal,
   ContextMenuTrigger,
 } from "@/components/ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { copyText } from "../lib/clipboard";
+import {
+  TREE_INDENT_BASE,
+  TREE_INDENT_STEP,
+  TREE_ROW_HEIGHT,
+} from "../lib/layout";
 import { notify } from "../lib/toast";
 import type { TreeRow, TreeNode } from "../lib/tree";
 
@@ -59,9 +63,11 @@ function TreeRowItem({
           aria-selected={isActive}
           tabIndex={0}
           className={[
-            "tree-row",
-            isDirectory ? "tree-directory" : "tree-file",
-            isActive ? "tree-row-active" : "",
+            "flex h-7 cursor-pointer items-center gap-1.5 rounded-icon pr-2.5 text-control whitespace-nowrap select-none hover:bg-surface-raised",
+            isDirectory ? "font-semibold text-text" : "text-text-soft",
+            isActive
+              ? "bg-primary-soft text-primary-strong shadow-tab-active hover:bg-primary-soft"
+              : "",
           ]
             .filter(Boolean)
             .join(" ")}
@@ -72,7 +78,7 @@ function TreeRowItem({
             width: "100%",
             height: size,
             transform: `translateY(${start}px)`,
-            paddingLeft: 10 + row.depth * 16,
+            paddingLeft: TREE_INDENT_BASE + row.depth * TREE_INDENT_STEP,
           }}
           onClick={() =>
             isDirectory ? onToggle(row.node.id) : onSelect(row.node)
@@ -85,37 +91,39 @@ function TreeRowItem({
             }
           }}
         >
-          <span className="tree-glyph" aria-hidden="true">
+          <span
+            className="flex w-3.5 flex-none items-center justify-center font-mono text-xs text-text-muted"
+            aria-hidden="true"
+          >
             {isDirectory ? (
               row.expanded ? (
-                <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" />
+                <ChevronDown className="size-3" />
               ) : (
-                <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
+                <ChevronRight className="size-3" />
               )
             ) : (
               "·"
             )}
           </span>
-          <span className="tree-label" title={row.node.relativePath}>
+          <span
+            className="overflow-hidden text-ellipsis"
+            title={row.node.relativePath}
+          >
             {row.node.name}
           </span>
         </div>
       </ContextMenuTrigger>
-      <ContextMenuPortal>
-        <ContextMenuContent
-          onCloseAutoFocus={(event) => {
-            // 键盘打开或 Escape 关闭时,焦点回到被右键的行。
-            event.preventDefault();
-            rowRef.current?.focus();
-          }}
-        >
-          <ContextMenuItem
-            onSelect={() => void copyRowName(row.node)}
-          >
-            {isDirectory ? "复制目录名" : "复制文件名"}
-          </ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenuPortal>
+      <ContextMenuContent
+        onCloseAutoFocus={(event) => {
+          // 键盘打开或 Escape 关闭时,焦点回到被右键的行。
+          event.preventDefault();
+          rowRef.current?.focus();
+        }}
+      >
+        <ContextMenuItem onSelect={() => void copyRowName(row.node)}>
+          {isDirectory ? "复制目录名" : "复制文件名"}
+        </ContextMenuItem>
+      </ContextMenuContent>
     </ContextMenu>
   );
 }
@@ -131,19 +139,19 @@ export function WorkspaceTree({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 28,
+    estimateSize: () => TREE_ROW_HEIGHT,
     overscan: 14,
   });
 
   return (
     <div
       ref={scrollRef}
-      className="tree-scroll"
+      className="min-h-0 flex-1 overflow-auto px-2 pt-0.5 pb-4"
       role="tree"
       aria-label="Markdown 文件树"
     >
       <div
-        className="tree-inner"
+        className="w-full"
         style={{ height: virtualizer.getTotalSize(), position: "relative" }}
       >
         {virtualizer.getVirtualItems().map((virtualRow) => {

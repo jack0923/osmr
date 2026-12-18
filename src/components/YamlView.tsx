@@ -61,7 +61,7 @@ export function YamlView({ content }: { content: string }) {
   return (
     <div data-testid="yaml-view" role="document">
       {syntaxError ? (
-        <Alert variant="destructive" size="code" role="alert">
+        <Alert variant="destructive" role="alert" className="mx-6 mt-4">
           格式错误:{syntaxError}
         </Alert>
       ) : null}

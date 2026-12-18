@@ -294,6 +294,16 @@ describe("AiModelPanel — custom model input", () => {
 
     const alert = await within(panel).findByRole("alert");
     expect(alert).toHaveTextContent("模型标识不合法");
+    expect(alert).toHaveAttribute("data-slot", "field-error");
+    expect(alert).toHaveAttribute("id", "ai-model-custom-error");
+    expect(screen.getByLabelText("自定义模型 ID")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("自定义模型 ID")).toHaveAttribute(
+      "aria-describedby",
+      "ai-model-custom-error",
+    );
     // 原选择未被覆盖:模型下拉仍是最初的预设。
     expect(combo(panel, "模型")).toHaveTextContent("自定义模型 ID…");
     expect(vi.mocked(commands.aiConfigSet)).toHaveBeenCalledTimes(0);

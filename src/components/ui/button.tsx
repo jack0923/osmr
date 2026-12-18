@@ -1,40 +1,33 @@
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react";
-import { Slot } from "@radix-ui/react-slot";
+import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center gap-1.5 control-transition control-kbd disabled:opacity-45 disabled:cursor-default",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
-          "rounded-control border border-input bg-card text-text type-control font-medium hover:bg-secondary hover:border-text-muted",
-        primary:
-          "rounded-control border border-primary bg-primary text-primary-foreground type-control font-medium hover:bg-primary-strong hover:border-primary-strong",
-        danger:
-          "rounded-control border border-destructive bg-transparent text-destructive type-control font-medium hover:bg-destructive-soft",
-        ghost:
-          "rounded-control border border-transparent bg-transparent text-text-soft type-control font-medium hover:bg-secondary hover:border-border",
-        link:
-          "border-0 bg-transparent text-primary type-label font-normal underline underline-offset-2 hover:text-primary-strong",
-        path:
-          "border-0 bg-transparent font-mono type-path font-normal text-text-muted hover:bg-transparent hover:text-text-soft hover:underline underline-offset-2",
-        trigger:
-          "rounded-control border border-input bg-card text-text font-normal hover:border-primary",
-        row:
-          "flex-1 min-w-0 justify-start gap-2.5 rounded-control border-0 bg-transparent text-left type-form font-normal text-text hover:border-transparent hover:bg-secondary",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        destructive:
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/20",
+        outline:
+          "border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+        link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "control-height control-padding",
-        inline: "p-0",
-        icon: "icon-button-size icon-button-radius p-0 type-icon leading-none disabled:opacity-35",
-        path:
-          "block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-left p-0 mt-0.5",
-        trigger:
-          "trigger-padding flex w-full items-center gap-2 text-left type-trigger",
-        row: "row-button-focus h-auto p-2",
+        default: "h-8 gap-1.5 px-3",
+        xs: "h-6 gap-1 rounded-md px-2 text-xs",
+        sm: "h-7 gap-1.5 rounded-md px-2.5",
+        lg: "h-9 gap-1.5 rounded-md px-4",
+        icon: "size-7",
+        "icon-xs": "size-6 rounded-md",
+        "icon-sm": "size-8",
+        "icon-lg": "size-9",
       },
     },
     defaultVariants: {
@@ -46,19 +39,21 @@ const buttonVariants = cva(
 
 function Button({
   className,
-  variant,
-  size,
+  variant = "default",
+  size = "default",
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
   }) {
-  const Comp = asChild ? Slot : "button";
+  const Comp = asChild ? Slot.Root : "button";
   return (
     <Comp
       data-slot="button"
-      className={cn(buttonVariants({ variant, size }), className)}
+      data-variant={variant}
+      data-size={size}
+      className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
   );

@@ -335,7 +335,9 @@ describe("document AI chat entry", () => {
       }),
     );
     expect(await within(chatView()).findByText("回答")).toBeInTheDocument();
-    expect(chatView().querySelector(".ai-chat-answer p")).not.toBeNull();
+    expect(
+      chatView().querySelector('[data-slot="ai-chat-answer"] p'),
+    ).not.toBeNull();
     expect(
       JSON.stringify(vi.mocked(commands.aiChatAsk).mock.calls[0][0]),
     ).not.toContain("doc.md");

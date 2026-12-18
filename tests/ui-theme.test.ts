@@ -3,43 +3,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const INDEX_CSS = join(ROOT, "src", "styles", "index.css");
-const THEME_CSS = join(ROOT, "src", "styles", "ui-theme.css");
-const APP_CSS = join(ROOT, "src", "styles", "app.css");
-const MAIN_TSX = join(ROOT, "src", "main.tsx");
-const ALERT_TSX = join(ROOT, "src", "components", "ui", "alert.tsx");
-const TEXTAREA_TSX = join(ROOT, "src", "components", "ui", "textarea.tsx");
-const BUTTON_TSX = join(ROOT, "src", "components", "ui", "button.tsx");
-const SELECT_TSX = join(ROOT, "src", "components", "ui", "select.tsx");
-const COLLAPSIBLE_TSX = join(
-  ROOT,
-  "src",
-  "components",
-  "ui",
-  "collapsible.tsx",
-);
-const POPOVER_TSX = join(ROOT, "src", "components", "ui", "popover.tsx");
-const COMMAND_TSX = join(ROOT, "src", "components", "ui", "command.tsx");
-const TOGGLE_TSX = join(ROOT, "src", "components", "ui", "toggle.tsx");
-const TOGGLE_GROUP_TSX = join(ROOT, "src", "components", "ui", "toggle-group.tsx");
-const BADGE_TSX = join(ROOT, "src", "components", "ui", "badge.tsx");
-const TABS_TSX = join(ROOT, "src", "components", "ui", "tabs.tsx");
+const read = (...parts: string[]) =>
+  readFileSync(join(ROOT, "src", "styles", ...parts), "utf8");
+const readComp = (...parts: string[]) =>
+  readFileSync(join(ROOT, "src", "components", ...parts), "utf8");
 
-const indexCss = readFileSync(INDEX_CSS, "utf8");
-const themeCss = readFileSync(THEME_CSS, "utf8");
-const appCss = readFileSync(APP_CSS, "utf8");
-const mainTsx = readFileSync(MAIN_TSX, "utf8");
-const alertTsx = readFileSync(ALERT_TSX, "utf8");
-const textareaTsx = readFileSync(TEXTAREA_TSX, "utf8");
-const buttonTsx = readFileSync(BUTTON_TSX, "utf8");
-const selectTsx = readFileSync(SELECT_TSX, "utf8");
-const collapsibleTsx = readFileSync(COLLAPSIBLE_TSX, "utf8");
-const popoverTsx = readFileSync(POPOVER_TSX, "utf8");
-const commandTsx = readFileSync(COMMAND_TSX, "utf8");
-const toggleTsx = readFileSync(TOGGLE_TSX, "utf8");
-const toggleGroupTsx = readFileSync(TOGGLE_GROUP_TSX, "utf8");
-const badgeTsx = readFileSync(BADGE_TSX, "utf8");
-const tabsTsx = readFileSync(TABS_TSX, "utf8");
+const indexCss = read("index.css");
+const themeCss = read("ui-theme.css");
+const appCss = read("app.css");
+const mainTsx = readComp("../main.tsx");
 
 function findBlock(source: string, opener: RegExp): string {
   const match = opener.exec(source);
@@ -67,7 +39,9 @@ function parseCustomProperties(block: string): Map<string, string> {
 
 const themeBlock = findBlock(themeCss, /@theme\s+inline\s*\{/);
 const themeTokens = parseCustomProperties(themeBlock);
-
+const baseLayer = findBlock(themeCss, /@layer\s+base\s*\{/);
+const themeRoot = findBlock(baseLayer, /:root\s*\{/);
+const themeRootTokens = parseCustomProperties(themeRoot);
 const lightRoot = findBlock(appCss, /:root\s*\{/);
 const darkMedia = findBlock(appCss, /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/);
 const darkRoot = findBlock(darkMedia, /:root\s*\{/);
@@ -91,28 +65,6 @@ function resolveToken(
   return resolveToken(reference[1], tokens, seen);
 }
 
-const REQUIRED_SEMANTIC_COLORS = [
-  "--color-background",
-  "--color-foreground",
-  "--color-card",
-  "--color-card-foreground",
-  "--color-popover",
-  "--color-popover-foreground",
-  "--color-primary",
-  "--color-primary-foreground",
-  "--color-secondary",
-  "--color-secondary-foreground",
-  "--color-muted",
-  "--color-muted-foreground",
-  "--color-accent",
-  "--color-accent-foreground",
-  "--color-destructive",
-  "--color-destructive-foreground",
-  "--color-border",
-  "--color-input",
-  "--color-ring",
-];
-
 const ROLE_MAPPINGS: Record<string, string> = {
   "--color-background": "--role-canvas",
   "--color-foreground": "--role-text",
@@ -129,6 +81,7 @@ const ROLE_MAPPINGS: Record<string, string> = {
   "--color-accent": "--role-primary-soft",
   "--color-accent-foreground": "--role-primary-strong",
   "--color-destructive": "--role-danger",
+  "--color-destructive-foreground": "--role-on-primary",
   "--color-border": "--role-line",
   "--color-input": "--role-line-strong",
   "--color-ring": "--role-primary",
@@ -136,38 +89,47 @@ const ROLE_MAPPINGS: Record<string, string> = {
 };
 
 describe("ui theme mapping", () => {
-  it("maps every shadcn semantic variable to existing tokens", () => {
-    for (const name of REQUIRED_SEMANTIC_COLORS) {
+  it("maps shadcn semantic variables to existing role tokens", () => {
+    for (const [semantic, role] of Object.entries(ROLE_MAPPINGS)) {
+      expect(themeTokens.get(semantic), semantic).toBe(`var(${role})`);
+    }
+    for (const name of [
+      "--color-destructive-soft",
+      "--color-notice-soft",
+      "--color-notice-strong",
+      "--color-surface",
+      "--color-surface-muted",
+      "--color-surface-raised",
+      "--color-line",
+      "--color-line-strong",
+    ]) {
       expect(themeTokens.has(name), name).toBe(true);
-      const value = themeTokens.get(name) ?? "";
-      expect(value, name).toMatch(/^var\(--(?:role|[\w-]+)\)$/);
     }
   });
 
-  it("keeps the theme file free of raw colors or a second palette", () => {
+  it("keeps the theme control plane free of raw colors or a second palette", () => {
     const scanned = themeCss.replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(scanned.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsl\(/g)).toBeNull();
-    // 只有映射变量，不重新定义 --role-* 或原始色板。
+    expect(scanned.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g)).toBeNull();
     expect(themeCss).not.toMatch(/--role-[a-z-]+\s*:\s*(?!var\()/);
+    expect(themeCss).not.toMatch(/--color-(?:stone|zinc|neutral|gray|slate)\b/);
   });
 
-  it("resolves each semantic role to the same --role-* token in light and dark", () => {
+  it("resolves each semantic role in light and dark themes", () => {
     for (const [semantic, role] of Object.entries(ROLE_MAPPINGS)) {
       expect(themeTokens.get(semantic), semantic).toBe(`var(${role})`);
       expect(resolveToken(role, lightTokens)).toBeTruthy();
       expect(resolveToken(role, darkTokens)).toBeTruthy();
-      // 角色映射值必须与主题 token 解析结果一致（浅色与深色各自稳定）。
-      expect(themeTokens.get(semantic)).toBe(`var(${role})`);
     }
   });
 
   it("keeps primary, notice and danger on distinct roles across themes", () => {
-    const roles = ["--role-primary", "--role-notice", "--role-danger"];
     for (const [label, tokens] of [
       ["light", lightTokens],
       ["dark", darkTokens],
     ] as const) {
-      const resolved = roles.map((role) => resolveToken(role, tokens));
+      const resolved = ["--role-primary", "--role-notice", "--role-danger"].map(
+        (role) => resolveToken(role, tokens),
+      );
       expect(new Set(resolved).size, label).toBe(3);
     }
     expect(themeTokens.get("--color-primary")).toBe("var(--role-primary)");
@@ -175,146 +137,275 @@ describe("ui theme mapping", () => {
     expect(themeTokens.get("--color-destructive")).toBe("var(--role-danger)");
   });
 
-  it("defines global component tokens for size, radius, shadow and motion", () => {
+  it("defines the official v4 theme vocabulary mapped to project tokens", () => {
     for (const token of [
-      "--radius-control",
-      "--radius-dialog",
-      "--radius-menu",
-      "--radius-toast",
-      "--text-control",
-      "--text-dialog-title",
-      "--text-menu",
-      "--text-toast",
-      "--shadow-panel",
-      "--shadow-dialog",
-      "--animate-overlay-in",
-      "--animate-dialog-in",
-      "--animate-menu-in",
+      "--radius-xs",
+      "--radius-sm",
+      "--radius-md",
+      "--radius-lg",
+      "--radius-xl",
+      "--shadow-xs",
+      "--shadow-sm",
+      "--shadow-md",
+      "--shadow-lg",
+      "--shadow-xl",
+      "--tracking-tighter",
+      "--tracking-tight",
+      "--tracking-normal",
+      "--tracking-wide",
+      "--tracking-wider",
+      "--tracking-widest",
+      "--leading-tight",
+      "--leading-snug",
+      "--leading-normal",
+      "--leading-relaxed",
+      "--text-xs",
+      "--text-sm",
+      "--text-base",
+      "--text-lg",
+      "--font-sans",
+      "--font-mono",
     ]) {
       expect(themeTokens.has(token), token).toBe(true);
     }
-    expect(themeCss).toMatch(/--motion-fast\s*:\s*90ms/);
-    expect(themeCss).toMatch(/--motion-normal\s*:\s*120ms/);
-    expect(appCss).toMatch(
-      /@media\s*\(prefers-reduced-motion:\s*reduce\)/,
-    );
-    expect(themeCss).toContain("var(--motion-fast)");
-    expect(themeCss).toContain("var(--motion-normal)");
+    for (const token of [
+      "--radius-sm",
+      "--radius-md",
+      "--radius-lg",
+      "--radius-xl",
+      "--shadow-xs",
+      "--shadow-md",
+      "--shadow-xl",
+    ]) {
+      expect(themeTokens.get(token)).toMatch(/^var\(--[\w-]+\)$/);
+    }
+    for (const token of [
+      "--motion-fast",
+      "--motion-normal",
+      "--icon-stroke",
+      "--control-height",
+      "--dialog-stable-height",
+      "--dialog-settings-width",
+      "--dialog-picker-width",
+      "--tabs-rail-width",
+    ]) {
+      expect(themeRootTokens.has(token), token).toBe(true);
+    }
+    expect(themeRootTokens.get("--icon-stroke")).toBe("1.5");
+    expect(themeCss).not.toMatch(/@keyframes\s+(?:overlay-in|dialog-in|menu-in)/);
+    expect(themeCss).not.toContain("--animate-overlay-in");
+    expect(themeCss).not.toContain("--animate-dialog-in");
+    expect(themeCss).not.toContain("--animate-menu-in");
   });
 
-  it("defines Alert semantic variants, Textarea tokens and complete Button variants", () => {
-    expect(alertTsx).toContain('data-slot="alert"');
-    for (const variant of ["default", "destructive", "notice", "status"]) {
-      expect(alertTsx).toContain(`${variant}:`);
-    }
-    expect(alertTsx).toContain("bg-destructive-soft");
-    expect(alertTsx).toContain("text-destructive");
-    expect(alertTsx).toContain("bg-notice-soft");
-    expect(alertTsx).toContain("text-notice");
-    expect(alertTsx).toContain("text-text-muted");
-    expect(alertTsx).toContain("AlertTitle");
-    expect(alertTsx).toContain("AlertDescription");
+  it("keeps reduced motion and shared icon stroke rules", () => {
+    expect(appCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+    expect(appCss).toContain("var(--motion-reduced)");
+    expect(themeCss).toMatch(/svg\.lucide\s*\{[^}]*stroke-width:\s*var\(--icon-stroke\)/);
+  });
 
-    expect(textareaTsx).toContain('data-slot="textarea"');
-    expect(themeCss).toMatch(/--textarea-min-height\s*:\s*64px/);
-    expect(themeCss).toContain("@utility textarea-chat");
-    expect(textareaTsx).toContain('chat: "textarea-chat');
+  it("uses only the kept component-layer utilities", () => {
+    const utilities = [
+      ...themeCss.matchAll(/@utility\s+([\w-]+)\s*\{/g),
+    ].map((match) => match[1]);
+    expect(utilities.sort()).toEqual(
+      [
+        "dialog-padding",
+        "dialog-stable",
+        "dialog-surface",
+        "dialog-width-default",
+        "dialog-width-picker",
+        "dialog-width-settings",
+        "popover-width",
+        "select-content-width",
+      ].sort(),
+    );
+  });
+});
 
+describe("component layer contracts", () => {
+  const files = {
+    button: readComp("ui", "button.tsx"),
+    alert: readComp("ui", "alert.tsx"),
+    badge: readComp("ui", "badge.tsx"),
+    label: readComp("ui", "label.tsx"),
+    input: readComp("ui", "input.tsx"),
+    textarea: readComp("ui", "textarea.tsx"),
+    select: readComp("ui", "select.tsx"),
+    collapsible: readComp("ui", "collapsible.tsx"),
+    popover: readComp("ui", "popover.tsx"),
+    command: readComp("ui", "command.tsx"),
+    toggle: readComp("ui", "toggle.tsx"),
+    toggleGroup: readComp("ui", "toggle-group.tsx"),
+    tabs: readComp("ui", "tabs.tsx"),
+    contextMenu: readComp("ui", "context-menu.tsx"),
+    dialog: readComp("ui", "dialog.tsx"),
+    alertDialog: readComp("ui", "alert-dialog.tsx"),
+    empty: readComp("ui", "empty.tsx"),
+    field: readComp("ui", "field.tsx"),
+    item: readComp("ui", "item.tsx"),
+    kbd: readComp("ui", "kbd.tsx"),
+    scrollArea: readComp("ui", "scroll-area.tsx"),
+    tooltip: readComp("ui", "tooltip.tsx"),
+    spinner: readComp("ui", "spinner.tsx"),
+    sonner: readComp("ui", "sonner.tsx"),
+    index: readComp("ui", "index.ts"),
+  };
+
+  it("aligns Button to official v4 variants, sizes and state attributes", () => {
     for (const variant of [
       "default",
-      "primary",
-      "danger",
+      "destructive",
+      "outline",
+      "secondary",
       "ghost",
       "link",
-      "path",
-      "trigger",
-      "row",
     ]) {
-      expect(buttonTsx).toContain(`${variant}:`);
+      expect(files.button).toContain(`${variant}:`);
     }
-    for (const size of ["default", "inline", "icon"]) {
-      expect(buttonTsx).toContain(`${size}:`);
+    for (const size of [
+      "default",
+      "xs",
+      "sm",
+      "lg",
+      "icon",
+      "icon-xs",
+      "icon-sm",
+      "icon-lg",
+    ]) {
+      expect(files.button).toMatch(new RegExp(`["']?${size}["']?\\s*:`));
     }
-    expect(buttonTsx).toContain("icon-button-size");
-    expect(buttonTsx).toContain("control-kbd");
-    expect(themeCss).toContain("@utility type-control");
-    expect(themeCss).toContain("@utility alert-banner");
+    expect(files.button).not.toMatch(/\b(?:path|trigger|row):/);
+    expect(files.button).toContain("Slot.Root");
+    expect(files.button).toContain('data-variant={variant}');
+    expect(files.button).toContain('data-size={size}');
+    expect(files.button).toContain("aria-invalid");
+    expect(files.button).toContain("focus-visible:ring-2");
   });
 
-  it("defines Select and Collapsible component-layer controls and token utilities", () => {
-    expect(selectTsx).toContain('data-slot="select-trigger"');
-    expect(selectTsx).toContain('data-slot="select-content"');
-    expect(selectTsx).toContain('data-slot="select-item"');
-    expect(selectTsx).toContain("SelectGroup");
-    expect(selectTsx).toContain("SelectLabel");
-    expect(selectTsx).toContain("SelectValue");
-    expect(selectTsx).toContain("data-[disabled]:text-text-muted");
-    expect(selectTsx).toContain("field-select");
-    expect(selectTsx).toContain("select-content-width");
-    expect(themeCss).toContain("@utility field-select");
-    expect(themeCss).toContain("@utility select-content-width");
-    expect(themeCss).toContain("--radix-select-trigger-width");
+  it("aligns Alert, Badge, Label and text controls to official semantics", () => {
+    expect(files.alert).toContain('role = "alert"');
+    for (const variant of ["default", "destructive", "notice"]) {
+      expect(files.alert).toContain(`${variant}:`);
+    }
+    expect(files.alert).not.toContain("asChild");
+    expect(files.alert).not.toMatch(/\bstatus:|\bsize:/);
+    expect(files.alert).toContain("AlertTitle");
+    expect(files.alert).toContain("AlertDescription");
 
-    expect(collapsibleTsx).toContain('data-slot="collapsible-trigger"');
-    expect(collapsibleTsx).toContain('data-slot="collapsible-content"');
-    expect(collapsibleTsx).toContain("ChevronDown");
-    expect(collapsibleTsx).toContain("collapse-chevron");
-    expect(themeCss).toContain(".collapse-chevron");
-    expect(themeCss).toContain(
-      '[data-slot="collapsible-trigger"][data-state="open"] .collapse-chevron',
-    );
+    expect(files.badge).toContain("Slot.Root");
+    expect(files.badge).toContain("asChild");
+    expect(files.badge).toContain('data-slot="badge-dot"');
+    expect(themeCss).not.toContain(".badge-dot");
+    for (const variant of [
+      "default",
+      "secondary",
+      "destructive",
+      "outline",
+      "ghost",
+      "link",
+    ]) {
+      expect(files.badge).toContain(`${variant}:`);
+    }
+    expect(files.label).toContain('from "radix-ui"');
+    expect(files.label).not.toMatch(/\bmuted:/);
+
+    expect(files.input).toContain('data-slot="input"');
+    expect(files.input).toContain("aria-invalid");
+    expect(files.input).toContain("focus-visible:ring-2");
+    expect(files.input).not.toMatch(/\bsize:\s*\{/);
+    expect(files.input).not.toContain("find:");
+    expect(files.input).not.toContain("picker:");
+    expect(files.textarea).toContain('data-slot="textarea"');
+    expect(files.textarea).not.toMatch(/\bsize:\s*\{/);
+    expect(files.textarea).not.toContain("chat:");
+    expect(themeCss).not.toContain("textarea-chat");
   });
 
-  it("defines Popover and Command combobox primitives with token utilities", () => {
-    expect(popoverTsx).toContain('data-slot="popover-content"');
-    expect(popoverTsx).toContain("bg-popover");
-    expect(popoverTsx).toContain("text-popover-foreground");
-    expect(popoverTsx).toContain("shadow-panel");
-    expect(popoverTsx).toContain("popover-width");
-    expect(themeCss).toContain("@utility popover-width");
-    expect(themeCss).toContain("--radix-popover-trigger-width");
+  it("aligns Select/Collapsible/Popover/Command/Toggle/Tabs to official primitives", () => {
+    expect(files.select).toContain('from "radix-ui"');
+    expect(files.select).toContain('data-slot="select-trigger"');
+    expect(files.select).toContain('data-slot="select-content"');
+    expect(files.select).toContain('data-slot="select-value"');
+    expect(files.select).toContain("SelectScrollUpButton");
+    expect(files.select).toContain("data-size={size}");
+    expect(files.select).not.toContain("field-select");
+    expect(files.select).not.toContain("picker:");
 
-    expect(commandTsx).toContain('data-slot="command"');
-    expect(commandTsx).toContain('data-slot="command-input"');
-    expect(commandTsx).toContain('data-slot="command-list"');
-    expect(commandTsx).toContain('data-slot="command-empty"');
-    expect(commandTsx).toContain('data-slot="command-item"');
-    expect(commandTsx).toContain("CommandGroup");
-    expect(commandTsx).toContain("data-[selected=true]:bg-primary-soft");
-    expect(commandTsx).toContain("shadow-picker-active");
-    expect(themeCss).toContain("@utility command-search");
-    expect(themeCss).toContain("@utility command-list");
-    expect(themeCss).toContain("@utility command-item");
-    expect(themeCss).toContain("@utility command-empty");
+    expect(files.collapsible).toContain('from "radix-ui"');
+    expect(files.collapsible).toContain('data-slot="collapsible-trigger"');
+    expect(files.collapsible).toContain('data-slot="collapsible-chevron"');
+    expect(files.collapsible).toContain("ChevronDownIcon");
+
+    expect(files.popover).toContain('from "radix-ui"');
+    expect(files.popover).toContain('data-slot="popover-content"');
+    expect(files.popover).toContain("popover-width");
+    expect(files.command).toContain('data-slot="command-input"');
+    expect(files.command).toContain('data-slot="command-item"');
+    expect(files.command).toContain("data-[selected=true]:bg-primary-soft");
+    expect(themeCss).not.toContain("@utility command-search");
+
+    expect(files.toggle).toContain('from "radix-ui"');
+    expect(files.toggle).toContain('data-slot="toggle"');
+    expect(files.toggleGroup).toContain('from "radix-ui"');
+    expect(files.toggleGroup).toContain('data-slot="toggle-group"');
+    expect(files.toggleGroup).toContain('data-layout={layout}');
+    expect(themeCss).not.toContain("toggle-segment-size");
+
+    expect(files.tabs).toContain('from "radix-ui"');
+    expect(files.tabs).toContain('data-slot="tabs"');
+    expect(files.tabs).toContain("bookmark");
+    expect(files.tabs).toContain("sticky top-0");
+    expect(files.tabs).toContain("flex-col");
+    expect(themeCss).not.toContain("@utility reading-tablist");
+
+    expect(files.contextMenu).toContain('from "radix-ui"');
+    expect(files.contextMenu).toContain('data-slot="context-menu-content"');
+    expect(files.dialog).toContain('from "radix-ui"');
+    expect(files.dialog).toContain("showCloseButton");
+    expect(files.alertDialog).toContain('from "radix-ui"');
   });
 
-  it("defines Toggle/ToggleGroup, Badge, bookmark Tabs and scan-status Alert tokens", () => {
-    expect(toggleTsx).toContain('data-slot="toggle"');
-    expect(toggleTsx).toContain("data-[state=on]:bg-primary-soft");
-    expect(toggleGroupTsx).toContain('data-slot="toggle-group"');
-    expect(toggleGroupTsx).toContain('data-slot="toggle-group-item"');
-    expect(toggleGroupTsx).toContain("segment");
-    expect(themeCss).toContain("@utility toggle-segment-size");
-    expect(themeCss).toContain("@utility toggle-size-sm");
-    expect(themeCss).toContain("@utility toggle-size-lg");
-
-    expect(badgeTsx).toContain('data-slot="badge"');
-    expect(badgeTsx).toContain("primary-outline");
-    expect(badgeTsx).toContain("notice-outline");
-    expect(badgeTsx).toContain("badge-primary-border");
-    expect(badgeTsx).toContain("badge-size-xs");
-    expect(themeCss).toContain("@utility badge-size-default");
-    expect(themeCss).toContain("@utility badge-size-sm");
-    expect(themeCss).toContain("@utility badge-size-xs");
-    expect(themeCss).toContain(".badge-dot::before");
-
-    expect(tabsTsx).toContain("bookmark");
-    expect(tabsTsx).toContain("reading-tablist");
-    expect(tabsTsx).toContain("bookmark-size");
-    expect(themeCss).toContain("@utility reading-tablist");
-
-    expect(alertTsx).toContain("alert-scan");
-    expect(themeCss).toContain("@utility alert-scan");
+  it("adds and exports the official-shape Empty/Field/Item/ScrollArea/Tooltip/Kbd/Spinner components", () => {
+    for (const slot of [
+      "empty",
+      "empty-header",
+      "empty-icon",
+      "empty-title",
+      "empty-description",
+      "empty-content",
+    ]) {
+      expect(files.empty).toContain(`data-slot="${slot}"`);
+    }
+    expect(files.field).toContain('role="alert"');
+    expect(files.field).toContain('data-slot="field-error"');
+    expect(files.field).toContain('data-slot="field-description"');
+    expect(files.item).toContain('role="list"');
+    expect(files.item).toContain("Slot.Root");
+    expect(files.item).toContain('data-slot="item-actions"');
+    expect(files.scrollArea).toContain('from "radix-ui"');
+    expect(files.scrollArea).toContain("viewportRef");
+    expect(files.scrollArea).toContain('data-slot="scroll-area-viewport"');
+    expect(files.tooltip).toContain('from "radix-ui"');
+    expect(files.tooltip).toContain("TooltipProvider");
+    expect(files.tooltip).toContain('data-slot="tooltip-content"');
+    expect(files.kbd).toContain('data-slot="kbd"');
+    expect(files.kbd).toContain('data-slot="kbd-group"');
+    expect(files.spinner).toContain('role="status"');
+    expect(files.spinner).toContain("animate-spin");
+    expect(files.sonner).toContain("theme=\"system\"");
+    expect(files.sonner).not.toContain("next-themes");
+    for (const name of [
+      "empty",
+      "field",
+      "item",
+      "kbd",
+      "scroll-area",
+      "spinner",
+      "tooltip",
+    ]) {
+      expect(files.index).toContain(`./${name}`);
+    }
   });
 });
 
@@ -323,6 +414,8 @@ describe("layered style entry", () => {
     expect(indexCss).toMatch(/@layer\s+theme,\s*base,\s*legacy,\s*utilities;/);
     expect(indexCss).toContain('"tailwindcss/theme.css"');
     expect(indexCss).toContain('"tailwindcss/utilities.css"');
+    expect(indexCss).toContain('"tw-animate-css"');
+    expect(indexCss).toContain('"shadcn/tailwind.css"');
     expect(indexCss).not.toContain("preflight");
     expect(indexCss).not.toMatch(/@import\s+["']tailwindcss["']/);
     expect(indexCss).toMatch(/@import\s+["']\.\/app\.css["']\s+layer\(legacy\);/);
@@ -331,8 +424,48 @@ describe("layered style entry", () => {
     expect(mainTsx).not.toContain('import "./styles/app.css";');
   });
 
-  it("keeps legacy app.css inside its own layer and out of @theme", () => {
+  it("keeps app.css in the legacy layer without @theme", () => {
     expect(appCss).not.toContain("@theme");
     expect(themeCss).toContain("@theme inline");
+  });
+
+  it("tokens-only app.css base and document content", () => {
+    expect(appCss).toContain("--reading-width-comfortable: 820px");
+    expect(appCss).toContain("--tree-row-height: 28px");
+  });
+
+  it("keeps workspace tree JS constants and CSS tokens in sync", () => {
+    const layout = readFileSync(join(ROOT, "src", "lib", "layout.ts"), "utf8");
+    const value = (name: string) => {
+      const match = new RegExp(
+        `--${name}\\s*:\\s*(\\d+)px;`,
+      ).exec(appCss);
+      if (!match) throw new Error(`Missing token --${name}`);
+      return Number(match[1]);
+    };
+    expect(layout).toMatch(/TREE_ROW_HEIGHT\s*=\s*(\d+)/);
+    expect(Number(/TREE_ROW_HEIGHT\s*=\s*(\d+)/.exec(layout)?.[1])).toBe(
+      value("tree-row-height"),
+    );
+    expect(Number(/TREE_INDENT_BASE\s*=\s*(\d+)/.exec(layout)?.[1])).toBe(
+      value("tree-indent-base"),
+    );
+    expect(Number(/TREE_INDENT_STEP\s*=\s*(\d+)/.exec(layout)?.[1])).toBe(
+      value("tree-indent-step"),
+    );
+  });
+});
+
+describe("business shell contracts", () => {
+  const appTsx = readFileSync(join(ROOT, "src", "App.tsx"), "utf8");
+
+  it("uses Kbd instead of bare kbd for the find shortcut", () => {
+    expect(appTsx).toContain("<Kbd>Ctrl+F</Kbd>");
+    expect(appTsx).not.toMatch(/<kbd\b/);
+  });
+
+  it("wraps the app root with a single TooltipProvider", () => {
+    expect(appTsx).toContain("<TooltipProvider>");
+    expect(appTsx.match(/<TooltipProvider>/g)).toHaveLength(1);
   });
 });

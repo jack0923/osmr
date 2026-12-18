@@ -48,8 +48,10 @@ describe("AiChatDialog", () => {
     render(<AiChatDialog {...baseProps({ messages: MESSAGES })} />);
     const log = screen.getByRole("log", { name: "问答记录" });
 
-    expect(log.querySelector(".ai-chat-text")?.textContent).toBe("第一条问题");
-    const answer = log.querySelector(".ai-chat-answer");
+    expect(
+      log.querySelector('[data-slot="ai-chat-text"]')?.textContent,
+    ).toBe("第一条问题");
+    const answer = log.querySelector('[data-slot="ai-chat-answer"]');
     expect(answer?.textContent).toContain("第一条回答");
     expect(answer?.querySelector("pre code")).not.toBeNull();
     expect(log.textContent).toContain("密钥无效");
@@ -68,8 +70,11 @@ describe("AiChatDialog", () => {
       />,
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByText("纯文本回答")).toHaveClass("ai-chat-text");
-    expect(document.querySelector(".ai-chat-answer")).toBeNull();
+    expect(screen.getByText("纯文本回答")).toHaveAttribute(
+      "data-slot",
+      "ai-chat-text",
+    );
+    expect(document.querySelector('[data-slot="ai-chat-answer"]')).toBeNull();
   });
 
   it("shows the empty hint before any turn and the selection emphasis", () => {
@@ -116,6 +121,22 @@ describe("AiChatDialog", () => {
 
     fireEvent.submit(send.closest("form") as HTMLFormElement);
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("keeps the message viewport scroll position when hidden and shown again", () => {
+    const { rerender } = render(
+      <AiChatDialog {...baseProps({ messages: MESSAGES })} />,
+    );
+    const viewport = document.querySelector<HTMLElement>(
+      '[data-slot="ai-chat-view"] [data-slot="scroll-area-viewport"]',
+    );
+    expect(viewport).not.toBeNull();
+    if (!viewport) return;
+    viewport.scrollTop = 140;
+    rerender(<AiChatDialog {...baseProps({ active: false, messages: MESSAGES })} />);
+    expect(viewport.scrollTop).toBe(140);
+    rerender(<AiChatDialog {...baseProps({ messages: MESSAGES })} />);
+    expect(viewport.scrollTop).toBe(140);
   });
 
   it("invokes retry and routes content link clicks to the controlled handler", async () => {

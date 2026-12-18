@@ -3,6 +3,8 @@
 @layer theme, base, legacy, utilities;
 
 @import "tailwindcss/theme.css" layer(theme);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "./ui-theme.css";
 @import "./app.css" layer(legacy);

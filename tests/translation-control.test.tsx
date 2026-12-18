@@ -34,8 +34,11 @@ describe("translation control", () => {
     renderControl({ phase: "idle", view: "original", done: 0, total: 0 }, { onStart });
 
     const button = screen.getByRole("button", { name: "翻译" });
-    expect(button).toHaveAttribute(
-      "title",
+    expect(button).not.toHaveAttribute("title");
+    await user.hover(button);
+    expect(
+      await screen.findByRole("tooltip"),
+    ).toHaveTextContent(
       "翻译引擎：哔哩哔哩 Index-Translate（内容将发送至第三方）",
     );
     expect(screen.queryByRole("radiogroup", { name: "翻译视图" })).toBeNull();

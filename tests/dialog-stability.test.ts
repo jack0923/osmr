@@ -1,34 +1,34 @@
+import { createElement } from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../src/components/ui/dialog";
 
 const ROOT = process.cwd();
 const THEME_CSS = join(ROOT, "src", "styles", "ui-theme.css");
 const DIALOG_TSX = join(ROOT, "src", "components", "ui", "dialog.tsx");
+const SCROLL_AREA_TSX = join(
+  ROOT,
+  "src",
+  "components",
+  "ui",
+  "scroll-area.tsx",
+);
 const TABS_TSX = join(ROOT, "src", "components", "ui", "tabs.tsx");
+const APP_TABS_TSX = join(ROOT, "src", "components", "Tabs.tsx");
 const themeCss = readFileSync(THEME_CSS, "utf8");
 const dialogTsx = readFileSync(DIALOG_TSX, "utf8");
+const scrollAreaTsx = readFileSync(SCROLL_AREA_TSX, "utf8");
 const tabsTsx = readFileSync(TABS_TSX, "utf8");
-
-function findBlock(source: string, opener: RegExp): string {
-  const match = opener.exec(source);
-  if (!match) throw new Error(`Block not found: ${opener}`);
-  const open = source.indexOf("{", match.index);
-  if (open < 0) throw new Error(`Opening brace not found: ${opener}`);
-  let depth = 0;
-  for (let index = open; index < source.length; index += 1) {
-    if (source[index] === "{") depth += 1;
-    if (source[index] === "}") {
-      depth -= 1;
-      if (depth === 0) return source.slice(open + 1, index);
-    }
-  }
-  throw new Error(`Unclosed block: ${opener}`);
-}
-
-function utilityBody(name: string): string {
-  return findBlock(themeCss, new RegExp(`@utility\\s+${name}\\s*\\{`));
-}
+const appTabsTsx = readFileSync(APP_TABS_TSX, "utf8");
 
 function themeToken(name: string): string {
   const match = new RegExp(`--${name}\\s*:\\s*([^;]+);`).exec(themeCss);
@@ -36,115 +36,100 @@ function themeToken(name: string): string {
   return match[1].trim();
 }
 
-function sourceOf(file: string): string {
-  return readFileSync(join(ROOT, "src", "components", file), "utf8");
-}
-
-describe("dialog-stability stable height contract", () => {
-  it("clamps the stable dialog to a fixed, viewport-bounded height", () => {
-    const body = utilityBody("dialog-stable");
-    const heights = [...body.matchAll(/(?:^|[;\n])\s*height\s*:\s*([^;]+);/g)].map(
-      (match) => match[1].trim(),
-    );
-
-    expect(heights.length).toBeGreaterThanOrEqual(2);
-    for (const value of heights) {
-      expect(value).toMatch(/^min\(\s*var\(--dialog-stable-height\),\s*calc\(/);
-      expect(value).not.toContain("auto");
-    }
-    expect(heights.join(" ")).toContain("100dvh");
-    expect(heights.join(" ")).toContain("100vh");
+describe("dialog-stability token contract", () => {
+  it("keeps fixed, viewport-bounded dialog dimensions", () => {
     expect(themeToken("dialog-stable-height")).toBe("520px");
     expect(themeToken("dialog-stable-gutter")).toBe("96px");
-
-    expect(body).toMatch(/display\s*:\s*flex/);
-    expect(body).toMatch(/flex-direction\s*:\s*column/);
-  });
-
-  it("reserves the scrollbar gutter on the stable dialog", () => {
-    expect(utilityBody("dialog-stable")).toMatch(/scrollbar-gutter\s*:\s*stable/);
-  });
-
-  it("scrolls overflowing content inside the dialog body", () => {
-    const body = utilityBody("dialog-body");
-    expect(body).toMatch(/flex\s*:\s*1/);
-    expect(body).toMatch(/min-height\s*:\s*0/);
-    expect(body).toMatch(/overflow-y\s*:\s*auto/);
-    expect(body).toMatch(/scrollbar-gutter\s*:\s*stable/);
-  });
-
-  it("keeps the default dialog content-sized for single-view dialogs", () => {
-    expect(dialogTsx).toContain('default: "dialog-width-default"');
-    const widthBody = utilityBody("dialog-width-default");
-    expect(widthBody).not.toMatch(/height\s*:/);
-    expect(widthBody).not.toContain("dialog-stable");
-  });
-
-  it("prevents the stable dialog itself from scrolling", () => {
-    const body = utilityBody("dialog-stable");
-    expect(body).toMatch(/overflow\s*:\s*hidden/);
-    expect(body).not.toMatch(/overflow(?:-y)?\s*:\s*auto/);
-  });
-
-  it("pins the header and footer outside the scroll area", () => {
-    expect(utilityBody("dialog-pinned")).toMatch(/flex-shrink\s*:\s*0/);
-    expect(sourceOf("SettingsDialog.tsx")).toContain(
-      'className="settings-header dialog-pinned"',
-    );
-    expect(sourceOf("SettingsDialog.tsx")).toContain(
-      'className="settings-footer dialog-pinned"',
-    );
-    expect(sourceOf("WorkspacePicker.tsx")).toContain(
-      'className="picker-header dialog-pinned"',
-    );
-  });
-
-  it("wires the app dialogs with header, body and footer", () => {
-    const settings = sourceOf("SettingsDialog.tsx");
-    for (const token of [
-      'size="settings"',
-      "<DialogBody",
-      "settings-header",
-      "settings-footer",
-    ]) {
-      expect(settings).toContain(token);
-    }
-    const picker = sourceOf("WorkspacePicker.tsx");
-    for (const token of [
-      'size="picker"',
-      "<DialogBody",
-      "picker-header",
-      "picker-actions",
-      "picker-remote-actions",
-    ]) {
-      expect(picker).toContain(token);
-    }
-  });
-
-  it("does not reintroduce whole-dialog scrolling", () => {
-    expect(utilityBody("dialog-surface")).not.toMatch(/overflow(?:-y)?\s*:\s*auto/);
-    expect(dialogTsx).toMatch(/settings:\s*"dialog-width-settings dialog-stable font-safe"/);
-    expect(dialogTsx).toMatch(/picker:\s*"dialog-width-picker dialog-stable gap-2\.5"/);
-  });
-});
-
-describe("settings grouped layout contract", () => {
-  it("caps the settings dialog width", () => {
     expect(themeToken("dialog-settings-width")).toBe("760px");
-    expect(utilityBody("dialog-width-settings")).toMatch(
-      /width\s*:\s*min\(var\(--dialog-settings-width\),\s*calc\(/,
-    );
     expect(themeToken("dialog-picker-width")).toBe("560px");
     expect(themeToken("dialog-max-width")).toBe("460px");
     expect(themeToken("dialog-radius")).toBe("3px");
+    expect(themeToken("tabs-rail-width")).toBe("148px");
   });
 
-  it("keeps a fixed rail and flexible content column", () => {
-    expect(themeToken("tabs-rail-width")).toBe("148px");
-    expect(utilityBody("tabs-grid")).toMatch(
-      /grid-template-columns\s*:\s*var\(--tabs-rail-width\)\s+minmax\(0,\s*1fr\)/,
+  it("derives dialog surface and stable layout from tokens", () => {
+    expect(themeCss).toMatch(
+      /@utility\s+dialog-stable\s*\{[\s\S]*height:\s*min\(\s*var\(--dialog-stable-height\),\s*calc\(100dvh\s*-\s*var\(--dialog-stable-gutter\)\)\s*\)/,
     );
+    expect(themeCss).toMatch(
+      /@utility\s+dialog-stable\s*\{[\s\S]*display:\s*flex;[\s\S]*flex-direction:\s*column;[\s\S]*overflow:\s*hidden;/,
+    );
+    expect(themeCss).toMatch(
+      /@utility\s+dialog-stable\s*\{[\s\S]*scrollbar-gutter:\s*stable;/,
+    );
+    expect(themeCss).toMatch(
+      /@utility\s+dialog-width-settings\s*\{[\s\S]*var\(--dialog-settings-width\)/,
+    );
+    expect(themeCss).toMatch(
+      /@utility\s+dialog-width-picker\s*\{[\s\S]*var\(--dialog-picker-width\)/,
+    );
+    expect(themeCss).not.toMatch(/@utility\s+dialog-pinned/);
+  });
+});
+
+describe("dialog component structure contract", () => {
+  it("keeps header/footer pinned and body inside a ScrollArea viewport", () => {
+    expect(dialogTsx).toContain("dialog-width-settings dialog-stable font-safe");
+    expect(dialogTsx).toContain("dialog-width-picker dialog-stable");
+    expect(dialogTsx).toMatch(
+      /data-slot="dialog-header"[\s\S]*shrink-0/,
+    );
+    expect(dialogTsx).toMatch(
+      /data-slot="dialog-footer"[\s\S]*shrink-0/,
+    );
+    expect(dialogTsx).toContain("<ScrollArea");
+    expect(dialogTsx).toContain('viewportProps={{ "data-slot": "dialog-body" }}');
+    expect(dialogTsx).toContain("showCloseButton");
+    expect(dialogTsx).toContain("previousFocusRef");
+    expect(scrollAreaTsx).toContain("viewportRef");
+    expect(scrollAreaTsx).toContain("data-slot=\"scroll-area-viewport\"");
+  });
+
+  it("renders fixed height/width structure with header/footer outside scroll", async () => {
+    render(
+      createElement(
+        Dialog,
+        { open: true },
+        createElement(
+          DialogContent,
+          { size: "settings", showCloseButton: false },
+          createElement(
+            DialogHeader,
+            null,
+            createElement(DialogTitle, null, "设置"),
+          ),
+          createElement(DialogBody, null, "正文"),
+          createElement(DialogFooter, null, "底栏"),
+        ),
+      ),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "设置" });
+    expect(dialog).toHaveClass("dialog-width-settings", "dialog-stable");
+    const header = dialog.querySelector('[data-slot="dialog-header"]');
+    const footer = dialog.querySelector('[data-slot="dialog-footer"]');
+    const body = dialog.querySelector('[data-slot="dialog-body"]');
+    const scrollArea = dialog.querySelector('[data-slot="scroll-area"]');
+    await waitFor(() => expect(scrollArea).not.toBeNull());
+    expect(body).not.toBeNull();
+    expect(scrollArea?.contains(body as Node)).toBe(true);
+    expect(header?.closest('[data-slot="scroll-area"]')).toBeNull();
+    expect(footer?.closest('[data-slot="scroll-area"]')).toBeNull();
+    expect(body?.closest('[data-slot="scroll-area"]')).toBe(scrollArea);
+    expect(header).toHaveClass("shrink-0");
+    expect(footer).toHaveClass("shrink-0");
+  });
+});
+
+describe("settings split tabs layout contract", () => {
+  it("keeps a fixed rail and flexible content column via tokens", () => {
+    expect(appTabsTsx).toContain('layout="split"');
+    expect(appTabsTsx).not.toContain("tabs-grid");
+    expect(tabsTsx).toContain('data-layout={layout === "split" ? "split" : undefined}');
     expect(tabsTsx).toContain("sticky top-0");
     expect(tabsTsx).toContain("flex-col");
+    expect(themeCss).toMatch(
+      /\[data-slot="tabs"\]\[data-layout="split"\]\s*\{[\s\S]*grid-template-columns:\s*var\(--tabs-rail-width\)\s+minmax\(0,\s*1fr\);/,
+    );
   });
 });

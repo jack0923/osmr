@@ -1,11 +1,15 @@
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react";
-import * as CollapsiblePrimitive from "@radix-ui/react-collapsible";
-import { ChevronDown } from "lucide-react";
+import { Collapsible as CollapsiblePrimitive } from "radix-ui";
+import { ChevronDownIcon } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const Collapsible = CollapsiblePrimitive.Root;
+function Collapsible({
+  ...props
+}: React.ComponentProps<typeof CollapsiblePrimitive.Root>) {
+  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />;
+}
 
 const collapsibleTriggerVariants = cva(
   "flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent p-0 text-left",
@@ -43,8 +47,9 @@ function CollapsibleTrigger({
       {...props}
     >
       {children}
-      <ChevronDown
-        className="collapse-chevron size-4 shrink-0"
+      <ChevronDownIcon
+        data-slot="collapsible-chevron"
+        className="size-4 shrink-0 transition-transform"
         aria-hidden="true"
       />
     </CollapsiblePrimitive.Trigger>

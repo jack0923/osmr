@@ -1,4 +1,5 @@
 import {
+  Alert,
   AlertDialog,
   AlertDialogContent,
   AlertDialogDescription,
@@ -41,20 +42,24 @@ export function UnsavedChangesDialog({
           <AlertDialogTitle>未保存的修改</AlertDialogTitle>
         </AlertDialogHeader>
         <AlertDialogDescription>{message}</AlertDialogDescription>
-        {error ? <p className="dialog-error">{error}</p> : null}
+        {error ? (
+          <Alert variant="destructive" role="alert" className="mb-2.5">
+            {error}
+          </Alert>
+        ) : null}
         <AlertDialogFooter>
           <Button
-            variant="primary"
+            variant="default"
             onClick={onSave}
             disabled={busy}
             autoFocus
           >
             保存
           </Button>
-          <Button variant="danger" onClick={onDiscard} disabled={busy}>
+          <Button variant="destructive" onClick={onDiscard} disabled={busy}>
             放弃修改
           </Button>
-          <Button onClick={onCancel} disabled={busy}>
+          <Button variant="outline" onClick={onCancel} disabled={busy}>
             取消
           </Button>
         </AlertDialogFooter>

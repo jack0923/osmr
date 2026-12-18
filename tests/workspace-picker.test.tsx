@@ -107,12 +107,12 @@ describe("工作区选择器:最近列表", () => {
     expect(screen.getByText(/还没有打开过工作区/)).toBeInTheDocument();
     const localButton = screen.getByRole("button", { name: "打开本地文件夹" });
     // 标题与底部操作不随内容滚动:按钮位于滚动区之外。
-    expect(localButton.closest(".picker-body")).toBeNull();
+    expect(localButton.closest('[data-slot="dialog-body"]')).toBeNull();
     await user.click(localButton);
     expect(props.onOpenLocalFolder).toHaveBeenCalledTimes(1);
 
     const fileButton = screen.getByRole("button", { name: "打开文件" });
-    expect(fileButton.closest(".picker-body")).toBeNull();
+    expect(fileButton.closest('[data-slot="dialog-body"]')).toBeNull();
     await user.click(fileButton);
     expect(props.onOpenFile).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "打开远程文件夹" })).toBeInTheDocument();
@@ -123,8 +123,16 @@ describe("工作区选择器:最近列表", () => {
     const user = userEvent.setup();
 
     expect(screen.getByText("D:\\ws")).toBeInTheDocument();
-    expect(screen.getByTitle(/dev@build-01/)).toBeInTheDocument();
-    await user.click(screen.getByText("D:\\ws"));
+    const remoteRow = screen.getByRole("button", { name: /^dev@build-01/ });
+    expect(remoteRow).toBeInTheDocument();
+    expect(remoteRow).not.toHaveAttribute("title");
+    await user.hover(remoteRow);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "dev@build-01 /srv/project",
+    );
+    await user.click(
+      screen.getByText("D:\\ws", { selector: '[data-slot="item-title"]' }),
+    );
     expect(props.onOpenLocalEntry).toHaveBeenCalledWith("D:\\ws");
   });
 
@@ -139,7 +147,7 @@ describe("工作区选择器:最近列表", () => {
     const props = setup({ recent: [REMOTE_ENTRY], requestRemoteOpen });
     const user = userEvent.setup();
 
-    await user.click(screen.getByTitle(/dev@build-01/));
+    await user.click(screen.getByRole("button", { name: /^dev@build-01/ }));
     expect(requestRemoteOpen).toHaveBeenCalledWith("c1", "/srv/project");
     expect(screen.getByText("正在连接…")).toBeInTheDocument();
 
@@ -154,7 +162,7 @@ describe("工作区选择器:最近列表", () => {
     const props = setup({ recent: [REMOTE_ENTRY], requestRemoteOpen });
     const user = userEvent.setup();
 
-    await user.click(screen.getByTitle(/dev@build-01/));
+    await user.click(screen.getByRole("button", { name: /^dev@build-01/ }));
     expect(await screen.findByText(/无法连接服务器/)).toBeInTheDocument();
     expect(props.onClose).not.toHaveBeenCalled();
   });
@@ -178,11 +186,13 @@ describe("工作区选择器:最近列表", () => {
 
     expect(screen.getByText("路径已不在")).toBeInTheDocument();
     expect(screen.getByText(/连接不可用 · 点击重试/)).toBeInTheDocument();
-    await user.click(screen.getByText("D:\\ws"));
+    await user.click(
+      screen.getByText("D:\\ws", { selector: '[data-slot="item-title"]' }),
+    );
     expect(props.onOpenLocalEntry).not.toHaveBeenCalled();
 
     // 远程条目允许点击重试，成功后关闭选择器。
-    await user.click(screen.getByTitle(/dev@build-01/));
+    await user.click(screen.getByRole("button", { name: /^dev@build-01/ }));
     expect(requestRemoteOpen).toHaveBeenCalledWith("c1", "/srv/project");
     await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
   });
@@ -215,11 +225,11 @@ describe("工作区选择器:最近列表", () => {
       ],
     });
 
-    const first = screen.getByText("A").closest("button");
+    const first = screen.getByRole("button", { name: /^A/ });
     await waitFor(() => expect(first).toHaveFocus());
 
     fireEvent.keyDown(window, { key: "ArrowDown" });
-    const second = screen.getByText("B").closest("button");
+    const second = screen.getByRole("button", { name: /^B/ });
     expect(second).toHaveFocus();
 
     fireEvent.keyDown(window, { key: "Enter" });
