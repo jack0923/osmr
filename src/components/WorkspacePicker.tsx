@@ -31,7 +31,6 @@ import {
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemGroup,
   ItemMedia,
   ItemTitle,
@@ -621,6 +620,9 @@ export function WorkspacePicker({
                       <ItemGroup className="m-0 flex list-none flex-col gap-0.5 p-0">
                         {recent.map((entry, index) => {
                           const remote = isRemoteEntry(entry);
+                          const connection = remote
+                            ? connections.find((item) => item.id === entry.connectionId)
+                            : undefined;
                           const rowError =
                             recentError?.key === entry.key ? recentError.message : null;
                           const meta = !entry.available
@@ -630,12 +632,22 @@ export function WorkspacePicker({
                             : recentBusyKey === entry.key
                               ? "正在连接…"
                               : formatLastOpened(entry.lastOpenedAt);
+                          // 远程条目把路径作为主标题、连接主机作为副信息，避免
+                          // "dev@host /path" 挤在同一行难以扫读。
+                          const title = remote
+                            ? entry.remotePath || entry.displayPath
+                            : entry.displayPath;
+                          const subtitle = remote
+                            ? [connection ? connectionLabel(connection) : "远程连接", meta]
+                                .filter(Boolean)
+                                .join(" · ")
+                            : meta;
                           return (
                             <Item
                               key={entry.key}
                               variant="default"
                               size="sm"
-                              className="group/item gap-2 rounded-control border-0 bg-transparent px-2 py-1.5 hover:bg-secondary"
+                              className="group/item gap-2 rounded-control border-0 bg-transparent px-2 py-1.5 hover:bg-secondary data-[active=true]:bg-secondary data-[active=true]:shadow-picker-active"
                               data-active={index === activeIndex ? "true" : undefined}
                             >
                               <div className="min-w-0 flex-1">
@@ -647,7 +659,7 @@ export function WorkspacePicker({
                                   }}
                                   variant="ghost"
                                   size="sm"
-                                  className="h-auto min-h-0 w-full items-start justify-start gap-2 rounded-control p-0 text-left font-normal whitespace-normal hover:bg-transparent"
+                                  className="h-auto min-h-0 w-full items-center justify-start gap-2.5 rounded-control p-0 text-left font-normal whitespace-normal hover:bg-transparent"
                                   disabled={
                                     (!entry.available && !remote) ||
                                     recentBusyKey !== null
@@ -657,7 +669,7 @@ export function WorkspacePicker({
                                 >
                                   <ItemMedia
                                     variant="icon"
-                                    className="mt-0.5 size-5 shrink-0 border-0 bg-transparent text-text-muted"
+                                    className="size-5 shrink-0 border-0 bg-transparent text-text-muted"
                                   >
                                     {remote ? (
                                       <ServerIcon aria-hidden="true" />
@@ -665,13 +677,13 @@ export function WorkspacePicker({
                                       <FolderIcon aria-hidden="true" />
                                     )}
                                   </ItemMedia>
-                                  <ItemContent className="min-w-0 gap-0.5 text-left">
-                                    <ItemTitle className="max-w-full truncate text-control font-normal text-text">
-                                      {entry.displayPath}
+                                  <ItemContent className="min-w-0 flex-1 flex-row items-center gap-2 text-left">
+                                    <ItemTitle className="min-w-0 flex-1 truncate text-control leading-tight font-normal text-text">
+                                      {title}
                                     </ItemTitle>
-                                    <ItemDescription className="truncate text-label text-text-muted">
-                                      {meta}
-                                    </ItemDescription>
+                                    <span className="shrink-0 whitespace-nowrap text-label text-text-muted">
+                                      {subtitle}
+                                    </span>
                                   </ItemContent>
                                 </Button>
                                 {rowError ? (
@@ -687,7 +699,7 @@ export function WorkspacePicker({
                                       type="button"
                                       variant="ghost"
                                       size="icon-xs"
-                                      className="opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100"
+                                      className="opacity-0 group-hover/item:opacity-100 group-data-[active=true]/item:opacity-100 focus-visible:opacity-100"
                                       aria-label={`移除最近记录：${entry.displayPath}`}
                                       onClick={() => onRemoveRecent(entry.key)}
                                     >
@@ -750,7 +762,7 @@ export function WorkspacePicker({
                             key={connection.id}
                             variant="default"
                             size="sm"
-                            className="gap-2 rounded-control border-0 bg-transparent px-2 py-1.5 hover:bg-secondary data-[selected=true]:bg-primary-soft"
+                            className="gap-2 rounded-control border-0 bg-transparent px-2 py-1.5 hover:bg-secondary data-[selected=true]:bg-primary-soft data-[selected=true]:shadow-picker-active"
                             data-selected={
                               selectedId === connection.id ? "true" : undefined
                             }
@@ -759,27 +771,27 @@ export function WorkspacePicker({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="h-auto min-h-0 flex-1 items-start justify-start gap-2 rounded-control p-0 text-left font-normal whitespace-normal hover:bg-transparent"
+                              className="h-auto min-h-0 flex-1 items-center justify-start gap-2.5 rounded-control p-0 text-left font-normal whitespace-normal hover:bg-transparent"
                               aria-pressed={selectedId === connection.id}
                               onClick={() => setSelectedId(connection.id)}
                             >
                               <ItemMedia
                                 variant="icon"
-                                className="mt-0.5 size-5 shrink-0 border-0 bg-transparent text-text-muted"
+                                className="size-5 shrink-0 border-0 bg-transparent text-text-muted"
                               >
                                 <ServerIcon aria-hidden="true" />
                               </ItemMedia>
-                              <ItemContent className="min-w-0 gap-0.5 text-left">
-                                <ItemTitle className="max-w-full truncate text-control font-normal text-text">
+                              <ItemContent className="min-w-0 flex-1 flex-row items-center gap-2 text-left">
+                                <ItemTitle className="min-w-0 flex-1 truncate text-control leading-tight font-normal text-text">
                                   {label}
                                 </ItemTitle>
-                                <ItemDescription className="truncate text-label text-text-muted">
+                                <span className="shrink-0 whitespace-nowrap text-label text-text-muted">
                                   {connection.user}@{connection.host}
                                   {connection.port !== 22 ? `:${connection.port}` : ""}
                                   {connection.hostKeyFingerprint
                                     ? " · 指纹已锁定"
                                     : " · 首次连接需确认指纹"}
-                                </ItemDescription>
+                                </span>
                               </ItemContent>
                               {connection.hostKeyFingerprint ? (
                                 <LockIcon

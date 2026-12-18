@@ -123,7 +123,7 @@ describe("工作区选择器:最近列表", () => {
     const user = userEvent.setup();
 
     expect(screen.getByText("D:\\ws")).toBeInTheDocument();
-    const remoteRow = screen.getByRole("button", { name: /^dev@build-01/ });
+    const remoteRow = screen.getByRole("button", { name: /^\/srv\/project/ });
     expect(remoteRow).toBeInTheDocument();
     expect(remoteRow).not.toHaveAttribute("title");
     // 行内已显示完整连接信息，悬停不再弹出遮挡标题的工具提示。
@@ -146,9 +146,9 @@ describe("工作区选择器:最近列表", () => {
     const props = setup({ recent: [REMOTE_ENTRY], requestRemoteOpen });
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: /^dev@build-01/ }));
+    await user.click(screen.getByRole("button", { name: /^\/srv\/project/ }));
     expect(requestRemoteOpen).toHaveBeenCalledWith("c1", "/srv/project");
-    expect(screen.getByText("正在连接…")).toBeInTheDocument();
+    expect(screen.getByText(/正在连接/)).toBeInTheDocument();
 
     resolveOpen("opened");
     await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
@@ -161,7 +161,7 @@ describe("工作区选择器:最近列表", () => {
     const props = setup({ recent: [REMOTE_ENTRY], requestRemoteOpen });
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: /^dev@build-01/ }));
+    await user.click(screen.getByRole("button", { name: /^\/srv\/project/ }));
     expect(await screen.findByText(/无法连接服务器/)).toBeInTheDocument();
     expect(props.onClose).not.toHaveBeenCalled();
   });
@@ -191,7 +191,7 @@ describe("工作区选择器:最近列表", () => {
     expect(props.onOpenLocalEntry).not.toHaveBeenCalled();
 
     // 远程条目允许点击重试，成功后关闭选择器。
-    await user.click(screen.getByRole("button", { name: /^dev@build-01/ }));
+    await user.click(screen.getByRole("button", { name: /^\/srv\/project/ }));
     expect(requestRemoteOpen).toHaveBeenCalledWith("c1", "/srv/project");
     await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
   });
