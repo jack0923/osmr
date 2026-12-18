@@ -105,10 +105,7 @@ function TreeRowItem({
               "·"
             )}
           </span>
-          <span
-            className="overflow-hidden text-ellipsis"
-            title={row.node.relativePath}
-          >
+          <span className="overflow-hidden text-ellipsis">
             {row.node.name}
           </span>
         </div>
