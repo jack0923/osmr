@@ -83,7 +83,7 @@ export function FontPicker({
             type="button"
             variant="outline"
             size="sm"
-            className="h-auto min-h-8 w-full justify-between py-1.5 text-left font-normal"
+            className="h-auto min-h-8 w-full justify-between py-1.5 text-left font-normal hover:bg-background hover:text-text"
             aria-label={label}
             aria-expanded={open}
           >
