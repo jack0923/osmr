@@ -10,6 +10,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui";
 import * as commands from "../api/commands";
 import { subscribeRemoteOpenStages } from "../api/events";
 import { errorMessage } from "../lib/errors";
@@ -152,7 +158,6 @@ export function WorkspacePicker({
   onRemoveRecent,
   onRegistryChanged,
 }: WorkspacePickerProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
   const localButtonRef = useRef<HTMLButtonElement>(null);
   const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
@@ -253,32 +258,6 @@ export function WorkspacePicker({
     return () => window.clearTimeout(timer);
     // 仅在挂载时定位一次;后续键盘导航自行移动焦点。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // 模态焦点圈:Tab 不逃出选择器。
-  useEffect(() => {
-    const onTab = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((element) => element.offsetParent !== null);
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onTab);
-    return () => window.removeEventListener("keydown", onTab);
   }, []);
 
   const activateRecent = useCallback(
@@ -552,15 +531,19 @@ export function WorkspacePicker({
               : null;
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div
-        ref={dialogRef}
-        className="modal workspace-picker modal--stable"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="workspace-picker-title"
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <DialogContent
+        size="picker"
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onPointerDownOutside={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
       >
-        <div className="picker-header modal-header">
+        <div className="picker-header dialog-pinned">
           <div className="picker-title-group">
             {view === "remote" ? (
               <button
@@ -572,9 +555,9 @@ export function WorkspacePicker({
                 <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             ) : null}
-            <h2 id="workspace-picker-title">
+            <DialogTitle>
               {view === "remote" ? "打开远程文件夹" : "打开工作区"}
-            </h2>
+            </DialogTitle>
           </div>
           <button
             type="button"
@@ -586,7 +569,7 @@ export function WorkspacePicker({
           </button>
         </div>
 
-        <div className="picker-body modal-body">
+        <DialogBody className="picker-body">
         {view === "recent" ? (
           <>
             {recent.length === 0 ? (
@@ -935,10 +918,10 @@ export function WorkspacePicker({
 
           </>
         )}
-        </div>
+        </DialogBody>
 
         {view === "recent" ? (
-          <div className="picker-actions modal-footer">
+          <div className="picker-actions dialog-pinned">
             <button
               type="button"
               className="button"
@@ -967,7 +950,7 @@ export function WorkspacePicker({
             </button>
           </div>
         ) : (
-          <div className="picker-remote-actions modal-footer">
+          <div className="picker-remote-actions dialog-pinned">
             <label className="picker-field picker-field-wide">
               <span>远程路径</span>
               <input
@@ -987,8 +970,8 @@ export function WorkspacePicker({
             </button>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

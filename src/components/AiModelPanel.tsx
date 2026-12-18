@@ -1,4 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { Input, inputVariants } from "@/components/ui";
 import { useEffect, useRef, useState } from "react";
 import { useAiModel } from "../features/settings/useAiModel";
 import { CUSTOM_MODEL_OPTION, findPreset } from "../features/settings/aiModel";
@@ -175,7 +176,7 @@ export function AiModelPanel() {
         <label className="settings-ai-field">
           <span className="settings-ai-label">服务商</span>
           <select
-            className="settings-ai-select"
+            className={inputVariants()}
             value={providerId ?? ""}
             onChange={(event) => selectProvider(event.target.value)}
           >
@@ -198,7 +199,7 @@ export function AiModelPanel() {
         <label className="settings-ai-field">
           <span className="settings-ai-label">模型</span>
           <select
-            className="settings-ai-select"
+            className={inputVariants()}
             value={modelSelectValue}
             onChange={(event) => handleModelSelect(event.target.value)}
             disabled={providerId === null}
@@ -217,10 +218,9 @@ export function AiModelPanel() {
         <div className="settings-ai-row">
           <label className="settings-ai-field">
             <span className="settings-ai-label">自定义模型 ID</span>
-            <input
+            <Input
               ref={customInputRef}
               type="text"
-              className="settings-ai-select"
               value={draft}
               placeholder="输入模型 ID，如 ep-20240620…"
               onChange={(event) => setDraft(event.target.value)}
@@ -248,9 +248,8 @@ export function AiModelPanel() {
       <div className="settings-ai-row">
         <label className="settings-ai-field">
           <span className="settings-ai-label">API Key</span>
-          <input
+          <Input
             type="password"
-            className="settings-ai-select"
             value={keyDraft}
             placeholder={keySaved ? "已保存" : "粘贴密钥后保存"}
             onChange={(event) => setKeyDraft(event.target.value)}

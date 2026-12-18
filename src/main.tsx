@@ -9,7 +9,7 @@ import {
 import { AppearanceProvider } from "./features/settings/useAppearance";
 import { ReadingWidthProvider } from "./features/settings/useReadingWidth";
 import { installNativeContextMenuGuard } from "./lib/context-menu";
-import "./styles/app.css";
+import "./styles/index.css";
 
 // 原生右键菜单全局屏蔽:应用内右键行为一律由自有菜单体系提供。
 installNativeContextMenuGuard();

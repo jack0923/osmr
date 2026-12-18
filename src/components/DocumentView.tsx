@@ -7,7 +7,13 @@ import {
   useState,
   type MouseEvent,
 } from "react";
-import * as ContextMenu from "@radix-ui/react-context-menu";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuPortal,
+  ContextMenuTrigger,
+} from "@/components/ui";
 import { readImage } from "../api/commands";
 import { useDocumentChat } from "../features/chat/useDocumentChat";
 import { readinessGuidance, useAiReadiness } from "../features/chat/useAiReadiness";
@@ -169,32 +175,30 @@ function ReadingMenuContent({
   canAskAi = false,
 }: ReadingMenuContentProps) {
   return (
-    <ContextMenu.Portal>
-      <ContextMenu.Content
-        className="menu-content"
+    <ContextMenuPortal>
+      <ContextMenuContent
         onCloseAutoFocus={(event) => {
           // 焦点回到阅读区,不丢给 body。
           event.preventDefault();
           onClosed();
         }}
       >
-        <ContextMenu.Item className="menu-item" disabled={!canCopy} onSelect={onCopy}>
+        <ContextMenuItem disabled={!canCopy} onSelect={onCopy}>
           复制
-        </ContextMenu.Item>
-        <ContextMenu.Item className="menu-item" onSelect={onSelectAll}>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onSelectAll}>
           全选
-        </ContextMenu.Item>
+        </ContextMenuItem>
         {onAskAi ? (
-          <ContextMenu.Item
-            className="menu-item"
+          <ContextMenuItem
             disabled={!canAskAi}
             onSelect={onAskAi}
           >
             问 AI
-          </ContextMenu.Item>
+          </ContextMenuItem>
         ) : null}
-      </ContextMenu.Content>
-    </ContextMenu.Portal>
+      </ContextMenuContent>
+    </ContextMenuPortal>
   );
 }
 
@@ -694,8 +698,8 @@ export function DocumentView({
       ) : null}
 
       {mode === "readonly" && doc.kind === "yaml" ? (
-        <ContextMenu.Root onOpenChange={handleReadingMenuOpenChange}>
-          <ContextMenu.Trigger asChild>
+        <ContextMenu onOpenChange={handleReadingMenuOpenChange}>
+          <ContextMenuTrigger asChild>
             <article
               ref={readonlyRef}
               tabIndex={-1}
@@ -704,14 +708,14 @@ export function DocumentView({
             >
               <YamlView content={doc.content} />
             </article>
-          </ContextMenu.Trigger>
+          </ContextMenuTrigger>
           <ReadingMenuContent
             canCopy={readingSelection.length > 0}
             onCopy={() => void handleCopySelection()}
             onSelectAll={handleSelectAllReading}
             onClosed={() => readonlyRef.current?.focus()}
           />
-        </ContextMenu.Root>
+        </ContextMenu>
       ) : mode === "readonly" ? (
         <div className="document-sheet">
           <div
@@ -741,8 +745,8 @@ export function DocumentView({
               AI提问
             </button>
           </div>
-          <ContextMenu.Root onOpenChange={handleReadingMenuOpenChange}>
-            <ContextMenu.Trigger asChild>
+          <ContextMenu onOpenChange={handleReadingMenuOpenChange}>
+            <ContextMenuTrigger asChild>
               <article
                 ref={readonlyRef}
                 tabIndex={-1}
@@ -752,7 +756,7 @@ export function DocumentView({
                 onClick={handleContentClick}
                 dangerouslySetInnerHTML={{ __html: html }}
               />
-            </ContextMenu.Trigger>
+            </ContextMenuTrigger>
             <ReadingMenuContent
               canCopy={readingSelection.length > 0}
               onCopy={() => void handleCopySelection()}
@@ -761,7 +765,7 @@ export function DocumentView({
               onAskAi={aiReady ? handleAskAi : undefined}
               canAskAi={readingSelection.trim().length > 0}
             />
-          </ContextMenu.Root>
+          </ContextMenu>
           <AiChatDialog
             active={chatPane === "chat"}
             messages={chat.messages}
@@ -781,8 +785,8 @@ export function DocumentView({
         <div className="editor-layout">
           <section className="editor-pane" aria-label="Markdown 源文本">
             <div className="pane-label">源文本（Markdown）</div>
-            <ContextMenu.Root onOpenChange={handleEditorMenuOpenChange}>
-              <ContextMenu.Trigger asChild>
+            <ContextMenu onOpenChange={handleEditorMenuOpenChange}>
+              <ContextMenuTrigger asChild>
                 <div className="editor-context-anchor">
                   <MarkdownEditor
                     value={editorText}
@@ -795,44 +799,39 @@ export function DocumentView({
                     }}
                   />
                 </div>
-              </ContextMenu.Trigger>
-              <ContextMenu.Portal>
-                <ContextMenu.Content
-                  className="menu-content"
-                  onCloseAutoFocus={(event) => {
+              </ContextMenuTrigger>
+              <ContextMenuPortal>
+                <ContextMenuContent
+                            onCloseAutoFocus={(event) => {
                     event.preventDefault();
                     editorActionsRef.current?.focus();
                   }}
                 >
-                  <ContextMenu.Item
-                    className="menu-item"
+                  <ContextMenuItem
                     disabled={!editorHasSelection}
                     onSelect={() => void handleEditorClipboard("cut")}
                   >
                     剪切
-                  </ContextMenu.Item>
-                  <ContextMenu.Item
-                    className="menu-item"
+                  </ContextMenuItem>
+                  <ContextMenuItem
                     disabled={!editorHasSelection}
                     onSelect={() => void handleEditorClipboard("copy")}
                   >
                     复制
-                  </ContextMenu.Item>
-                  <ContextMenu.Item
-                    className="menu-item"
+                  </ContextMenuItem>
+                  <ContextMenuItem
                     onSelect={() => void editorActionsRef.current?.paste()}
                   >
                     粘贴
-                  </ContextMenu.Item>
-                  <ContextMenu.Item
-                    className="menu-item"
+                  </ContextMenuItem>
+                  <ContextMenuItem
                     onSelect={() => editorActionsRef.current?.selectAll()}
                   >
                     全选
-                  </ContextMenu.Item>
-                </ContextMenu.Content>
-              </ContextMenu.Portal>
-            </ContextMenu.Root>
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenuPortal>
+            </ContextMenu>
           </section>
           <section className="preview-pane" aria-label="渲染预览">
             <div className="pane-label">

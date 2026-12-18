@@ -1,0 +1,11 @@
+/* 分层样式入口：theme → base → legacy(app.css) → utilities。
+   不引入 Tailwind Preflight，保留 app.css 的既有重置与阅读排版。 */
+@layer theme, base, legacy, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "./ui-theme.css";
+@import "./app.css" layer(legacy);
+
+@source "../";
+@source not "../components/ui/README.md";

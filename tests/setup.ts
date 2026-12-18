@@ -23,3 +23,21 @@ if (typeof window !== "undefined" && !("PointerEvent" in window)) {
     writable: true,
   });
 }
+
+// jsdom 默认没有 matchMedia；Sonner 的系统主题监听需要它。
+if (typeof window !== "undefined" && !window.matchMedia) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}

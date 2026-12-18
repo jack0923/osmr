@@ -1,0 +1,310 @@
+/* 唯一全局组件主题控制面：
+   - 把 shadcn/ui 语义变量一次性映射到既有 --role-* 与共享 token；
+   - 定义组件高度、圆角、阴影、焦点、动效与密度 token；
+   - 禁止在业务组件写原始色值、圆角或间距字面量。
+   明暗主题只由 app.css 中的 --role-* 切换，这里不再定义第二套色板。 */
+
+@theme inline {
+  --color-background: var(--role-canvas);
+  --color-foreground: var(--role-text);
+  --color-card: var(--role-surface);
+  --color-card-foreground: var(--role-text);
+  --color-popover: var(--role-surface);
+  --color-popover-foreground: var(--role-text);
+  --color-primary: var(--role-primary);
+  --color-primary-strong: var(--role-primary-strong);
+  --color-primary-soft: var(--role-primary-soft);
+  --color-primary-foreground: var(--role-on-primary);
+  --color-secondary: var(--role-surface-muted);
+  --color-secondary-foreground: var(--role-text);
+  --color-muted: var(--role-surface-muted);
+  --color-muted-foreground: var(--role-text-muted);
+  --color-accent: var(--role-primary-soft);
+  --color-accent-foreground: var(--role-primary-strong);
+  --color-destructive: var(--role-danger);
+  --color-destructive-foreground: var(--role-on-primary);
+  --color-destructive-soft: var(--role-danger-soft);
+  --color-notice: var(--role-notice);
+  --color-notice-foreground: var(--role-on-primary);
+  --color-notice-soft: var(--role-notice-soft);
+  --color-notice-strong: var(--role-notice-strong);
+  --color-border: var(--role-line);
+  --color-input: var(--role-line-strong);
+  --color-ring: var(--role-primary);
+  --color-scrim: var(--role-scrim);
+  --color-surface: var(--role-surface);
+  --color-surface-muted: var(--role-surface-muted);
+  --color-surface-raised: var(--role-surface-raised);
+  --color-text: var(--role-text);
+  --color-text-soft: var(--role-text-soft);
+  --color-text-muted: var(--role-text-muted);
+  --color-line: var(--role-line);
+  --color-line-strong: var(--role-line-strong);
+
+  --font-sans: var(--font-ui);
+  --font-safe: var(--font-ui-safe);
+  --font-mono: var(--font-stack);
+
+  --text-control: 13px;
+  --text-dialog-title: 19px;
+  --text-dialog-body: 13.5px;
+  --text-dialog-hint: 12.5px;
+  --text-menu: 12.5px;
+  --text-toast: 12.5px;
+  --text-tab: 13px;
+  --text-form: 13px;
+  --text-label: 12px;
+
+  --leading-dialog: 1.65;
+  --leading-menu: 1.4;
+  --leading-toast: 1.5;
+  --leading-form: 1.6;
+
+  --radius-control: var(--radius);
+  --radius-dialog: var(--dialog-radius);
+  --radius-menu: var(--menu-radius);
+  --radius-toast: var(--toast-radius);
+  --radius-icon: var(--icon-radius);
+
+  --blur-scrim: var(--overlay-blur);
+  --shadow-panel: var(--shadow);
+  --shadow-dialog: var(--shadow-modal);
+  --shadow-tab-active: inset 2px 0 0 var(--role-primary);
+  --shadow-picker-active: inset 2px 0 var(--role-primary);
+
+  --animate-overlay-in: overlay-in var(--motion-normal) ease-out;
+  --animate-dialog-in: dialog-in var(--motion-normal) ease-out;
+  --animate-menu-in: menu-in var(--motion-fast) ease-out;
+}
+
+@layer base {
+  :root {
+    --motion-fast: 90ms;
+    --motion-normal: 120ms;
+    --overlay-blur: 2px;
+    --dialog-radius: 3px;
+    --dialog-max-width: 460px;
+    --dialog-settings-width: 760px;
+    --dialog-picker-width: 560px;
+    --dialog-viewport-padding: 48px;
+    --dialog-stable-height: 520px;
+    --dialog-stable-gutter: 96px;
+    --menu-radius: var(--radius);
+    --toast-radius: var(--radius);
+    --icon-radius: 5px;
+    --tabs-badge-size: 6px;
+    --tabs-rail-width: 148px;
+    --menu-min-width: 148px;
+    --menu-padding: 4px;
+    --menu-item-radius: calc(var(--radius) - 2px);
+    --toast-max-width: 320px;
+    --toast-viewport-inset: 32px;
+    --toast-offset: 14px;
+    --toast-gap: 8px;
+    --toast-transition: 120ms;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--role-line);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+/* 组件级全局 token 工具：只引用 ui-theme / app.css 中的变量。 */
+@utility dialog-width-default {
+  width: min(var(--dialog-max-width), calc(100vw - var(--dialog-viewport-padding)));
+}
+
+@utility dialog-width-settings {
+  width: min(var(--dialog-settings-width), calc(100vw - var(--dialog-viewport-padding)));
+}
+
+@utility dialog-width-picker {
+  width: min(var(--dialog-picker-width), calc(100vw - var(--dialog-viewport-padding)));
+}
+
+@utility dialog-surface {
+  background: var(--role-surface);
+  border: 1px solid var(--role-line);
+  border-top: 3px solid var(--role-primary);
+  border-radius: var(--dialog-radius);
+  box-shadow: var(--shadow-modal);
+}
+
+@utility dialog-padding {
+  padding: 24px 26px 22px;
+}
+
+@utility dialog-stable {
+  height: min(var(--dialog-stable-height), calc(100vh - var(--dialog-stable-gutter)));
+  height: min(var(--dialog-stable-height), calc(100dvh - var(--dialog-stable-gutter)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+@utility dialog-pinned {
+  flex-shrink: 0;
+}
+
+@utility dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+@utility control-height {
+  height: 32px;
+}
+
+@utility control-padding {
+  padding-inline: 13px;
+}
+
+@utility icon-button-size {
+  width: 28px;
+  height: 28px;
+}
+
+@utility icon-button-radius {
+  border-radius: var(--icon-radius);
+}
+
+@utility menu-min-width {
+  min-width: var(--menu-min-width);
+}
+
+@utility menu-padding {
+  padding: var(--menu-padding);
+}
+
+@utility menu-item-radius {
+  border-radius: var(--menu-item-radius);
+}
+
+@utility tabs-grid {
+  display: grid;
+  grid-template-columns: var(--tabs-rail-width) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@utility tabs-badge-size {
+  width: var(--tabs-badge-size);
+  height: var(--tabs-badge-size);
+}
+
+@utility toast-width {
+  width: min(var(--toast-max-width), calc(100vw - var(--toast-viewport-inset)));
+}
+
+@utility toast-padding {
+  padding: 8px 12px;
+}
+
+@utility toast-danger-border {
+  border-color: color-mix(in srgb, var(--role-danger) 55%, transparent);
+}
+
+
+@utility control-transition {
+  transition:
+    background-color var(--motion-normal) ease,
+    border-color var(--motion-normal) ease,
+    color var(--motion-normal) ease;
+}
+
+@utility dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+@utility dialog-hint {
+  margin: 0 0 10px;
+  color: var(--role-text-muted);
+  font-size: 12.5px;
+}
+
+@utility dialog-description {
+  margin: 0 0 10px;
+  color: var(--role-text-soft);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+@utility dialog-error {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--role-danger-soft);
+  color: var(--role-danger);
+  font-size: 12.5px;
+}
+
+/* Sonner 注入的样式未分层；用更高特异性的未分层规则把它的主题变量与节奏收敛到 token。 */
+html [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--role-surface-raised);
+  --normal-border: var(--role-line-strong);
+  --normal-text: var(--role-text);
+  --normal-bg-hover: var(--role-surface-muted);
+  --normal-border-hover: var(--role-text-muted);
+  --success-bg: var(--role-surface-raised);
+  --success-border: var(--role-line-strong);
+  --success-text: var(--role-text);
+  --error-bg: var(--role-surface-raised);
+  --error-border: var(--role-line-strong);
+  --error-text: var(--role-danger);
+  --border-radius: var(--toast-radius);
+  --width: min(var(--toast-max-width), calc(100vw - var(--toast-viewport-inset)));
+  z-index: 70;
+  font-family: var(--font-ui);
+}
+
+html [data-sonner-toaster] [data-sonner-toast] {
+  transition-duration: var(--toast-transition);
+}
+
+html [data-sonner-toaster] [data-sonner-toast] > * {
+  transition-duration: var(--toast-transition);
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -1363,86 +1363,6 @@ textarea {
   justify-content: center;
 }
 
-/* ---------- Modals ---------- */
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: var(--role-scrim);
-  backdrop-filter: blur(2px);
-}
-
-.modal {
-  width: min(460px, 100%);
-  padding: 24px 26px 22px;
-  background: var(--role-surface);
-  border: 1px solid var(--role-line);
-  border-top: 3px solid var(--role-primary);
-  border-radius: 3px;
-  box-shadow: var(--shadow-modal);
-}
-
-/* 多视图弹窗稳定高度：默认 520px，弹窗可用复合选择器覆盖为其他固定值；不得退回内容自适应。 */
-.modal--stable {
-  height: min(520px, calc(100vh - 96px)); /* 兜底 */
-  height: min(520px, calc(100dvh - 96px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  scrollbar-gutter: stable;
-}
-
-.modal--stable > .modal-header,
-.modal--stable > .modal-footer {
-  flex-shrink: 0;
-}
-
-.modal--stable > .modal-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-
-.modal h2 {
-  margin: 0 0 10px;
-  font-family: var(--font-reading);
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.modal p {
-  margin: 0 0 10px;
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: var(--role-text-soft);
-}
-
-.modal-hint {
-  font-size: 12.5px;
-  color: var(--role-text-muted);
-}
-
-.modal-error {
-  padding: 8px 10px;
-  background: var(--role-danger-soft);
-  border-radius: var(--radius);
-  color: var(--role-danger);
-  font-size: 12.5px;
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-  flex-wrap: wrap;
-}
-
 /* ---------- Responsive ---------- */
 
 @media (max-width: 980px) {
@@ -1581,76 +1501,6 @@ textarea {
   flex: 0 0 auto;
 }
 
-/* ---------- Grouped tabs ---------- */
-
-.tabs {
-  display: grid;
-  grid-template-columns: var(--tabs-rail-width, 148px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.tabs-list {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 2px 0;
-}
-
-.tabs-tab {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--role-text-soft);
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.tabs-tab:hover {
-  background: var(--role-surface-raised);
-}
-
-.tabs-tab[aria-selected="true"] {
-  background: var(--role-primary-soft);
-  color: var(--role-primary-strong);
-  box-shadow: inset 2px 0 0 var(--role-primary);
-  font-weight: 600;
-}
-
-.tabs-badge {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--role-primary);
-}
-
-.tabs-panel {
-  min-width: 0;
-}
-
-.settings-dialog {
-  width: min(760px, 100%);
-  font-family: var(--font-ui-safe);
-}
-
-.settings-dialog h2,
-.settings-dialog p,
-.settings-dialog button,
-.settings-dialog input {
-  font-family: var(--font-ui-safe);
-}
-
 .settings-header {
   display: flex;
   align-items: flex-start;
@@ -1760,29 +1610,6 @@ textarea {
   color: var(--role-text-soft);
   font-size: 12px;
   font-weight: 600;
-}
-
-.settings-ai-select {
-  width: 100%;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  background: var(--role-surface);
-  color: var(--role-text);
-  font-family: var(--font-ui-safe);
-  font-size: 13px;
-}
-
-.settings-ai-select:focus-visible {
-  outline: 2px solid var(--role-primary);
-  outline-offset: 2px;
-}
-
-.settings-ai-select:disabled {
-  background: var(--role-surface-muted);
-  color: var(--role-text-muted);
-  cursor: default;
 }
 
 .settings-ai-hint {
@@ -2007,16 +1834,6 @@ textarea {
   font-size: 11px;
   line-height: 1.55;
   white-space: pre-wrap;
-}
-
-/* ---- Workspace picker (remote-workspace D9) ---- */
-
-.workspace-picker {
-  width: min(560px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow: hidden;
 }
 
 /* 标题与底部操作固定,仅中部内容滚动。 */
@@ -2313,108 +2130,6 @@ textarea {
   margin: 0;
   color: var(--role-text-muted);
   font-size: 12.5px;
-}
-
-/* ---- Toast (ui-component-baseline) ---- */
-
-.toast-viewport {
-  position: fixed;
-  top: 14px;
-  left: 50%;
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  max-width: min(320px, calc(100vw - 32px));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--role-surface-raised);
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--role-text);
-  font-size: 12.5px;
-  line-height: 1.5;
-  pointer-events: auto;
-}
-
-.toast-danger {
-  border-color: color-mix(in srgb, var(--role-danger) 55%, transparent);
-  color: var(--role-danger);
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.toast[data-state="open"] {
-  animation: toast-in 120ms ease-out;
-}
-
-/* ---- Context menu (ui-component-baseline) ---- */
-
-.menu-content {
-  z-index: 60;
-  min-width: 148px;
-  padding: 4px;
-  background: var(--role-surface-raised);
-  border: 1px solid var(--role-line-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: calc(var(--radius) - 2px);
-  color: var(--role-text);
-  font-size: 12.5px;
-  line-height: 1.4;
-  outline: none;
-  cursor: pointer;
-  user-select: none;
-}
-
-.menu-item[data-highlighted] {
-  background: var(--role-surface-muted);
-}
-
-.menu-item[data-disabled] {
-  color: var(--role-text-muted);
-  cursor: default;
-}
-
-@keyframes menu-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.menu-content[data-state="open"] {
-  animation: menu-in 90ms ease-out;
 }
 
 /* ---- In-place document AI chat view (document-ai-chat) ---- */

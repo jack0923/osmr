@@ -1,4 +1,12 @@
-import { useEffect } from "react";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from "@/components/ui";
 
 interface ConflictDialogProps {
   message: string;
@@ -15,45 +23,31 @@ export function ConflictDialog({
   onReload,
   onCancel,
 }: ConflictDialogProps) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCancel();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onCancel]);
-
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="conflict-title"
-      >
-        <h2 id="conflict-title">保存冲突</h2>
-        <p>{message || "文件已被外部修改，保存被阻止。"}</p>
-        <p className="modal-hint">
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>保存冲突</AlertDialogTitle>
+        </AlertDialogHeader>
+        <AlertDialogDescription>
+          {message || "文件已被外部修改，保存被阻止。"}
+        </AlertDialogDescription>
+        <p className="dialog-hint">
           磁盘上的外部修改未被覆盖。重新加载会丢弃当前未保存的修改；取消则停留在当前编辑状态。
         </p>
-        <div className="modal-actions">
-          <button
-            type="button"
-            className="button primary"
-            onClick={onReload}
-            autoFocus
-          >
+        <AlertDialogFooter>
+          <Button variant="primary" onClick={onReload} autoFocus>
             重新加载磁盘版本
-          </button>
-          <button type="button" className="button" onClick={onCancel}>
-            取消保存
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+          <Button onClick={onCancel}>取消保存</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

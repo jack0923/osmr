@@ -1,6 +1,12 @@
 import { useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import * as ContextMenu from "@radix-ui/react-context-menu";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuPortal,
+  ContextMenuTrigger,
+} from "@/components/ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { copyText } from "../lib/clipboard";
 import { notify } from "../lib/toast";
@@ -43,8 +49,8 @@ function TreeRowItem({
   const isActive = row.node.id === activeId;
 
   return (
-    <ContextMenu.Root>
-      <ContextMenu.Trigger asChild>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
         <div
           ref={rowRef}
           role="treeitem"
@@ -94,25 +100,23 @@ function TreeRowItem({
             {row.node.name}
           </span>
         </div>
-      </ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content
-          className="menu-content"
+      </ContextMenuTrigger>
+      <ContextMenuPortal>
+        <ContextMenuContent
           onCloseAutoFocus={(event) => {
             // 键盘打开或 Escape 关闭时,焦点回到被右键的行。
             event.preventDefault();
             rowRef.current?.focus();
           }}
         >
-          <ContextMenu.Item
-            className="menu-item"
+          <ContextMenuItem
             onSelect={() => void copyRowName(row.node)}
           >
             {isDirectory ? "复制目录名" : "复制文件名"}
-          </ContextMenu.Item>
-        </ContextMenu.Content>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenuPortal>
+    </ContextMenu>
   );
 }
 

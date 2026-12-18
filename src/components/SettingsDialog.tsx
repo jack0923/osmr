@@ -4,6 +4,12 @@ import harmonyLicense from "../assets/fonts/LICENSES/HarmonyOS_Sans_LICENSE.txt?
 import jetbrainsLicense from "../assets/fonts/LICENSES/JetBrainsMono_OFL.txt?raw";
 import { useAppearance } from "../features/settings/useAppearance";
 import type { UpdateCheckOutcome, UpdateSnapshot } from "../types/ipc";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui";
 import { AiModelPanel } from "./AiModelPanel";
 import { FontPicker } from "./FontPicker";
 import { Tabs, type TabItem } from "./Tabs";
@@ -199,43 +205,6 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
     };
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'button, input, select, textarea, a[href], summary, [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter(
-        (element) =>
-          !element.hasAttribute("disabled") &&
-          element.getAttribute("tabindex") !== "-1",
-      );
-      if (focusables.length === 0) return;
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   const updateSnapshot = update?.snapshot ?? null;
@@ -321,16 +290,21 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
   };
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <DialogContent
         ref={dialogRef}
-        className="modal settings-dialog modal--stable"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
+        size="settings"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onPointerDownOutside={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
       >
-        <div className="settings-header modal-header">
-          <h2 id="settings-title">设置</h2>
+        <div className="settings-header dialog-pinned">
+          <DialogTitle>设置</DialogTitle>
           <button
             type="button"
             className="icon-button"
@@ -341,7 +315,7 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
           </button>
         </div>
 
-        <div className="settings-body modal-body" ref={bodyRef}>
+        <DialogBody ref={bodyRef}>
           {notice ? (
             <div className="settings-notice" role="status">
               <span>{notice}</span>
@@ -363,9 +337,9 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
             activeId={activeTab}
             onChange={changeTab}
           />
-        </div>
+        </DialogBody>
 
-        <div className="settings-footer modal-footer">
+        <div className="settings-footer dialog-pinned">
           <p className="settings-footer-hint">更改即时生效</p>
           {activeTab === "appearance" ? (
             <button type="button" className="button" onClick={reset}>
@@ -373,8 +347,8 @@ export function SettingsDialog({ open, onClose, update }: SettingsDialogProps) {
             </button>
           ) : null}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

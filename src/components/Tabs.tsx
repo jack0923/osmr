@@ -1,4 +1,10 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import {
+  Tabs as TabsRoot,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui";
 
 export interface TabItem<Id extends string> {
   id: Id;
@@ -19,7 +25,7 @@ export interface TabsProps<Id extends string> {
 }
 
 /**
- * 可复用的 ARIA tabs 控件：roving tabindex + 自动激活。
+ * 可复用的 ARIA tabs 控件：由组件层 Radix Tabs 驱动，roving tabindex + 自动激活。
  * 只挂载当前 tab 的面板；非当前 tab 不进入 Tab 键序列。
  */
 export function Tabs<Id extends string>({
@@ -30,67 +36,30 @@ export function Tabs<Id extends string>({
   idPrefix,
   orientation = "vertical",
 }: TabsProps<Id>) {
-  const tabRefs = useRef(new Map<Id, HTMLButtonElement>());
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
   if (!active) return null;
-
-  const select = (tab: TabItem<Id>) => {
-    if (tab.id === activeId) return;
-    onChange(tab.id);
-    tabRefs.current.get(tab.id)?.focus();
-  };
-
-  const onKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) => {
-    const vertical = orientation !== "horizontal";
-    let next: number | null = null;
-    if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = tabs.length - 1;
-    } else if (vertical && event.key === "ArrowDown") {
-      next = index + 1;
-    } else if (vertical && event.key === "ArrowUp") {
-      next = index - 1;
-    } else if (!vertical && event.key === "ArrowRight") {
-      next = index + 1;
-    } else if (!vertical && event.key === "ArrowLeft") {
-      next = index - 1;
-    }
-    if (next === null) return;
-    event.preventDefault();
-    const target = tabs[(next + tabs.length) % tabs.length];
-    if (target) select(target);
-  };
 
   const tabId = (id: Id) => `${idPrefix}-tab-${id}`;
   const panelId = (id: Id) => `${idPrefix}-panel-${id}`;
 
   return (
-    <div className={`tabs tabs--${orientation}`}>
-      <div
-        role="tablist"
-        aria-orientation={orientation}
-        aria-label={ariaLabel}
-        className="tabs-list"
-      >
-        {tabs.map((tab, index) => {
+    <TabsRoot
+      value={active.id}
+      onValueChange={(value) => {
+        if (value !== activeId) onChange(value as Id);
+      }}
+      orientation={orientation}
+      className="tabs-grid"
+    >
+      <TabsList aria-label={ariaLabel} tabIndex={-1}>
+        {tabs.map((tab) => {
           const selected = tab.id === active.id;
           return (
-            <button
+            <TabsTrigger
               key={tab.id}
-              ref={(element) => {
-                if (element) tabRefs.current.set(tab.id, element);
-                else tabRefs.current.delete(tab.id);
-              }}
-              type="button"
-              role="tab"
+              value={tab.id}
               id={tabId(tab.id)}
-              className="tabs-tab"
-              aria-selected={selected}
               aria-controls={selected ? panelId(tab.id) : undefined}
               aria-label={
                 tab.badge && tab.badgeLabel
@@ -98,26 +67,27 @@ export function Tabs<Id extends string>({
                   : undefined
               }
               tabIndex={selected ? 0 : -1}
-              onClick={() => select(tab)}
-              onKeyDown={(event) => onKeyDown(event, index)}
             >
-              <span className="tabs-tab-label">{tab.label}</span>
+              <span data-slot="tab-label">{tab.label}</span>
               {tab.badge ? (
-                <span className="tabs-badge" aria-hidden="true" />
+                <span
+                  className="tabs-badge tabs-badge-size flex-none rounded-full bg-primary"
+                  data-slot="tabs-badge"
+                  aria-hidden="true"
+                />
               ) : null}
-            </button>
+            </TabsTrigger>
           );
         })}
-      </div>
-      <div
-        role="tabpanel"
+      </TabsList>
+      <TabsContent
+        value={active.id}
         id={panelId(active.id)}
         aria-labelledby={tabId(active.id)}
-        className="tabs-panel"
       >
         {active.content}
-      </div>
-    </div>
+      </TabsContent>
+    </TabsRoot>
   );
 }
 

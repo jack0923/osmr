@@ -78,10 +78,10 @@ function Harness({ initiallyOpen = true }: { initiallyOpen?: boolean }) {
   );
 }
 
-function renderSettings() {
+function renderSettings(initiallyOpen = true) {
   return render(
     <AppearanceProvider>
-      <Harness />
+      <Harness initiallyOpen={initiallyOpen} />
     </AppearanceProvider>,
   );
 }
@@ -187,7 +187,7 @@ describe("settings panel — user story 1", () => {
 
   it("closes with Escape and returns focus to the trigger", async () => {
     const user = userEvent.setup();
-    renderSettings();
+    renderSettings(false);
     const trigger = screen.getByRole("button", { name: "打开设置" });
     trigger.focus();
     await user.click(trigger);
@@ -436,7 +436,7 @@ describe("settings panel — grouped layout", () => {
     const user = userEvent.setup();
     renderSettings();
     const dialog = await screen.findByRole("dialog");
-    const body = dialog.querySelector<HTMLElement>(".modal-body");
+    const body = dialog.querySelector<HTMLElement>('[data-slot="dialog-body"]');
     expect(body).not.toBeNull();
     if (body) body.scrollTop = 220;
 

@@ -1,4 +1,12 @@
-import { useEffect } from "react";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from "@/components/ui";
 
 interface UnsavedChangesDialogProps {
   busy?: boolean;
@@ -21,57 +29,37 @@ export function UnsavedChangesDialog({
   onDiscard,
   onCancel,
 }: UnsavedChangesDialogProps) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) {
-        event.preventDefault();
-        onCancel();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, onCancel]);
-
   return (
-    <div className="modal-backdrop" role="presentation">
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="unsaved-title"
-      >
-        <h2 id="unsaved-title">未保存的修改</h2>
-        <p>{message}</p>
-        {error ? <p className="modal-error">{error}</p> : null}
-        <div className="modal-actions">
-          <button
-            type="button"
-            className="button primary"
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>未保存的修改</AlertDialogTitle>
+        </AlertDialogHeader>
+        <AlertDialogDescription>{message}</AlertDialogDescription>
+        {error ? <p className="dialog-error">{error}</p> : null}
+        <AlertDialogFooter>
+          <Button
+            variant="primary"
             onClick={onSave}
             disabled={busy}
             autoFocus
           >
             保存
-          </button>
-          <button
-            type="button"
-            className="button danger"
-            onClick={onDiscard}
-            disabled={busy}
-          >
+          </Button>
+          <Button variant="danger" onClick={onDiscard} disabled={busy}>
             放弃修改
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={onCancel}
-            disabled={busy}
-          >
+          </Button>
+          <Button onClick={onCancel} disabled={busy}>
             取消
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
