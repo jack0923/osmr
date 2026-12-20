@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   ChevronRight,
   CircleAlert,
@@ -7,22 +7,17 @@ import {
   ListChecks,
   Search,
   TriangleAlert,
-  XIcon,
 } from "lucide-react";
 import {
   Alert,
   Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
   Empty,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
   Input,
   Spinner,
+  ScrollArea,
   Tabs,
   TabsContent,
   TabsList,
@@ -32,14 +27,12 @@ import type { SpecCheckStatus } from "../features/spec-checks/useSpecCheckResult
 import { CHECKS, SEVERITY_LABELS, type CheckSeverity } from "../lib/specChecksConfig";
 import { countBySeverity, type SpecCheckResult } from "../lib/specChecks";
 
-export interface SpecChecksDialogProps {
-  open: boolean;
+export interface SpecChecksPanelProps {
   status: SpecCheckStatus;
   results: readonly SpecCheckResult[];
   error: string | null;
   hasWorkspace: boolean;
-  onClose: () => void;
-  onNavigate: (relativePath: string) => void;
+  onNavigate: (result: SpecCheckResult) => void;
 }
 
 type SeverityFilter = "all" | CheckSeverity;
@@ -125,27 +118,18 @@ function matchesQuery(result: SpecCheckResult, query: string): boolean {
 
 interface FindingRowProps {
   result: SpecCheckResult;
-  onNavigate: (relativePath: string) => void;
+  onNavigate: (result: SpecCheckResult) => void;
 }
 
 function FindingRow({ result, onNavigate }: FindingRowProps) {
   const content = (
     <>
       <SeverityIcon severity={result.severity} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="sr-only">{SEVERITY_LABELS[result.severity]}：</span>
-          <span className="font-mono text-label text-text-muted">{result.id}</span>
-          <span className="text-control font-semibold text-text">
-            {CHECKS[result.id].title}
-          </span>
-        </span>
-        <span className="text-dialog-body leading-dialog break-words text-text-soft">
-          {result.message}
-        </span>
-        <span className="text-dialog-hint leading-normal text-text-muted">
-          位置：{locationLabel(result)}
-        </span>
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        <span className="sr-only">{SEVERITY_LABELS[result.severity]}：</span>
+        <span className="font-mono text-label text-text-muted">{result.id}</span>
+        <span className="truncate text-control font-semibold text-text">{CHECKS[result.id].title}</span>
+        <span className="sr-only">{result.message} 位置：{locationLabel(result)}</span>
       </span>
       {result.filePath ? (
         <ChevronRight
@@ -157,13 +141,13 @@ function FindingRow({ result, onNavigate }: FindingRowProps) {
   );
 
   if (result.filePath) {
-    const filePath = result.filePath;
     return (
       <Button
         type="button"
         variant="ghost"
-        onClick={() => onNavigate(filePath)}
-        className="h-auto w-full items-start justify-start gap-2.5 rounded-control p-2.5 text-left font-normal whitespace-normal"
+        onClick={() => onNavigate(result)}
+        aria-label={`${SEVERITY_LABELS[result.severity]}：${result.id} ${CHECKS[result.id].title}。${result.message} 位置：${locationLabel(result)}`}
+        className="h-auto w-full items-center justify-start gap-2.5 rounded-control p-2.5 text-left font-normal"
       >
         {content}
       </Button>
@@ -194,23 +178,15 @@ function DialogEmpty({ icon, title }: DialogEmptyProps) {
   );
 }
 
-export function SpecChecksDialog({
-  open,
+export function SpecChecksPanel({
   status,
   results,
   error,
   hasWorkspace,
-  onClose,
   onNavigate,
-}: SpecChecksDialogProps) {
+}: SpecChecksPanelProps) {
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    setSeverityFilter("all");
-    setQuery("");
-  }, [open]);
 
   const counts = useMemo(() => countBySeverity([...results]), [results]);
 
@@ -227,13 +203,6 @@ export function SpecChecksDialog({
   );
 
   const groups = useMemo(() => groupResults(filtered), [filtered]);
-
-  if (!open) return null;
-
-  const handleNavigate = (relativePath: string) => {
-    onNavigate(relativePath);
-    onClose();
-  };
 
   let body: ReactNode;
   if (!hasWorkspace) {
@@ -272,7 +241,7 @@ export function SpecChecksDialog({
                   role="listitem"
                   className="min-w-0"
                 >
-                  <FindingRow result={result} onNavigate={handleNavigate} />
+                  <FindingRow result={result} onNavigate={onNavigate} />
                 </div>
               ))}
             </div>
@@ -283,82 +252,81 @@ export function SpecChecksDialog({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <DialogContent size="checks" showCloseButton={false}>
-        <DialogHeader className="mb-0 gap-1">
-          <div className="flex items-center justify-between gap-4">
-            <DialogTitle>规格检查</DialogTitle>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="关闭规格检查"
-              onClick={onClose}
-            >
-              <XIcon aria-hidden="true" />
-            </Button>
-          </div>
-        </DialogHeader>
-
-        <Tabs
-          value={severityFilter}
-          onValueChange={(next) => {
-            if (next) setSeverityFilter(next as SeverityFilter);
-          }}
-          className="min-h-0 flex-1 gap-2.5"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <TabsList
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col px-3 py-2">
+      <Tabs
+        value={severityFilter}
+        onValueChange={(next) => {
+          if (next) setSeverityFilter(next as SeverityFilter);
+        }}
+        className="min-h-0 flex-1 gap-2.5"
+      >
+        <div className="flex min-w-0 flex-col items-stretch gap-2">
+          <TabsList
+            variant="bookmark"
+            aria-label="按严重级别筛选"
+            className="mb-0 flex w-full min-w-0 gap-0 max-[980px]:mb-0 max-[980px]:gap-0"
+          >
+            <TabsTrigger
               variant="bookmark"
-              aria-label="按严重级别筛选"
-              className="mb-0 max-[980px]:mb-0"
+              className="min-w-0 flex-1 gap-1 px-1 max-[980px]:min-w-0 max-[980px]:px-1"
+              value="all"
             >
-              <TabsTrigger variant="bookmark" value="all">
-                全部{" "}
-                <span className="font-mono text-label tabular-nums opacity-70">
-                  {counts.total}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger variant="bookmark" value="error">
-                错误{" "}
-                <span className="font-mono text-label tabular-nums opacity-70">
-                  {counts.errors}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger variant="bookmark" value="warning">
-                警告{" "}
-                <span className="font-mono text-label tabular-nums opacity-70">
-                  {counts.warnings}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger variant="bookmark" value="info">
-                提示{" "}
-                <span className="font-mono text-label tabular-nums opacity-70">
-                  {counts.infos}
-                </span>
-              </TabsTrigger>
-            </TabsList>
-            <Input
-              type="search"
-              className="min-w-32 flex-1"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="筛选规则或消息"
-              aria-label="筛选检查结果"
-            />
-          </div>
-          <TabsContent value={severityFilter} className="flex min-h-0 flex-1 flex-col">
-            <DialogBody className="min-h-0 flex-1">{body}</DialogBody>
-          </TabsContent>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+              全部{" "}
+              <span className="font-mono text-label tabular-nums opacity-70">
+                {counts.total}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              variant="bookmark"
+              className="min-w-0 flex-1 gap-1 px-1 max-[980px]:min-w-0 max-[980px]:px-1"
+              value="error"
+            >
+              错误{" "}
+              <span className="font-mono text-label tabular-nums opacity-70">
+                {counts.errors}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              variant="bookmark"
+              className="min-w-0 flex-1 gap-1 px-1 max-[980px]:min-w-0 max-[980px]:px-1"
+              value="warning"
+            >
+              警告{" "}
+              <span className="font-mono text-label tabular-nums opacity-70">
+                {counts.warnings}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              variant="bookmark"
+              className="min-w-0 flex-1 gap-1 px-1 max-[980px]:min-w-0 max-[980px]:px-1"
+              value="info"
+            >
+              提示{" "}
+              <span className="font-mono text-label tabular-nums opacity-70">
+                {counts.infos}
+              </span>
+            </TabsTrigger>
+          </TabsList>
+          <Input
+            type="search"
+            className="min-w-32 flex-1"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="筛选规则或消息"
+            aria-label="筛选检查结果"
+          />
+        </div>
+        <TabsContent value={severityFilter} className="flex min-h-0 flex-1 flex-col">
+          <ScrollArea
+            className="min-h-0 flex-1"
+            viewportProps={{ tabIndex: 0, "aria-label": "检查结果" }}
+          >
+            {body}
+          </ScrollArea>
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }
 
-export default SpecChecksDialog;
+export default SpecChecksPanel;

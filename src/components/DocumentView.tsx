@@ -44,6 +44,7 @@ import {
   type TextNodeMatch,
 } from "../lib/find";
 import { ImageCache } from "../lib/images";
+import { findSpecCheckTarget, type SpecCheckHighlight } from "../lib/specCheckHighlight";
 import { notify } from "../lib/toast";
 import type { DocumentContent } from "../types/ipc";
 import { AiChatDialog } from "./AiChatDialog";
@@ -65,6 +66,7 @@ interface DocumentViewProps {
   previewDegraded: boolean;
   findQuery: string;
   findActiveIndex: number;
+  checkHighlight?: SpecCheckHighlight | null;
   onFindResults: (matchCount: number, highlightedCount: number) => void;
   /** 远程工作区只读,不传该回调即隐藏编辑入口。 */
   onEdit?: () => void;
@@ -220,6 +222,7 @@ export function DocumentView({
   previewDegraded,
   findQuery,
   findActiveIndex,
+  checkHighlight = null,
   onFindResults,
   onEdit,
   onExitEdit,
@@ -463,6 +466,30 @@ export function DocumentView({
       }
     }
   }, [html, doc.content, mode, findQuery, findActiveIndex, onFindResults]);
+
+  // A new finding returns to the original view; later manual tab switches remain possible.
+  useEffect(() => {
+    if (checkHighlight) setChatPane("original");
+  }, [checkHighlight]);
+
+  // Finding highlights are scoped to the checked snapshot and the original reading view.
+  useEffect(() => {
+    if (
+      mode !== "readonly" ||
+      doc.kind !== "markdown" ||
+      !checkHighlight ||
+      checkHighlight.relativePath !== doc.relativePath
+    ) return;
+    if (chatPane !== "original") return;
+    const container = readonlyRef.current;
+    if (!container) return;
+    const target = findSpecCheckTarget(container, doc.content, checkHighlight.anchor);
+    if (!target) return;
+    anchorStopRef.current?.();
+    target.classList.add("spec-check-highlight", "find-highlight-active");
+    target.scrollIntoView?.({ block: "center" });
+    return () => target.classList.remove("spec-check-highlight", "find-highlight-active");
+  }, [checkHighlight, doc.relativePath, doc.content, doc.kind, html, mode, chatPane]);
 
   // 现场还原(设计 D4/D5):布局完成后应用滚动与选区,先于任何自动上报;
   // 哈希一致才重建选区,偏移越界由编解码静默放弃,不聚焦、不抢焦点。

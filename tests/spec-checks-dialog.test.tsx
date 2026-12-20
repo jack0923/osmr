@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { SpecChecksDialog } from "../src/components/SpecChecksDialog";
+import { SpecChecksPanel } from "../src/components/SpecChecksPanel";
 import type { SpecCheckResult } from "../src/lib/specChecks";
 
 const RESULTS: SpecCheckResult[] = [
@@ -49,29 +49,24 @@ const RESULTS: SpecCheckResult[] = [
 ];
 
 function renderDialog(
-  overrides: Partial<ComponentProps<typeof SpecChecksDialog>> = {},
+  overrides: Partial<ComponentProps<typeof SpecChecksPanel>> = {},
 ) {
   const props = {
-    open: true,
     status: "ready" as const,
     results: RESULTS,
     error: null,
     hasWorkspace: true,
-    onClose: vi.fn(),
     onNavigate: vi.fn(),
     ...overrides,
   };
-  const view = render(<SpecChecksDialog {...props} />);
+  const view = render(<SpecChecksPanel {...props} />);
   return { ...view, props };
 }
 
-describe("SpecChecksDialog", () => {
+describe("SpecChecksPanel", () => {
   it("shows severity counts in tabs, groups results and displays finding details", () => {
     const { props } = renderDialog();
 
-    const dialog = screen.getByRole("dialog", { name: "规格检查" });
-    expect(dialog).toBeInTheDocument();
-    expect(dialog).toHaveClass("dialog-width-checks", "dialog-checks-stable");
     expect(screen.getByRole("tab", { name: "全部 4" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -87,13 +82,12 @@ describe("SpecChecksDialog", () => {
 
     expect(screen.getByText("SL001")).toBeInTheDocument();
     expect(screen.getByText("缺少 proposal")).toBeInTheDocument();
-    expect(screen.getByText("变更缺少 proposal.md。")).toBeInTheDocument();
-    expect(screen.getByText("位置：add-search / search")).toBeInTheDocument();
-    expect(screen.getByText("位置：spec / search")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /SL001.*变更缺少 proposal/ })).toBeInTheDocument();
+    expect(screen.getByText(/变更缺少 proposal.md/)).toHaveClass("sr-only");
     expect(screen.getByText("错误：")).toBeInTheDocument();
     expect(screen.getAllByText("警告：")).toHaveLength(2);
 
-    expect(props.onClose).not.toHaveBeenCalled();
+    expect(props.onNavigate).not.toHaveBeenCalled();
   });
 
   it("filters by severity without changing the tab counts", async () => {
@@ -123,27 +117,32 @@ describe("SpecChecksDialog", () => {
     expect(screen.queryByText("SL023")).toBeNull();
 
     await user.clear(input);
+    await user.type(input, "proposal.md");
+    expect(screen.getByText("SL001")).toBeInTheDocument();
+    expect(screen.queryByText("SL020")).toBeNull();
+
+    await user.clear(input);
     await user.type(input, "不存在的关键词");
     expect(
       screen.getByRole("heading", { name: "没有匹配的检查结果" }),
     ).toBeInTheDocument();
   });
 
-  it("navigates and closes when clicking a locatable finding", async () => {
+  it("navigates without dismissing checks when clicking a locatable finding", async () => {
     const user = userEvent.setup();
     const { props } = renderDialog();
 
     await user.click(screen.getByRole("button", { name: /SL001/ }));
     expect(props.onNavigate).toHaveBeenCalledWith(
-      "openspec/changes/add-search/tasks.md",
+      RESULTS[0],
     );
-    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("SL001")).toBeInTheDocument();
   });
 
   it("keeps non-locatable findings visible without a navigation button", () => {
     renderDialog();
     const message = screen.getByText(
-      "任务列表未提及本次变更涉及的 capability（search）。",
+      /任务列表未提及本次变更涉及的 capability/,
     );
     expect(message.closest("button")).toBeNull();
   });
@@ -169,22 +168,14 @@ describe("SpecChecksDialog", () => {
     expect(screen.getByRole("heading", { name: "尚未打开工作区" })).toBeInTheDocument();
   });
 
-  it("resets filters when reopened and closes from the header button", async () => {
+  it("resets filters after the checks content is unmounted and reopened", async () => {
     const user = userEvent.setup();
-    const { props, rerender } = renderDialog();
-
+    const { unmount } = renderDialog();
     await user.click(screen.getByRole("tab", { name: "错误 1" }));
     expect(screen.queryByText("SL020")).toBeNull();
-
-    rerender(<SpecChecksDialog {...props} open={false} />);
-    rerender(<SpecChecksDialog {...props} open />);
-    expect(screen.getByRole("tab", { name: "全部 4" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    unmount();
+    renderDialog();
+    expect(screen.getByRole("tab", { name: "全部 4" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("SL020")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "关闭规格检查" }));
-    expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 });
