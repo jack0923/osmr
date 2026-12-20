@@ -42,6 +42,8 @@ describe("dialog-stability token contract", () => {
     expect(themeToken("dialog-stable-gutter")).toBe("96px");
     expect(themeToken("dialog-settings-width")).toBe("760px");
     expect(themeToken("dialog-picker-width")).toBe("560px");
+    expect(themeToken("dialog-checks-width")).toBe("840px");
+    expect(themeToken("dialog-checks-height")).toBe("680px");
     expect(themeToken("dialog-max-width")).toBe("460px");
     expect(themeToken("dialog-radius")).toBe("3px");
     expect(themeToken("tabs-rail-width")).toBe("148px");
@@ -63,6 +65,12 @@ describe("dialog-stability token contract", () => {
     expect(themeCss).toMatch(
       /@utility\s+dialog-width-picker\s*\{[\s\S]*var\(--dialog-picker-width\)/,
     );
+    expect(themeCss).toMatch(
+      /@utility\s+dialog-width-checks\s*\{[\s\S]*var\(--dialog-checks-width\)/,
+    );
+    expect(themeCss).toMatch(
+      /@utility\s+dialog-checks-stable\s*\{[\s\S]*height:\s*min\(\s*var\(--dialog-checks-height\),\s*calc\(100dvh\s*-\s*var\(--dialog-stable-gutter\)\)\s*\)/,
+    );
     expect(themeCss).not.toMatch(/@utility\s+dialog-pinned/);
   });
 });
@@ -71,6 +79,7 @@ describe("dialog component structure contract", () => {
   it("keeps header/footer pinned and body inside a ScrollArea viewport", () => {
     expect(dialogTsx).toContain("dialog-width-settings dialog-stable font-safe");
     expect(dialogTsx).toContain("dialog-width-picker dialog-stable");
+    expect(dialogTsx).toContain("dialog-width-checks dialog-checks-stable");
     expect(dialogTsx).toMatch(
       /data-slot="dialog-header"[\s\S]*shrink-0/,
     );

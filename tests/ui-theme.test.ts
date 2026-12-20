@@ -212,9 +212,11 @@ describe("ui theme mapping", () => {
     ].map((match) => match[1]);
     expect(utilities.sort()).toEqual(
       [
+        "dialog-checks-stable",
         "dialog-padding",
         "dialog-stable",
         "dialog-surface",
+        "dialog-width-checks",
         "dialog-width-default",
         "dialog-width-picker",
         "dialog-width-settings",
@@ -391,6 +393,10 @@ describe("component layer contracts", () => {
     expect(files.tooltip).toContain('from "radix-ui"');
     expect(files.tooltip).toContain("TooltipProvider");
     expect(files.tooltip).toContain('data-slot="tooltip-content"');
+    expect(files.tooltip).toContain('data-slot="tooltip-arrow"');
+    expect(files.tooltip).toContain("fill-surface-raised");
+    expect(files.tooltip).toContain("stroke-line-strong");
+    expect(files.tooltip).not.toContain("rotate-45");
     expect(files.kbd).toContain('data-slot="kbd"');
     expect(files.kbd).toContain('data-slot="kbd-group"');
     expect(files.spinner).toContain('role="status"');

@@ -115,6 +115,8 @@
     --dialog-max-width: 460px;
     --dialog-settings-width: 760px;
     --dialog-picker-width: 560px;
+    --dialog-checks-width: 840px;
+    --dialog-checks-height: 680px;
     --dialog-viewport-padding: 48px;
     --dialog-stable-height: 520px;
     --dialog-stable-gutter: 96px;
@@ -187,6 +189,28 @@
     var(--dialog-picker-width),
     calc(100vw - var(--dialog-viewport-padding))
   );
+}
+
+@utility dialog-width-checks {
+  width: min(
+    var(--dialog-checks-width),
+    calc(100vw - var(--dialog-viewport-padding))
+  );
+}
+
+@utility dialog-checks-stable {
+  height: min(
+    var(--dialog-checks-height),
+    calc(100vh - var(--dialog-stable-gutter))
+  );
+  height: min(
+    var(--dialog-checks-height),
+    calc(100dvh - var(--dialog-stable-gutter))
+  );
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 @utility dialog-surface {

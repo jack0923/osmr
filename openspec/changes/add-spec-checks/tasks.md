@@ -12,9 +12,13 @@
 
 - [x] 2.1 新增 `src/features/spec-checks/useSpecCheckResults.ts`：工作区扫描完成后并行调用现有 `readDocument` 读取筛选出的 OpenSpec 文件、构建模型并运行引擎；工作区切换/刷新/卸载时取消过期计算并清空旧结果，单文件读取失败容错，提供 `idle/loading/ready/error` 状态。验证：新增 `tests/spec-checks-hook.test.tsx` 使用 mocked `readDocument` 断言只读取相关文件、扫描中不计算、切换工作区丢弃旧结果、结果与错误状态。
 
-- [x] 2.2 新增 `src/components/SpecChecksDialog.tsx`：基于组件层 `Dialog`（稳定高度、内部滚动）、`ToggleGroup`、`Input`、`Empty`、`Button` 与 lucide 图标；头部展示总数与 error/warning/info 计数并支持级别/文本筛选；按 change/spec 分组渲染严重级别图标与可读文本、规则编号/标题、消息与位置；可跳转条目点击调用导航并关闭弹窗；提供未打开工作区、加载、无问题、无匹配与错误状态。验证：新增 `tests/spec-checks-dialog.test.tsx` 覆盖计数、两种筛选、分组、跳转关闭、空态与加载态，并确认通过 UI 静态守卫。
+- [x] 2.2 新增 `src/components/SpecChecksDialog.tsx`：基于组件层 `Dialog`（`size="checks"` 放大且受视口约束、内部滚动）、`Tabs`、`Input`、`Empty`、`Button` 与 lucide 图标；将全部/错误/警告/提示计数并入标签页并支持级别/文本筛选；按 change/spec 分组渲染严重级别图标与可读文本、规则编号/标题、消息与位置；可跳转条目点击调用导航并关闭弹窗；提供未打开工作区、加载、无问题、无匹配与错误状态。验证：新增 `tests/spec-checks-dialog.test.tsx` 覆盖标签计数、两种筛选、分组、跳转关闭、弹窗尺寸类名、空态与加载态，并确认通过 UI 静态守卫。
 
 - [x] 2.3 集成到 `src/App.tsx`：在工具栏「设置」旁新增 ghost 图标按钮 + Tooltip/aria-label 打开检查弹窗；接入 `useSpecCheckResults`；点击结果通过现有未保存确认守卫与 `doOpenFile` 导航到对应文件并展开目录树。验证：新增/更新 App 集成测试 `tests/app-spec-checks.test.tsx` 断言入口可访问名称、弹窗打开、点击 finding 打开对应文档且关闭弹窗、未保存修改走确认流程。
+
+- [x] 2.4 放大规格检查弹窗：在 `ui-theme.css` 增加 `--dialog-checks-width` / `--dialog-checks-height` token、`dialog-width-checks` 与 `dialog-checks-stable` 视口自适应工具，并在 `Dialog` 组件层新增 `size="checks"`；弹窗改用该尺寸，去掉头部独立统计行。验证：`tests/dialog-stability.test.ts` 断言 token、工具规则与变体类名，`tests/ui-theme.test.ts` 同步组件层工具清单。
+
+- [x] 2.5 全局修复 Tooltip 箭头：在 `src/components/ui/tooltip.tsx` 用带 `data-slot="tooltip-arrow"` 的自定义 SVG 三角箭头替代旋转方形箭头，填充/描边使用 `fill-surface-raised` 与 `stroke-line-strong` 适配 `--role-*` 浅/深色；核对各触发点 `aria-label` 与提示文案一致。验证：`tests/tooltip.test.tsx` 断言箭头尺寸、主题 token 类与不含旧旋转实现，`tests/ui-theme.test.ts` 同步组件层契约。
 
 ## 3. 整体验证
 

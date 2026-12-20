@@ -23,8 +23,10 @@ import {
   EmptyTitle,
   Input,
   Spinner,
-  ToggleGroup,
-  ToggleGroupItem,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@/components/ui";
 import type { SpecCheckStatus } from "../features/spec-checks/useSpecCheckResults";
 import { CHECKS, SEVERITY_LABELS, type CheckSeverity } from "../lib/specChecksConfig";
@@ -287,7 +289,7 @@ export function SpecChecksDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent size="picker" showCloseButton={false}>
+      <DialogContent size="checks" showCloseButton={false}>
         <DialogHeader className="mb-0 gap-1">
           <div className="flex items-center justify-between gap-4">
             <DialogTitle>规格检查</DialogTitle>
@@ -301,41 +303,59 @@ export function SpecChecksDialog({
               <XIcon aria-hidden="true" />
             </Button>
           </div>
-          <p
-            className="m-0 text-dialog-hint leading-normal text-text-muted"
-            role="status"
-          >
-            共 {counts.total} 项 · 错误 {counts.errors} · 警告 {counts.warnings} · 提示{" "}
-            {counts.infos}
-          </p>
         </DialogHeader>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ToggleGroup
-            type="single"
-            layout="segment"
-            aria-label="按严重级别筛选"
-            value={severityFilter}
-            onValueChange={(next) =>
-              setSeverityFilter((next || severityFilter) as SeverityFilter)
-            }
-          >
-            <ToggleGroupItem value="all">全部</ToggleGroupItem>
-            <ToggleGroupItem value="error">错误</ToggleGroupItem>
-            <ToggleGroupItem value="warning">警告</ToggleGroupItem>
-            <ToggleGroupItem value="info">提示</ToggleGroupItem>
-          </ToggleGroup>
-          <Input
-            type="search"
-            className="min-w-32 flex-1"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="筛选规则或消息"
-            aria-label="筛选检查结果"
-          />
-        </div>
-
-        <DialogBody className="min-h-0 flex-1">{body}</DialogBody>
+        <Tabs
+          value={severityFilter}
+          onValueChange={(next) => {
+            if (next) setSeverityFilter(next as SeverityFilter);
+          }}
+          className="min-h-0 flex-1 gap-2.5"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <TabsList
+              variant="bookmark"
+              aria-label="按严重级别筛选"
+              className="mb-0 max-[980px]:mb-0"
+            >
+              <TabsTrigger variant="bookmark" value="all">
+                全部{" "}
+                <span className="font-mono text-label tabular-nums opacity-70">
+                  {counts.total}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger variant="bookmark" value="error">
+                错误{" "}
+                <span className="font-mono text-label tabular-nums opacity-70">
+                  {counts.errors}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger variant="bookmark" value="warning">
+                警告{" "}
+                <span className="font-mono text-label tabular-nums opacity-70">
+                  {counts.warnings}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger variant="bookmark" value="info">
+                提示{" "}
+                <span className="font-mono text-label tabular-nums opacity-70">
+                  {counts.infos}
+                </span>
+              </TabsTrigger>
+            </TabsList>
+            <Input
+              type="search"
+              className="min-w-32 flex-1"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="筛选规则或消息"
+              aria-label="筛选检查结果"
+            />
+          </div>
+          <TabsContent value={severityFilter} className="flex min-h-0 flex-1 flex-col">
+            <DialogBody className="min-h-0 flex-1">{body}</DialogBody>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

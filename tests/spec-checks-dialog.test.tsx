@@ -66,11 +66,20 @@ function renderDialog(
 }
 
 describe("SpecChecksDialog", () => {
-  it("shows severity counts, groups results and displays finding details", () => {
+  it("shows severity counts in tabs, groups results and displays finding details", () => {
     const { props } = renderDialog();
 
-    expect(screen.getByRole("dialog", { name: "规格检查" })).toBeInTheDocument();
-    expect(screen.getByText("共 4 项 · 错误 1 · 警告 2 · 提示 1")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "规格检查" });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveClass("dialog-width-checks", "dialog-checks-stable");
+    expect(screen.getByRole("tab", { name: "全部 4" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "错误 1" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "警告 2" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "提示 1" })).toBeInTheDocument();
+    expect(screen.queryByText(/共 4 项/)).toBeNull();
     expect(
       screen.getByRole("heading", { name: "变更 add-search" }),
     ).toBeInTheDocument();
@@ -87,18 +96,18 @@ describe("SpecChecksDialog", () => {
     expect(props.onClose).not.toHaveBeenCalled();
   });
 
-  it("filters by severity without changing the header counts", async () => {
+  it("filters by severity without changing the tab counts", async () => {
     const user = userEvent.setup();
     renderDialog();
 
-    await user.click(screen.getByRole("radio", { name: "错误" }));
+    await user.click(screen.getByRole("tab", { name: "错误 1" }));
     expect(screen.getByText("SL001")).toBeInTheDocument();
     expect(screen.queryByText("SL012")).toBeNull();
     expect(screen.queryByText("SL020")).toBeNull();
     expect(screen.queryByText("SL023")).toBeNull();
-    expect(screen.getByText("共 4 项 · 错误 1 · 警告 2 · 提示 1")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "全部 4" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("radio", { name: "提示" }));
+    await user.click(screen.getByRole("tab", { name: "提示 1" }));
     expect(screen.getByText("SL023")).toBeInTheDocument();
     expect(screen.queryByText("SL001")).toBeNull();
   });
@@ -164,11 +173,15 @@ describe("SpecChecksDialog", () => {
     const user = userEvent.setup();
     const { props, rerender } = renderDialog();
 
-    await user.click(screen.getByRole("radio", { name: "错误" }));
+    await user.click(screen.getByRole("tab", { name: "错误 1" }));
     expect(screen.queryByText("SL020")).toBeNull();
 
     rerender(<SpecChecksDialog {...props} open={false} />);
     rerender(<SpecChecksDialog {...props} open />);
+    expect(screen.getByRole("tab", { name: "全部 4" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(screen.getByText("SL020")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "关闭规格检查" }));

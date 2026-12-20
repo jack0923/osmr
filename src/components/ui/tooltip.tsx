@@ -39,6 +39,25 @@ function TooltipTrigger({
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
+function TooltipArrow() {
+  return (
+    <TooltipPrimitive.Arrow asChild width={12} height={6}>
+      <svg
+        data-slot="tooltip-arrow"
+        aria-hidden="true"
+        width={12}
+        height={6}
+        viewBox="0 0 12 6"
+        preserveAspectRatio="xMidYMid meet"
+        className="z-50 block overflow-visible"
+      >
+        <path d="M0 0H12L6 6Z" className="fill-surface-raised" />
+        <path d="M0 0L6 6L12 0" className="fill-none stroke-line-strong" />
+      </svg>
+    </TooltipPrimitive.Arrow>
+  );
+}
+
 function TooltipContent({
   className,
   sideOffset = 6,
@@ -57,7 +76,7 @@ function TooltipContent({
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 rotate-45 rounded-xs border border-line-strong bg-surface-raised fill-surface-raised" />
+        <TooltipArrow />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );
