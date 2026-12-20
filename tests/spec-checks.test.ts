@@ -381,6 +381,76 @@ describe("consistency checks (SL010–SL013)", () => {
     expect(fromProposal?.snippet).toBe("2026-12-06-old-search");
   });
 
+  it("SL011 ignores a bare archived alias when it names a current capability", () => {
+    const repo = buildRepo({
+      specs: {
+        search: "### Requirement: Search\n\nSearch MUST work.\n",
+      },
+      changes: [
+        {
+          slug: "2026-12-06-search",
+          archived: true,
+          tasks: "- [x] done",
+        },
+        cleanChange({
+          slug: "add-search",
+          proposal: "Builds on search groundwork.\n",
+        }),
+      ],
+    });
+    expect(ids(runSpecChecks(repo))).not.toContain("SL011");
+  });
+
+  it("SL011 still flags a full date-prefixed slug even when its stripped name is a capability", () => {
+    const repo = buildRepo({
+      specs: {
+        search: "### Requirement: Search\n\nSearch MUST work.\n",
+      },
+      changes: [
+        {
+          slug: "2026-12-06-search",
+          archived: true,
+          tasks: "- [x] done",
+        },
+        cleanChange({
+          slug: "add-search",
+          proposal: "Replaces 2026-12-06-search.\n",
+        }),
+      ],
+    });
+    const findings = runSpecChecks(repo).filter((result) => result.id === "SL011");
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      changeKey: "add-search",
+      message: expect.stringContaining("2026-12-06-search"),
+    });
+  });
+
+  it("SL011 flags a non-current capability archived name as before", () => {
+    const repo = buildRepo({
+      specs: {
+        search: "### Requirement: Search\n\nSearch MUST work.\n",
+      },
+      changes: [
+        {
+          slug: "2026-12-06-old-search",
+          archived: true,
+          tasks: "- [x] done",
+        },
+        cleanChange({
+          slug: "add-search",
+          proposal: "Builds on old-search groundwork.\n",
+        }),
+      ],
+    });
+    const findings = runSpecChecks(repo).filter((result) => result.id === "SL011");
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      changeKey: "add-search",
+      filePath: "openspec/changes/add-search/proposal.md",
+    });
+  });
+
   it("SL011 does not flag an archived change naming itself", () => {
     const repo = buildRepo({
       changes: [
@@ -474,12 +544,20 @@ describe("language checks (SL020–SL023)", () => {
       "系统 MUST 记录。缓存 SHOULD 过期。",
       "系统 MUST 记录；缓存 SHOULD 过期。",
       "系统 MUST 记录！缓存 SHOULD 过期？",
+      "系统 SHALL 用 X，MUST NOT 用 Y。",
+      "系统 MAY 做 X：MUST 提示 Y。",
+      "The system SHALL use X, MUST NOT use Y.",
+      "The system MAY do X: MUST prompt Y.",
     ]) {
       expect(ids(runSpecChecks(specWithLine(line))), line).not.toContain("SL021");
     }
-    expect(
-      ids(runSpecChecks(specWithLine("系统 MUST 记录且 SHOULD 过期。"))),
-    ).toContain("SL021");
+    for (const line of [
+      "系统 MUST 记录且 SHOULD 过期。",
+      "系统 SHALL MUST 同时出现。",
+      "The system SHALL MUST work.",
+    ]) {
+      expect(ids(runSpecChecks(specWithLine(line))), line).toContain("SL021");
+    }
   });
 
   it("SL022 flags configured ambiguity terms as whole words", () => {
@@ -581,5 +659,18 @@ describe("helpers", () => {
       "yaml-support",
     ]);
     expect(archivedSlugAliases("add-search")).toEqual(["add-search"]);
+  });
+});
+
+
+describe("finding source anchors", () => {
+  it("keeps distinct source lines for duplicate findings and no anchor for missing files", () => {
+    const source = "### Requirement: R\n\nThe system must work.\n\nThe system must work.\n";
+    const repo = buildRepo({ changes: [{ slug: "x", proposal: null, tasks: "- [ ] search", specs: { search: source } }] });
+    const results = runSpecChecks(repo);
+    const findings = results.filter((r) => r.id === "SL020");
+    expect(findings.map((r) => r.anchor?.line)).toEqual([2, 4]);
+    expect(findings.every((r) => r.anchor?.source === source)).toBe(true);
+    expect(results.find((r) => r.id === "SL001")?.anchor).toBeNull();
   });
 });

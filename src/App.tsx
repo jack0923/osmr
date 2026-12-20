@@ -31,7 +31,9 @@ import { DocumentView } from "./components/DocumentView";
 import { EmptyState } from "./components/EmptyState";
 import { FindBar } from "./components/FindBar";
 import { SettingsDialog } from "./components/SettingsDialog";
-import { SpecChecksDialog } from "./components/SpecChecksDialog";
+import { SpecChecksPanel } from "./components/SpecChecksPanel";
+import { SidePanel } from "./components/SidePanel";
+import { useSidePanel } from "./components/useSidePanel";
 import { ToastHost } from "./components/ToastHost";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 import { WorkspacePicker } from "./components/WorkspacePicker";
@@ -60,6 +62,8 @@ import {
   type ReadingSessionSnapshot,
 } from "./features/workspace/readingSession";
 import { errorMessage } from "./lib/errors";
+import type { SpecCheckResult } from "./lib/specChecks";
+import type { SpecCheckHighlight } from "./lib/specCheckHighlight";
 import { notify } from "./lib/toast";
 import { ancestorsOf, buildTree, visibleRows, type TreeNode } from "./lib/tree";
 import { useDelayedBusy } from "./lib/useDelayedBusy";
@@ -126,7 +130,8 @@ export function App() {
   const { install: installUpdate } = update;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [checksOpen, setChecksOpen] = useState(false);
+  const sidePanel = useSidePanel<"spec-checks">();
+  const [checkHighlight, setCheckHighlight] = useState<SpecCheckHighlight | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -157,6 +162,20 @@ export function App() {
 
   const tree = useMemo(() => buildTree(workspace.entries), [workspace.entries]);
   const rows = useMemo(() => visibleRows(tree, expanded), [tree, expanded]);
+
+  useEffect(() => {
+    setCheckHighlight(null);
+  }, [workspace.workspace?.rootPath, workspace.workspace?.openedAt]);
+
+  useEffect(() => {
+    setCheckHighlight((current) =>
+      current &&
+      (documentState.mode !== "readonly" ||
+        documentState.document?.relativePath !== current.relativePath)
+        ? null
+        : current,
+    );
+  }, [documentState.document?.path, documentState.document?.relativePath, documentState.mode]);
 
   // 工作区切换后按新容器的内容重新去重,避免旧工作区的写入记录误跳过。
   useEffect(() => {
@@ -220,7 +239,7 @@ export function App() {
   const doOpenFile = useCallback(
     async (
       relativePath: string,
-      options?: { restore?: ReadingDocumentSnapshot | null },
+      options?: { restore?: ReadingDocumentSnapshot | null; highlight?: SpecCheckHighlight | null },
     ): Promise<boolean> => {
       const root = workspace.workspace?.rootPath;
       if (!root) return false;
@@ -234,6 +253,7 @@ export function App() {
       });
       find.reset();
       const opened = await openDocument(toAbsolutePath(root, relativePath));
+      if (opened) setCheckHighlight(options?.highlight ?? null);
       // 成功打开即记录现场;有待还原现场时跳过,由应用后的上报写入正确值。
       if (opened && !options?.restore) {
         void writeReadingSession(
@@ -266,15 +286,15 @@ export function App() {
   );
 
   const handleNavigateToRelativePath = useCallback(
-    (relativePath: string) => {
+    (relativePath: string, highlight?: SpecCheckHighlight | null) => {
       if (isDirty) {
         setInstallPending(false);
         pendingOpenRef.current = false;
         setPending(() => async () => {
-          await doOpenFile(relativePath);
+          await doOpenFile(relativePath, { highlight });
         });
       } else {
-        void doOpenFile(relativePath);
+        void doOpenFile(relativePath, { highlight });
       }
     },
     [isDirty, doOpenFile],
@@ -820,6 +840,7 @@ export function App() {
         restore={pendingReading}
         onReadingProgress={handleReadingProgress}
         captureRef={readingCaptureRef}
+        checkHighlight={checkHighlight}
       />
     );
   } else if (showDocumentLoading) {
@@ -926,8 +947,10 @@ export function App() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                onClick={() => setChecksOpen(true)}
+                onClick={(event) => sidePanel.show("spec-checks", event.currentTarget)}
                 aria-label="规格检查"
+                aria-expanded={sidePanel.open && sidePanel.content === "spec-checks"}
+                aria-controls={sidePanel.open ? "right-side-panel" : undefined}
               >
                 <ListChecks aria-hidden="true" />
               </Button>
@@ -1094,31 +1117,62 @@ export function App() {
           ) : null}
         </aside>
 
-        <main
-          className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
-          aria-busy={documentState.loading}
-        >
-          {find.isOpen && hasDocument ? (
-            <FindBar
-              query={find.query}
-              matchCount={find.matchCount}
-              highlightedCount={find.highlightedCount}
-              activeIndex={find.activeIndex}
-              scopeLabel={
-                documentState.mode === "editing"
-                  ? "源文本"
-                  : documentState.document?.kind === "yaml"
-                    ? "YAML 文本"
-                    : "可见文本"
-              }
-              onQueryChange={find.setQuery}
-              onNext={find.next}
-              onPrevious={find.previous}
-              onClose={find.close}
-            />
+        <div className="flex min-h-0 min-w-0 flex-1">
+          <main
+            className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+            aria-busy={documentState.loading}
+          >
+            {find.isOpen && hasDocument ? (
+              <FindBar
+                query={find.query}
+                matchCount={find.matchCount}
+                highlightedCount={find.highlightedCount}
+                activeIndex={find.activeIndex}
+                scopeLabel={
+                  documentState.mode === "editing"
+                    ? "源文本"
+                    : documentState.document?.kind === "yaml"
+                      ? "YAML 文本"
+                      : "可见文本"
+                }
+                onQueryChange={find.setQuery}
+                onNext={find.next}
+                onPrevious={find.previous}
+                onClose={find.close}
+              />
+            ) : null}
+            {content}
+          </main>
+          {sidePanel.open && sidePanel.content ? (
+            <SidePanel
+              id="right-side-panel"
+              title="规格检查"
+              onClose={() => {
+                setCheckHighlight(null);
+                sidePanel.close();
+              }}
+            >
+              {sidePanel.content === "spec-checks" ? (
+                <SpecChecksPanel
+                  status={specChecks.status}
+                  results={specChecks.results}
+                  error={specChecks.error}
+                  hasWorkspace={workspace.workspace !== null}
+                  onNavigate={(result: SpecCheckResult) => {
+                    if (result.filePath) {
+                      handleNavigateToRelativePath(
+                        result.filePath,
+                        result.anchor
+                          ? { relativePath: result.filePath, anchor: result.anchor }
+                          : null,
+                      );
+                    }
+                  }}
+                />
+              ) : null}
+            </SidePanel>
           ) : null}
-          {content}
-        </main>
+        </div>
       </div>
 
       {settingsOpen ? (
@@ -1132,18 +1186,6 @@ export function App() {
             onCheck: () => void update.check(),
             onInstall: requestInstall,
           }}
-        />
-      ) : null}
-
-      {checksOpen ? (
-        <SpecChecksDialog
-          open={checksOpen}
-          status={specChecks.status}
-          results={specChecks.results}
-          error={specChecks.error}
-          hasWorkspace={workspace.workspace !== null}
-          onClose={() => setChecksOpen(false)}
-          onNavigate={handleNavigateToRelativePath}
         />
       ) : null}
 

@@ -153,6 +153,7 @@ vi.mock("../src/components/MarkdownEditor", () => ({
 
 import * as commands from "../src/api/commands";
 import { App } from "../src/App";
+import { ReadingWidthProvider } from "../src/features/settings/useReadingWidth";
 
 const TASKS_PATH = "openspec/changes/add-search/tasks.md";
 
@@ -183,14 +184,15 @@ function doc(path: string, content: string): DocumentContent {
 
 async function openChecksDialog() {
   const user = userEvent.setup();
-  const view = render(<App />);
+  const view = render(<ReadingWidthProvider><App /></ReadingWidthProvider>);
   await user.click(screen.getByRole("button", { name: "规格检查" }));
-  const dialog = await screen.findByRole("dialog", { name: "规格检查" });
+  const dialog = await screen.findByRole("complementary", { name: "规格检查" });
   return { user, dialog, rerender: view.rerender };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  Object.assign(harness.documentState, { document: null, mode: "readonly", html: "" });
   harness.documentState.isDirty = false;
   harness.documentState.openFile.mockResolvedValue(null);
   harness.workspaceState.workspace = harness.workspaceInfo;
@@ -204,7 +206,7 @@ beforeEach(() => {
 });
 
 describe("App spec checks entry", () => {
-  it("opens the dialog from the toolbar and navigates to a finding file", async () => {
+  it("opens the panel from the toolbar and keeps it open after navigation", async () => {
     const { user, dialog } = await openChecksDialog();
 
     await waitFor(() => expect(within(dialog).getByText("SL001")).toBeInTheDocument());
@@ -213,9 +215,7 @@ describe("App spec checks entry", () => {
     await user.click(within(dialog).getByRole("button", { name: /SL001/ }));
 
     expect(harness.documentState.openFile).toHaveBeenCalledWith(`D:\\ws/${TASKS_PATH}`);
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "规格检查" })).toBeNull(),
-    );
+    expect(screen.getByRole("complementary", { name: "规格检查" })).toBeInTheDocument();
   });
 
   it("uses the unsaved-changes guard before navigating", async () => {
@@ -238,6 +238,72 @@ describe("App spec checks entry", () => {
     );
   });
 
+  it("closes the panel and returns focus to its entry", async () => {
+    const { user, dialog } = await openChecksDialog();
+    const entry = screen.getByRole("button", { name: "规格检查" });
+    expect(entry).toHaveAttribute("aria-expanded", "true");
+    await user.click(within(dialog).getByRole("button", { name: "关闭面板" }));
+    expect(screen.queryByRole("complementary", { name: "规格检查" })).toBeNull();
+    expect(entry).toHaveFocus();
+    expect(entry).toHaveAttribute("aria-expanded", "false");
+    await user.click(entry);
+    expect(screen.getByRole("complementary", { name: "规格检查" })).toBeInTheDocument();
+  });
+
+  it("keeps the panel open when unsaved navigation is cancelled", async () => {
+    harness.documentState.isDirty = true;
+    const { user, dialog } = await openChecksDialog();
+    await waitFor(() => expect(within(dialog).getByText("SL001")).toBeInTheDocument());
+    await user.click(within(dialog).getByRole("button", { name: /SL001/ }));
+    const confirm = await screen.findByRole("alertdialog", { name: "未保存的修改" });
+    await user.click(within(confirm).getByRole("button", { name: "取消" }));
+    expect(harness.documentState.openFile).not.toHaveBeenCalled();
+    expect(screen.getByRole("complementary", { name: "规格检查" })).toBeInTheDocument();
+  });
+
+  it("keeps the panel open when opening a finding fails", async () => {
+    harness.documentState.openFile.mockResolvedValue(null);
+    const { user, dialog } = await openChecksDialog();
+    await waitFor(() => expect(within(dialog).getByText("SL001")).toBeInTheDocument());
+    await user.click(within(dialog).getByRole("button", { name: /SL001/ }));
+    await waitFor(() => expect(harness.documentState.openFile).toHaveBeenCalled());
+    expect(screen.getByRole("complementary", { name: "规格检查" })).toBeInTheDocument();
+  });
+
+  it("highlights the selected source occurrence after a successful navigation and clears on close", async () => {
+    const path = "openspec/specs/search/spec.md";
+    const source = "### Requirement: R\n\nThe system must work.\n\nThe system must work.\n";
+    harness.workspaceState.entries = [file(path)];
+    vi.mocked(commands.readDocument).mockResolvedValue(doc(path, source));
+    harness.documentState.openFile.mockImplementation(async () => {
+      Object.assign(harness.documentState, {
+        document: doc(path, source),
+        html: "<h3>Requirement: R</h3><p>The system must work.</p><p>The system must work.</p>",
+      });
+      return doc(path, source) as never;
+    });
+    const { user, dialog, rerender } = await openChecksDialog();
+    await waitFor(() => expect(within(dialog).getAllByRole("button", { name: /SL020/ })).toHaveLength(2));
+    await user.click(within(dialog).getAllByRole("button", { name: /SL020/ })[1]);
+    await waitFor(() => expect(harness.documentState.openFile).toHaveBeenCalled());
+    await act(async () => rerender(<ReadingWidthProvider><App /></ReadingWidthProvider>));
+    const article = screen.getByRole("article", { name: `文档内容：${path}` });
+    await waitFor(() => expect(article.querySelectorAll("p")[1]).toHaveClass("spec-check-highlight"));
+    expect(article.querySelectorAll("p")[0]).not.toHaveClass("spec-check-highlight");
+    harness.documentState.isDirty = true;
+    await act(async () => rerender(<ReadingWidthProvider><App /></ReadingWidthProvider>));
+    await user.click(within(dialog).getAllByRole("button", { name: /SL020/ })[0]);
+    await user.click(within(await screen.findByRole("alertdialog", { name: "未保存的修改" })).getByRole("button", { name: "取消" }));
+    expect(article.querySelectorAll("p")[1]).toHaveClass("spec-check-highlight");
+    harness.documentState.isDirty = false;
+    harness.documentState.openFile.mockResolvedValue(null);
+    await act(async () => rerender(<ReadingWidthProvider><App /></ReadingWidthProvider>));
+    await user.click(within(dialog).getAllByRole("button", { name: /SL020/ })[0]);
+    expect(article.querySelectorAll("p")[1]).toHaveClass("spec-check-highlight");
+    await user.click(within(dialog).getByRole("button", { name: "关闭面板" }));
+    expect(article.querySelector(".spec-check-highlight")).toBeNull();
+  });
+
   it("shows the no-workspace state when nothing is open", async () => {
     harness.workspaceState.workspace = null;
     harness.workspaceState.entries = [];
@@ -247,7 +313,7 @@ describe("App spec checks entry", () => {
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: "规格检查" }));
-    const dialog = await screen.findByRole("dialog", { name: "规格检查" });
+    const dialog = await screen.findByRole("complementary", { name: "规格检查" });
     expect(
       within(dialog).getByRole("heading", { name: "尚未打开工作区" }),
     ).toBeInTheDocument();
@@ -267,7 +333,7 @@ describe("App spec checks entry", () => {
     await act(async () => {
       harness.workspaceState.isScanning = false;
       harness.workspaceState.scanFinished = true;
-      rerender(<App />);
+      rerender(<ReadingWidthProvider><App /></ReadingWidthProvider>);
     });
 
     await waitFor(() => expect(within(dialog).getByText("SL001")).toBeInTheDocument());

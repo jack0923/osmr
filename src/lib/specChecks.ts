@@ -29,6 +29,8 @@ export interface SpecCheckResult {
   heading: string | null;
   /** 去除 Markdown 语法后的问题文本片段。 */
   snippet: string | null;
+  /** 源码行及检查时内容；没有可靠正文位置时为空。 */
+  anchor?: { line: number; source: string } | null;
 }
 
 export interface CheckCounts {
@@ -60,11 +62,14 @@ const MODAL_PATTERNS = new Map<string, RegExp>(
   MODALS.map((modal) => [modal, new RegExp(`\\b${modal}\\b`)]),
 );
 const CLAUSE_SPLIT = /[;；.。!！?？]+/;
+// 模态冲突按更细的意群判断：逗号/冒号连接的是不同义务，不视为同一子句。
+const MODAL_CLAUSE_SPLIT = /[;；.。!！?？,，:：]+/;
 
 interface ScannedLine {
   text: string;
   raw: string;
   heading: string | null;
+  line: number;
 }
 
 function splitLines(markdown: string): string[] {
@@ -76,7 +81,7 @@ function scanLines(markdown: string): ScannedLine[] {
   const out: ScannedLine[] = [];
   let inFence = false;
   let heading: string | null = null;
-  for (const line of splitLines(markdown)) {
+  for (const [index, line] of splitLines(markdown).entries()) {
     if (FENCE.test(line)) {
       inFence = !inFence;
       continue;
@@ -87,7 +92,7 @@ function scanLines(markdown: string): ScannedLine[] {
       heading = match[2].replace(/`/g, "").trim();
       continue;
     }
-    out.push({ text: line.replace(/`[^`]*`/g, " "), raw: line, heading });
+    out.push({ text: line.replace(/`[^`]*`/g, " "), raw: line, heading, line: index });
   }
   return out;
 }
@@ -105,6 +110,7 @@ function toSnippet(raw: string): string | null {
 
 interface HeadingBlock {
   text: string;
+  line: number;
   depth: number;
   /** 下一个标题之前的非空正文行。 */
   body: string[];
@@ -117,7 +123,7 @@ function scanHeadingBlocks(markdown: string): HeadingBlock[] {
   let inFence = false;
   let current: HeadingBlock | null = null;
   let lastRequirement: { text: string; depth: number } | null = null;
-  for (const line of splitLines(markdown)) {
+  for (const [index, line] of splitLines(markdown).entries()) {
     if (FENCE.test(line)) {
       inFence = !inFence;
       continue;
@@ -136,6 +142,7 @@ function scanHeadingBlocks(markdown: string): HeadingBlock[] {
       }
       current = {
         text,
+        line: index,
         depth,
         body: [],
         owningRequirement:
@@ -161,9 +168,9 @@ function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function splitClauses(text: string): string[] {
+function splitClauses(text: string, separator = CLAUSE_SPLIT): string[] {
   return text
-    .split(CLAUSE_SPLIT)
+    .split(separator)
     .map((clause) => clause.trim())
     .filter((clause) => clause.length > 0);
 }
@@ -202,8 +209,24 @@ function mentionsSlug(content: string, slug: string): boolean {
   return pattern.test(content);
 }
 
-function mentionsArchivedSlug(content: string, archivedSlug: string): boolean {
-  return archivedSlugAliases(archivedSlug).some((alias) =>
+function archivedAliasesToMatch(
+  archivedSlug: string,
+  repoCapabilities: ReadonlySet<string>,
+): string[] {
+  const fullDateAlias = /^\d{4}-\d{2}-\d{2}-/.test(archivedSlug)
+    ? archivedSlug
+    : null;
+  return archivedSlugAliases(archivedSlug).filter(
+    (alias) => alias === fullDateAlias || !repoCapabilities.has(alias),
+  );
+}
+
+function mentionsArchivedSlug(
+  content: string,
+  archivedSlug: string,
+  repoCapabilities: ReadonlySet<string>,
+): boolean {
+  return archivedAliasesToMatch(archivedSlug, repoCapabilities).some((alias) =>
     mentionsSlug(content, alias),
   );
 }
@@ -216,10 +239,11 @@ interface SpecDocLoc {
 
 interface RequirementEntry extends SpecDocLoc {
   heading: string;
+  anchor: { line: number; source: string };
 }
 
 type PartialLoc = Partial<
-  Pick<SpecCheckResult, "changeKey" | "capability" | "filePath" | "heading" | "snippet">
+  Pick<SpecCheckResult, "changeKey" | "capability" | "filePath" | "heading" | "snippet" | "anchor">
 >;
 
 export function runSpecChecks(
@@ -250,13 +274,14 @@ export function runSpecChecks(
       filePath: loc.filePath ?? null,
       heading: loc.heading ?? null,
       snippet: loc.snippet ?? null,
+      anchor: loc.anchor ?? null,
     });
   };
 
   const checkSpecDoc = (content: string, loc: SpecDocLoc) => {
     const blocks = scanHeadingBlocks(content);
     for (const block of blocks) {
-      const blockLoc = { ...loc, heading: block.text };
+      const blockLoc = { ...loc, heading: block.text, anchor: { line: block.line, source: content } };
       if (SCENARIO_HEADING.test(block.text)) {
         const params = { scenario: block.text };
         if (!block.owningRequirement) {
@@ -283,7 +308,7 @@ export function runSpecChecks(
         const normalized = normalizeRequirementText(block.text);
         if (normalized) {
           const entries = requirementIndex.get(normalized) ?? [];
-          entries.push({ ...loc, heading: block.text });
+          entries.push({ ...loc, heading: block.text, anchor: { line: block.line, source: content } });
           requirementIndex.set(normalized, entries);
         }
       }
@@ -294,6 +319,7 @@ export function runSpecChecks(
         ...loc,
         heading: line.heading,
         snippet: toSnippet(line.raw),
+        anchor: { line: line.line, source: content },
       };
 
       // 区分大小写：只有全小写形式属于误用。
@@ -302,8 +328,8 @@ export function runSpecChecks(
         emit("SL020", "default", { word: misuse[0] }, lineLoc);
       }
 
-      const clauses = splitClauses(line.text);
-      for (const clause of clauses) {
+      const modalClauses = splitClauses(line.text, MODAL_CLAUSE_SPLIT);
+      for (const clause of modalClauses) {
         const activeModals = MODALS.filter((modal) =>
           MODAL_PATTERNS.get(modal)!.test(clause),
         );
@@ -321,7 +347,7 @@ export function runSpecChecks(
 
       for (const quantifier of UNBOUNDED_QUANTIFIERS) {
         const pattern = new RegExp(`\\b${quantifier}\\b`, "i");
-        const inNormativeClause = clauses.some(
+        const inNormativeClause = splitClauses(line.text).some(
           (clause) =>
             pattern.test(clause) &&
             MODALS.some((modal) => MODAL_PATTERNS.get(modal)!.test(clause)),
@@ -386,12 +412,15 @@ export function runSpecChecks(
         [change.tasksPath, change.tasks],
       ];
       for (const [filePath, content] of docs) {
-        if (content && mentionsArchivedSlug(content, other.slug)) {
+        if (content && mentionsArchivedSlug(content, other.slug, repoCapabilities)) {
+          const line = splitLines(content).findIndex((value) =>
+            mentionsArchivedSlug(value, other.slug, repoCapabilities),
+          );
           emit(
             "SL011",
             "default",
             { slug: other.slug },
-            { ...changeLoc, filePath, snippet: other.slug },
+            { ...changeLoc, filePath, snippet: other.slug, anchor: line >= 0 ? { line, source: content } : null },
           );
           break;
         }
