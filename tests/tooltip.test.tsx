@@ -66,6 +66,20 @@ describe("Tooltip", () => {
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
   });
 
+  it("renders a token-colored arrow aligned to the tooltip edge", async () => {
+    const user = userEvent.setup();
+    render(<TooltipHarness />);
+
+    await user.hover(screen.getByRole("button", { name: "保存文档" }));
+    const tooltip = await screen.findByRole("tooltip");
+    const arrow = tooltip.querySelector('[data-slot="tooltip-arrow"]');
+    expect(arrow).not.toBeNull();
+    expect(arrow).toHaveAttribute("viewBox", "0 0 12 6");
+    expect(arrow).not.toHaveClass("rotate-45");
+    expect(arrow?.querySelector(".fill-surface-raised")).not.toBeNull();
+    expect(arrow?.querySelector(".stroke-line-strong")).not.toBeNull();
+  });
+
   it("is used by FindBar icon buttons instead of native title", async () => {
     const user = userEvent.setup();
     render(

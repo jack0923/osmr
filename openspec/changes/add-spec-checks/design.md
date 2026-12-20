@@ -27,7 +27,8 @@
    - SL021 与 SL023 按句子/子句（以 `;`、`；`、`.`、`。`、`!`、`！`、`?`、`？` 等分隔）判断，避免中文一行多句误报模态冲突或把无界量词误判为规范句。
    - SL010 的需求文本规范化保留 Unicode 字母与数字，避免中文标题被清空导致漏报或误判；SL011 除完整归档目录名外，同时匹配去掉 `YYYY-MM-DD-` 日期前缀后的变更名，适应 OSMR 归档目录命名。
 4. **检查数据生命周期**：`src/features/spec-checks/useSpecCheckResults.ts` 在工作区扫描完成且非扫描中时，根据筛选出的 OpenSpec 相对路径键加载文件并运行引擎；工作区切换、刷新为扫描中/新路径列表或卸载时通过取消标记丢弃过期结果。加载文件逐个容错（单文件读取失败视为缺失，不阻塞其余检查）。结果不持久化，只保存在 hook 状态中。
-5. **弹窗与导航**：`src/components/SpecChecksDialog.tsx` 使用组件层 `Dialog`（`size="picker"` 固定高度与内部滚动）、`ToggleGroup`（严重级别筛选并展示各级计数与总数）、`Input`（文本筛选）、`Empty`（加载/无结果空态）与 `Button`/`Tooltip`；每条结果按 change 或 spec 分组，严重级别以图标加可读文本传达（不只依赖颜色）。可跳转条目的 `filePath` 指向实际存在的扫描文件，点击调用 App 传入的导航回调并关闭弹窗；App 复用现有 `doOpenFile` 与未保存编辑确认流程。工具栏入口位于「设置」右侧，使用 ghost 图标按钮与 Tooltip/aria-label，沿用现有图标集与尺寸。
+5. **弹窗与导航**：`src/components/SpecChecksDialog.tsx` 使用组件层 `Dialog`（`size="checks"`：独立放大尺寸 token、内部滚动、宽高受视口约束不溢出）、`Tabs`（全部/错误/警告/提示标签内联各自计数作为严重级别筛选，取消独立统计行）、`Input`（文本筛选）、`Empty`（加载/无结果空态）与 `Button`；每条结果按 change 或 spec 分组，严重级别以图标加可读文本传达（不只依赖颜色）。可跳转条目的 `filePath` 指向实际存在的扫描文件，点击调用 App 传入的导航回调并关闭弹窗；App 复用现有 `doOpenFile` 与未保存编辑确认流程。工具栏入口位于「设置」右侧，使用 ghost 图标按钮与 Tooltip/aria-label，沿用现有图标集与尺寸。
+6. **全局 Tooltip 箭头修复**：`src/components/ui/tooltip.tsx` 统一替换原先旋转方形箭头的实现，改为 Radix `Tooltip.Arrow` 自定义 SVG 三角箭头：填充使用 `fill-surface-raised`、描边使用 `stroke-line-strong`，由 `ui-theme.css` 的 `--role-*` 映射自动适配浅/深色主题并贴合内容边缘；所有入口与业务 Tooltip 自动获得正确箭头，不在弹窗内局部修复。
 
 ## Risks / Trade-offs
 

@@ -17,6 +17,7 @@ const dialogContentVariants = cva(
         default: "dialog-width-default",
         settings: "dialog-width-settings dialog-stable font-safe",
         picker: "dialog-width-picker dialog-stable gap-2.5",
+        checks: "dialog-width-checks dialog-checks-stable gap-2.5",
         stable: "dialog-width-default dialog-stable",
       },
     },
