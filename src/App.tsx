@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { XIcon } from "lucide-react";
+import { ListChecks, XIcon } from "lucide-react";
 import {
   acknowledgeCloseRequest,
   takeOpenRequests,
@@ -31,12 +31,14 @@ import { DocumentView } from "./components/DocumentView";
 import { EmptyState } from "./components/EmptyState";
 import { FindBar } from "./components/FindBar";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { SpecChecksDialog } from "./components/SpecChecksDialog";
 import { ToastHost } from "./components/ToastHost";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 import { WorkspacePicker } from "./components/WorkspacePicker";
 import { WorkspaceTree } from "./components/WorkspaceTree";
 import { useDocument } from "./features/document/useDocument";
 import { useFind } from "./features/find/useFind";
+import { useSpecCheckResults } from "./features/spec-checks/useSpecCheckResults";
 import { useAppearance } from "./features/settings/useAppearance";
 import { useUpdate } from "./features/update/useUpdate";
 import { useWorkspace } from "./features/workspace/useWorkspace";
@@ -86,6 +88,14 @@ export function App() {
   const find = useFind();
   const appearance = useAppearance();
   const update = useUpdate();
+  const specChecks = useSpecCheckResults({
+    entries: workspace.entries,
+    rootPath: workspace.workspace?.rootPath ?? null,
+    ready:
+      workspace.workspace !== null &&
+      workspace.scanFinished &&
+      !workspace.isScanning,
+  });
   const showDocumentLoading = useDelayedBusy(
     documentState.loading && documentState.document === null,
   );
@@ -116,6 +126,7 @@ export function App() {
   const { install: installUpdate } = update;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [checksOpen, setChecksOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -254,20 +265,27 @@ export function App() {
     [workspace.workspace, openDocument, find, writeReadingSession],
   );
 
-  const handleSelectFile = useCallback(
-    (node: TreeNode) => {
-      if (node.kind !== "file") return;
+  const handleNavigateToRelativePath = useCallback(
+    (relativePath: string) => {
       if (isDirty) {
         setInstallPending(false);
         pendingOpenRef.current = false;
         setPending(() => async () => {
-          await doOpenFile(node.relativePath);
+          await doOpenFile(relativePath);
         });
       } else {
-        void doOpenFile(node.relativePath);
+        void doOpenFile(relativePath);
       }
     },
     [isDirty, doOpenFile],
+  );
+
+  const handleSelectFile = useCallback(
+    (node: TreeNode) => {
+      if (node.kind !== "file") return;
+      handleNavigateToRelativePath(node.relativePath);
+    },
+    [handleNavigateToRelativePath],
   );
 
   const handleToggle = useCallback((id: string) => {
@@ -902,6 +920,20 @@ export function App() {
           >
             设置
           </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setChecksOpen(true)}
+                aria-label="规格检查"
+              >
+                <ListChecks aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>规格检查</TooltipContent>
+          </Tooltip>
           {hasDocument ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -1100,6 +1132,18 @@ export function App() {
             onCheck: () => void update.check(),
             onInstall: requestInstall,
           }}
+        />
+      ) : null}
+
+      {checksOpen ? (
+        <SpecChecksDialog
+          open={checksOpen}
+          status={specChecks.status}
+          results={specChecks.results}
+          error={specChecks.error}
+          hasWorkspace={workspace.workspace !== null}
+          onClose={() => setChecksOpen(false)}
+          onNavigate={handleNavigateToRelativePath}
         />
       ) : null}
 
